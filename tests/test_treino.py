@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from laboratorio_ml.motor import dados, modelos
+from laboratorio_ml.motor import dados, modelos, preparacao
 from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
 from laboratorio_ml.motor.treino import treinar_modelo
 
@@ -146,3 +146,86 @@ def test_notas_do_chute_usam_o_mesmo_teste_do_modelo():
     so_chute = treinar(tabela, REGRESSAO, modelos.REFERENCIA)
     assert modelo["notas_referencia"] == pytest.approx(so_chute["notas_teste"])
     assert so_chute["notas_referencia"] == so_chute["notas_teste"]
+
+
+NOVOS_MODELOS = [modelos.ARVORE_DECISAO, modelos.LINEAR, modelos.KNN]
+
+
+@pytest.mark.parametrize("modelo", NOVOS_MODELOS)
+def test_novos_modelos_acertam_o_iris_e_ganham_do_chute(modelo):
+    tabela = dados.carregar_exemplo("Iris (espécies de flores)")
+    resultado = treinar(tabela, CLASSIFICACAO, modelo)
+    assert resultado["notas_teste"]["Acurácia"] > 0.85
+    assert (
+        resultado["notas_teste"]["Acurácia"] > resultado["notas_referencia"]["Acurácia"]
+    )
+    assert resultado["matriz_confusao"].to_numpy().sum() == 30
+
+
+@pytest.mark.parametrize("modelo", NOVOS_MODELOS)
+def test_novos_modelos_fazem_regressao(modelo):
+    tabela = dados.carregar_exemplo("Diabetes (avanço da doença)")
+    resultado = treinar(tabela, REGRESSAO, modelo)
+    assert set(resultado["notas_teste"]) == {"MAE", "RMSE", "R²"}
+    assert len(resultado["previsoes"]) == 89
+
+
+@pytest.mark.parametrize("modelo", NOVOS_MODELOS)
+def test_novos_modelos_aceitam_tabela_baguncada(modelo):
+    tabela = criar_tabela_baguncada()
+    assert treinar(tabela, CLASSIFICACAO, modelo)["notas_teste"]
+
+
+def test_escala_dos_numeros_melhora_muito_o_knn_no_vinho():
+    tabela = dados.carregar_exemplo("Wine (tipos de vinho)")
+    colunas = [c for c in tabela.columns if c != "alvo"]
+    parametros = modelos.parametros_padrao(modelos.KNN)
+
+    def acuracia(escala):
+        escolha = preparacao.PADRAO_NOVO | {"escala": escala}
+        resultado = treinar_modelo(
+            tabela,
+            "alvo",
+            colunas,
+            CLASSIFICACAO,
+            modelos.KNN,
+            parametros,
+            0.2,
+            42,
+            escolha,
+        )
+        return resultado["notas_teste"]["Acurácia"]
+
+    assert acuracia("padronizar") > acuracia("nenhuma") + 0.1
+
+
+def test_knn_com_mais_vizinhos_do_que_linhas_de_treino_gera_mensagem_clara():
+    tabela = pd.DataFrame({"x": range(20), "alvo": ["a", "b"] * 10})
+    parametros = modelos.parametros_padrao(modelos.KNN) | {"vizinhos": 40}
+    with pytest.raises(ErroLaboratorio, match="pede 40 vizinhos"):
+        treinar_modelo(
+            tabela, "alvo", ["x"], CLASSIFICACAO, modelos.KNN, parametros, 0.2, 42
+        )
+
+
+def test_modelo_linear_que_nao_converge_avisa_em_vez_de_calar():
+    tabela = dados.carregar_exemplo("Wine (tipos de vinho)")
+    colunas = [c for c in tabela.columns if c != "alvo"]
+    parametros = modelos.parametros_padrao(modelos.LINEAR)
+    sem_escala = preparacao.PADRAO_NOVO | {"escala": "nenhuma"}
+    resultado = treinar_modelo(
+        tabela,
+        "alvo",
+        colunas,
+        CLASSIFICACAO,
+        modelos.LINEAR,
+        parametros,
+        0.2,
+        42,
+        sem_escala,
+    )
+    assert "não convergiu" in resultado["avisos"][0]
+    com_escala = treinar_modelo(
+        tabela, "alvo", colunas, CLASSIFICACAO, modelos.LINEAR, parametros, 0.2, 42
+    )
+    assert com_escala["avisos"] == []

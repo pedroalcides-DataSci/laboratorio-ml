@@ -1,9 +1,11 @@
 """Separa treino e teste, treina o modelo e calcula as notas."""
 
 import math
+import warnings
 
 import numpy as np
 import pandas as pd
+from sklearn.exceptions import ConvergenceWarning
 from sklearn.metrics import (
     accuracy_score,
     confusion_matrix,
@@ -18,7 +20,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 
 from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
-from laboratorio_ml.motor.modelos import REFERENCIA, criar_modelo
+from laboratorio_ml.motor.modelos import REFERENCIA, criar_modelo, validar_parametros
 from laboratorio_ml.motor.preparacao import PADRAO_NOVO, criar_preparacao, eh_numerica
 
 MEDIA_MACRO = {"average": "macro", "zero_division": 0}
@@ -158,6 +160,18 @@ def _calcular_notas_referencia(
     return calcular_notas(tipo_problema, real_teste, chute.predict(entradas_teste))
 
 
+def _traduzir_avisos(avisos: list) -> list[str]:
+    """Transforma os avisos de "não convergiu" do scikit-learn em uma frase clara."""
+    if any(issubclass(aviso.category, ConvergenceWarning) for aviso in avisos):
+        mensagem = (
+            "O modelo não terminou de se ajustar (não convergiu), então as notas podem "
+            "não ser confiáveis. Tente padronizar os números em Preparação dos dados "
+            "ou aumentar a força da regularização."
+        )
+        return [mensagem]
+    return []
+
+
 def treinar_modelo(
     tabela: pd.DataFrame,
     alvo: str,
@@ -184,10 +198,13 @@ def treinar_modelo(
         stratify=saidas if tipo_problema == CLASSIFICACAO else None,
     )
 
+    validar_parametros(modelo, parametros, len(entradas_treino))
     fluxo = criar_fluxo(
         entradas, modelo, tipo_problema, parametros, semente, preparacao
     )
-    fluxo.fit(entradas_treino, real_treino)
+    with warnings.catch_warnings(record=True) as avisos_do_ajuste:
+        warnings.simplefilter("always", ConvergenceWarning)
+        fluxo.fit(entradas_treino, real_treino)
     previsto_teste = fluxo.predict(entradas_teste)
     notas_teste = calcular_notas(tipo_problema, real_teste, previsto_teste)
 
@@ -207,6 +224,7 @@ def treinar_modelo(
         "importancia": _calcular_importancia(fluxo),
         "linhas_usadas": len(entradas),
         "linhas_removidas": linhas_removidas,
+        "avisos": _traduzir_avisos(avisos_do_ajuste),
     }
     if tipo_problema == CLASSIFICACAO:
         resultado["matriz_confusao"] = pd.DataFrame(

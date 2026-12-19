@@ -211,6 +211,8 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
             f"Linhas removidas por não terem o alvo: {resultado['linhas_removidas']}"
         )
 
+    for aviso in resultado["avisos"]:
+        st.warning(aviso)
     _mostrar_notas(resultado)
     _mostrar_validacao(resultado)
 
@@ -229,9 +231,7 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
     with direita:
         st.markdown("**Colunas mais importantes para o modelo**")
         if resultado["importancia"].empty:
-            st.info(
-                "O modelo de referência não olha as colunas, então não tem ranking."
-            )
+            st.info("Este modelo não tem ranking de colunas.")
         else:
             st.altair_chart(
                 graficos.criar_grafico_importancia(resultado["importancia"])
@@ -312,7 +312,7 @@ def _mostrar_escolhas() -> None:
     )
 
     st.subheader("3. Modelo")
-    modelo = st.radio("Modelo", list(modelos.PARAMETROS), key="modelo", horizontal=True)
+    modelo = st.selectbox("Modelo", list(modelos.PARAMETROS), key="modelo")
     esquerda, direita = st.columns(2)
     with esquerda:
         parametros = _escolher_parametros(modelo)

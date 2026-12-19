@@ -5,7 +5,7 @@ import pandas as pd
 from sklearn.model_selection import RepeatedKFold, RepeatedStratifiedKFold
 
 from laboratorio_ml.motor.dados import CLASSIFICACAO, ErroLaboratorio
-from laboratorio_ml.motor.modelos import REFERENCIA
+from laboratorio_ml.motor.modelos import REFERENCIA, validar_parametros
 from laboratorio_ml.motor.treino import (
     calcular_notas,
     criar_fluxo,
@@ -66,6 +66,7 @@ def validar_cruzado(
 
     notas_modelo, notas_chute = [], []
     for indices_treino, indices_teste in divisor.split(entradas, saidas):
+        validar_parametros(modelo, parametros, len(indices_treino))
         notas = {}
         for nome in {modelo, REFERENCIA}:
             fluxo = criar_fluxo(

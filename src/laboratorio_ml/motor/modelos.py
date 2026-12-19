@@ -2,15 +2,22 @@
 
 from sklearn.dummy import DummyClassifier, DummyRegressor
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+from sklearn.linear_model import LogisticRegression, Ridge
+from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
+from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 from xgboost import XGBClassifier, XGBRegressor
 
-from laboratorio_ml.motor.dados import CLASSIFICACAO
+from laboratorio_ml.motor.dados import CLASSIFICACAO, ErroLaboratorio
 
 RANDOM_FOREST = "Random Forest"
 XGBOOST = "XGBoost"
+ARVORE_DECISAO = "Árvore de decisão"
+LINEAR = "Linear (logística ou Ridge)"
+KNN = "KNN (vizinhos mais próximos)"
 REFERENCIA = "Referência (chute)"
 
 COLUNAS_POR_DIVISAO = {"raiz quadrada": "sqrt", "log2": "log2", "todas": None}
+PESO_DOS_VIZINHOS = {"igual": "uniform", "pela distância": "distance"}
 
 # A tela monta os controles a partir daqui. Parâmetro com "opcoes" vira uma lista;
 # os outros viram um controle deslizante entre "minimo" e "maximo".
@@ -80,6 +87,43 @@ PARAMETROS = {
             "passo": 0.5,
         },
     },
+    ARVORE_DECISAO: {
+        "profundidade_maxima": {
+            "rotulo": "Profundidade máxima (0 = sem limite)",
+            "minimo": 0,
+            "maximo": 30,
+            "padrao": 0,
+            "passo": 1,
+        },
+        "minimo_por_folha": {
+            "rotulo": "Mínimo de exemplos por folha",
+            "minimo": 1,
+            "maximo": 50,
+            "padrao": 1,
+            "passo": 1,
+        },
+    },
+    LINEAR: {
+        "forca_regularizacao": {
+            "rotulo": "Força da regularização (maior = modelo mais simples)",
+            "opcoes": [0.01, 0.1, 1.0, 10.0, 100.0],
+            "padrao": 1.0,
+        },
+    },
+    KNN: {
+        "vizinhos": {
+            "rotulo": "Número de vizinhos",
+            "minimo": 1,
+            "maximo": 50,
+            "padrao": 5,
+            "passo": 1,
+        },
+        "peso": {
+            "rotulo": "Peso dos vizinhos",
+            "opcoes": list(PESO_DOS_VIZINHOS),
+            "padrao": "igual",
+        },
+    },
     # Modelo "bobo": chuta sempre a classe mais comum (ou a média). Não tem parâmetros.
     REFERENCIA: {},
 }
@@ -97,6 +141,24 @@ def criar_modelo(modelo: str, tipo_problema: str, parametros: dict, semente: int
         if classificacao:
             return DummyClassifier(strategy="most_frequent")
         return DummyRegressor(strategy="mean")
+    if modelo == ARVORE_DECISAO:
+        classe = DecisionTreeClassifier if classificacao else DecisionTreeRegressor
+        return classe(
+            max_depth=parametros["profundidade_maxima"] or None,
+            min_samples_leaf=parametros["minimo_por_folha"],
+            random_state=semente,
+        )
+    if modelo == LINEAR:
+        forca = parametros["forca_regularizacao"]
+        if classificacao:
+            return LogisticRegression(alpha=forca, max_iter=2000)
+        return Ridge(alpha=forca)
+    if modelo == KNN:
+        classe = KNeighborsClassifier if classificacao else KNeighborsRegressor
+        return classe(
+            n_neighbors=parametros["vizinhos"],
+            weights=PESO_DOS_VIZINHOS[parametros["peso"]],
+        )
     if modelo == RANDOM_FOREST:
         classe = RandomForestClassifier if classificacao else RandomForestRegressor
         return classe(
@@ -117,3 +179,12 @@ def criar_modelo(modelo: str, tipo_problema: str, parametros: dict, semente: int
         random_state=semente,
         n_jobs=-1,
     )
+
+
+def validar_parametros(modelo: str, parametros: dict, linhas_treino: int) -> None:
+    """Gera ErroLaboratorio se os parâmetros não cabem na quantidade de dados."""
+    if modelo == KNN and parametros["vizinhos"] > linhas_treino:
+        raise ErroLaboratorio(
+            f"O KNN pede {parametros['vizinhos']} vizinhos, mas o treino só tem "
+            f"{linhas_treino} linhas. Diminua o número de vizinhos."
+        )

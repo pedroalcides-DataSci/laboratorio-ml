@@ -37,7 +37,7 @@ def abrir_pagina_historico():
 )
 def test_treinar_mostra_notas_e_aparece_no_historico(tela, exemplo, modelo, notas):
     tela.selectbox(key="exemplo").select(exemplo)
-    tela.radio(key="modelo").set_value(modelo).run()
+    tela.selectbox(key="modelo").select(modelo).run()
     tela.button(key="treinar").click().run()
     assert not tela.exception
     assert not tela.error
@@ -118,7 +118,7 @@ def test_notas_mostram_a_diferenca_contra_o_chute(tela):
 
 
 def test_treinar_o_proprio_chute_funciona_sem_ranking_de_colunas(tela):
-    tela.radio(key="modelo").set_value("Referência (chute)").run()
+    tela.selectbox(key="modelo").select("Referência (chute)").run()
     tela.button(key="treinar").click().run()
     assert not tela.exception
     assert not tela.error
@@ -156,7 +156,7 @@ def abrir_tela_repetindo(experimento):
 
 def test_repetir_experimento_de_exemplo_preenche_os_controles(tela):
     tela.selectbox(key="exemplo").select("Wine (tipos de vinho)")
-    tela.radio(key="modelo").set_value("XGBoost").run()
+    tela.selectbox(key="modelo").select("XGBoost").run()
     tela.slider(key="XGBoost_taxa_aprendizado").set_value(0.1)
     tela.slider(key="tamanho_teste").set_value(0.3)
     tela.number_input(key="semente").set_value(7)
@@ -171,7 +171,7 @@ def test_repetir_experimento_de_exemplo_preenche_os_controles(tela):
     assert not nova.warning
     assert "Nº 1 carregada" in nova.success[0].value
     assert nova.selectbox(key="exemplo").value == "Wine (tipos de vinho)"
-    assert nova.radio(key="modelo").value == "XGBoost"
+    assert nova.selectbox(key="modelo").value == "XGBoost"
     assert nova.slider(key="XGBoost_taxa_aprendizado").value == 0.1
     assert nova.slider(key="tamanho_teste").value == 0.3
     assert nova.number_input(key="semente").value == 7
@@ -315,3 +315,29 @@ def test_repetir_experimento_antigo_usa_a_preparacao_antiga(tela):
     antigo = original | {"preparacao": preparacao.PADRAO_ANTIGO}
     nova = abrir_tela_repetindo(antigo)
     assert nova.selectbox(key="prep_escala").value == "nenhuma"
+
+
+@pytest.mark.parametrize(
+    "modelo",
+    [
+        "Árvore de decisão",
+        "Linear (logística ou Ridge)",
+        "KNN (vizinhos mais próximos)",
+    ],
+)
+def test_treinar_cada_novo_modelo_pela_tela(tela, modelo):
+    tela.selectbox(key="modelo").select(modelo).run()
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    assert not tela.error
+    assert len(tela.metric) == 4
+    (experimento,) = historico.listar_experimentos()
+    assert experimento["modelo"] == modelo
+
+
+def test_historico_mostra_o_nome_dos_novos_modelos_nos_detalhes(tela):
+    tela.selectbox(key="modelo").select("KNN (vizinhos mais próximos)").run()
+    tela.button(key="treinar").click().run()
+    pagina = abrir_pagina_historico()
+    assert not pagina.exception
+    assert "Número de vizinhos" in pagina.table[0].value.index
