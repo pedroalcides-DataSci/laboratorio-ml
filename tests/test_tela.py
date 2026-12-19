@@ -347,22 +347,79 @@ def contar_graficos(tela_de_teste):
     return len(tela_de_teste.get("vega_lite_chart"))
 
 
-def test_classificacao_mostra_tres_graficos_e_regressao_so_dois(tela):
+def test_classificacao_mostra_tres_graficos_novos_e_regressao_so_dois(tela):
+    antes = contar_graficos(tela)  # os da exploração dos dados
     tela.button(key="treinar").click().run()
     assert not tela.exception
     # matriz de confusão, importância das colunas e curva ROC
-    assert contar_graficos(tela) == 3
+    assert contar_graficos(tela) - antes == 3
     assert "Curva ROC" in " ".join(m.value for m in tela.markdown)
 
     tela.selectbox(key="exemplo").select("Diabetes (avanço da doença)").run()
     tela.button(key="treinar").click().run()
     assert not tela.exception
-    assert contar_graficos(tela) == 2
+    # Regressão: distribuição e correlação (exploração) + real × previsto e importância.
+    assert contar_graficos(tela) == 4
 
 
 def test_chute_nao_mostra_grafico_de_importancia_mas_mostra_a_curva_roc(tela):
     tela.selectbox(key="modelo").select("Referência (chute)").run()
+    antes = contar_graficos(tela)
     tela.button(key="treinar").click().run()
     assert not tela.exception
-    assert contar_graficos(tela) == 2
+    assert contar_graficos(tela) - antes == 2
     assert "não tem ranking" in tela.info[0].value
+
+
+def test_explorar_os_dados_mostra_resumo_distribuicao_e_correlacao(tela):
+    assert not tela.exception
+    resumo = tela.dataframe[1].value  # a primeira é a prévia dos dados
+    assert "% vazios" in resumo.columns
+    assert len(resumo) == 5
+    # distribuição da coluna escolhida, correlação e balanço das classes
+    assert contar_graficos(tela) == 3
+
+
+def test_explorar_coluna_de_texto_e_coluna_toda_vazia_nao_quebra(tela):
+    conteudo = b"n;cidade;vazia;alvo\n" + b"\n".join(
+        f"{i};{'A' if i % 2 else 'B'};;{i % 2}".encode() for i in range(30)
+    )
+    tela.radio(key="fonte").set_value("Meu CSV").run()
+    tela.file_uploader(key="arquivo").set_value(("t.csv", conteudo, "text/csv")).run()
+    seletor = next(s for s in tela.selectbox if s.label == "Ver a distribuição de")
+    for coluna in ["cidade", "vazia", "n"]:
+        seletor.select(coluna).run()
+        assert not tela.exception
+        seletor = next(s for s in tela.selectbox if s.label == "Ver a distribuição de")
+    assert (
+        any("toda vazia" in c.value for c in tela.caption) is False
+    )  # voltou para "n"
+    seletor.select("vazia").run()
+    assert any("toda vazia" in c.value for c in tela.caption)
+
+
+def test_classes_muito_desiguais_mostram_aviso_sobre_acuracia(tela):
+    linhas = [f"{i};{'raro' if i < 5 else 'comum'}" for i in range(100)]
+    conteudo = "\n".join(["x;alvo", *linhas]).encode()
+    tela.radio(key="fonte").set_value("Meu CSV").run()
+    tela.file_uploader(key="arquivo").set_value(("d.csv", conteudo, "text/csv")).run()
+    assert not tela.exception
+    aviso = " ".join(w.value for w in tela.warning)
+    assert "Classes desiguais" in aviso
+    assert '"comum" tem 95%' in aviso
+    assert "acurácia engana" in aviso
+
+
+def test_classes_equilibradas_nao_mostram_aviso(tela):
+    assert not [w for w in tela.warning if "Classes desiguais" in w.value]
+
+
+def test_alvo_com_muitos_valores_diferentes_sugere_regressao(tela):
+    linhas = [f"{i};{i}" for i in range(60)]
+    conteudo = "\n".join(["x;alvo", *linhas]).encode()
+    tela.radio(key="fonte").set_value("Meu CSV").run()
+    tela.file_uploader(key="arquivo").set_value(("m.csv", conteudo, "text/csv")).run()
+    classificacao = next(r for r in tela.radio if r.label == "Tipo de problema")
+    classificacao.set_value("Classificação").run()
+    assert not tela.exception
+    assert any("60 valores diferentes" in w.value for w in tela.warning)

@@ -6,6 +6,7 @@ import streamlit as st
 from laboratorio_ml import config
 from laboratorio_ml.motor import (
     dados,
+    exploracao,
     historico,
     modelos,
     preparacao,
@@ -18,6 +19,7 @@ FONTE_EXEMPLO = "Dados de exemplo"
 FONTE_CSV = "Meu CSV"
 SEPARADORES = {"Ponto e vírgula (;)": ";", "Vírgula (,)": ",", "Tabulação": "\t"}
 DECIMAIS = {"Vírgula (1,5)": ",", "Ponto (1.5)": "."}
+MAXIMO_CLASSES_PLAUSIVEL = 30
 
 # Guarda a leitura na memória, para não ler o CSV de novo a cada clique.
 ler_csv_guardado = st.cache_data(dados.ler_csv, show_spinner="Lendo o CSV...")
@@ -296,6 +298,61 @@ def _aplicar_repeticao_aos_dados(
         st.warning(aviso)
 
 
+def _mostrar_exploracao(identificacao: str, tabela: pd.DataFrame) -> None:
+    """Resumo das colunas, distribuição de uma coluna e correlação entre os números."""
+    with st.expander("Explorar os dados"):
+        st.markdown("**Resumo das colunas**")
+        st.dataframe(exploracao.resumir_colunas(tabela), hide_index=True)
+
+        coluna = st.selectbox(
+            "Ver a distribuição de", tabela.columns, key=f"exploracao_{identificacao}"
+        )
+        valores = tabela[coluna]
+        if valores.dropna().empty:
+            st.caption("Esta coluna está toda vazia.")
+        else:
+            st.altair_chart(
+                graficos.criar_grafico_distribuicao(
+                    valores, preparacao.eh_numerica(valores)
+                )
+            )
+
+        correlacao = exploracao.calcular_correlacao(tabela)
+        st.markdown("**Correlação entre as colunas de números**")
+        if correlacao.empty:
+            st.caption("São necessárias pelo menos 2 colunas de números.")
+            return
+        st.altair_chart(graficos.criar_grafico_correlacao(correlacao))
+        st.caption(
+            "Perto de 1 (azul): as duas colunas sobem juntas. Perto de -1 (laranja): "
+            "uma sobe quando a outra cai. Perto de 0: sem relação em linha reta. "
+            "Correlação não prova que uma coluna causa a outra."
+        )
+
+
+def _mostrar_balanco_das_classes(valores: pd.Series) -> None:
+    """Mostra quantos exemplos há de cada classe e avisa se estão muito desiguais."""
+    contagem = exploracao.contar_classes(valores)
+    if len(contagem) > MAXIMO_CLASSES_PLAUSIVEL:
+        st.warning(
+            f"O alvo tem {len(contagem)} valores diferentes. Se ele é um número "
+            "contínuo, talvez o problema seja de regressão."
+        )
+        return
+    razao = exploracao.medir_desbalanceamento(contagem)
+    desbalanceado = razao >= exploracao.LIMITE_DESBALANCEAMENTO
+    if desbalanceado:
+        mais_comum, mais_rara = contagem.iloc[0], contagem.iloc[-1]
+        st.warning(
+            f'Classes desiguais: "{mais_comum["Classe"]}" tem '
+            f'{mais_comum["Proporção"]:.0%} dos exemplos e "{mais_rara["Classe"]}" só '
+            f"{mais_rara['Proporção']:.0%}. Nesse caso a acurácia engana (chutar sempre "
+            "a classe comum já acerta muito): olhe também a Precisão, o Recall e o F1."
+        )
+    with st.expander("Balanço das classes", expanded=desbalanceado):
+        st.altair_chart(graficos.criar_grafico_classes(contagem))
+
+
 def _mostrar_escolhas() -> None:
     """Mostra os passos até o botão de treinar."""
     st.subheader("1. Dados")
@@ -306,6 +363,7 @@ def _mostrar_escolhas() -> None:
     _aplicar_repeticao_aos_dados(identificacao, nome_dados, tabela)
     st.caption(f"{len(tabela)} linhas e {tabela.shape[1]} colunas. Primeiras linhas:")
     st.dataframe(tabela.head())
+    _mostrar_exploracao(identificacao, tabela)
 
     st.subheader("2. O que prever")
     nomes = tabela.columns.tolist()
@@ -324,6 +382,8 @@ def _mostrar_escolhas() -> None:
         key=f"tipo_{chave}",
         horizontal=True,
     )
+    if tipo_problema == dados.CLASSIFICACAO:
+        _mostrar_balanco_das_classes(tabela[alvo])
     colunas = st.multiselect(
         "Colunas que o modelo pode usar",
         [nome for nome in nomes if nome != alvo],

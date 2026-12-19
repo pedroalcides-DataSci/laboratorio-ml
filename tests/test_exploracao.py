@@ -1,0 +1,79 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from laboratorio_ml.motor import exploracao
+
+
+def test_resumo_mostra_tipo_vazios_e_estatisticas():
+    tabela = pd.DataFrame(
+        {
+            "idade": [10.0, 20.0, 30.0, np.nan],
+            "cidade": ["A", "B", "A", None],
+            "ativo": [True, False, True, True],
+        }
+    )
+    resumo = exploracao.resumir_colunas(tabela).set_index("Coluna")
+    assert resumo.loc["idade", "Tipo"] == "número"
+    assert resumo.loc["idade", "% vazios"] == 25.0
+    assert resumo.loc["idade", ["Mínimo", "Média", "Máximo"]].tolist() == [10, 20, 30]
+    assert resumo.loc["cidade", "Tipo"] == "texto"
+    assert resumo.loc["cidade", "Valores diferentes"] == 2
+    assert pd.isna(resumo.loc["cidade", "Média"])
+    assert resumo.loc["ativo", "Tipo"] == "verdadeiro/falso"
+    assert pd.isna(resumo.loc["ativo", "Mínimo"])
+
+
+def test_correlacao_perfeita_e_inversa():
+    x = np.arange(10.0)
+    tabela = pd.DataFrame({"x": x, "dobro": x * 2, "oposto": -x, "texto": ["a"] * 10})
+    correlacao = exploracao.calcular_correlacao(tabela)
+    assert correlacao.columns.tolist() == ["x", "dobro", "oposto"]
+    assert correlacao.loc["x", "dobro"] == pytest.approx(1)
+    assert correlacao.loc["x", "oposto"] == pytest.approx(-1)
+
+
+def test_correlacao_ignora_verdadeiro_falso_e_precisa_de_duas_colunas():
+    tabela = pd.DataFrame({"x": [1.0, 2.0, 3.0], "ativo": [True, False, True]})
+    assert exploracao.calcular_correlacao(tabela).empty
+
+
+def test_correlacao_limita_o_numero_de_colunas(monkeypatch):
+    monkeypatch.setattr(exploracao, "MAXIMO_COLUNAS_CORRELACAO", 3)
+    tabela = pd.DataFrame(np.random.default_rng(0).normal(size=(20, 6)))
+    tabela.columns = [f"c{i}" for i in range(6)]
+    assert exploracao.calcular_correlacao(tabela).shape == (3, 3)
+
+
+def test_contagem_de_classes_ignora_vazios_e_ordena_da_mais_comum():
+    contagem = exploracao.contar_classes(pd.Series(["b", "a", "a", None, "a", "b"]))
+    assert contagem["Classe"].tolist() == ["a", "b"]
+    assert contagem["Exemplos"].tolist() == [3, 2]
+    assert contagem["Proporção"].tolist() == pytest.approx([0.6, 0.4])
+
+
+def test_classes_numericas_viram_texto_para_o_grafico():
+    contagem = exploracao.contar_classes(pd.Series([1, 1, 2]))
+    assert contagem["Classe"].tolist() == ["1", "2"]
+
+
+@pytest.mark.parametrize(
+    ("valores", "desbalanceado"),
+    [
+        (["a"] * 50 + ["b"] * 50, False),
+        (["a"] * 70 + ["b"] * 30, False),
+        (["a"] * 75 + ["b"] * 25, True),
+        (["a"] * 95 + ["b"] * 5, True),
+        # 10 classes equilibradas: cada uma tem só 10%, mas não há desigualdade.
+        ([str(i) for i in range(10)] * 10, False),
+    ],
+)
+def test_aviso_de_classes_desiguais_so_quando_ha_desigualdade(valores, desbalanceado):
+    contagem = exploracao.contar_classes(pd.Series(valores))
+    razao = exploracao.medir_desbalanceamento(contagem)
+    assert (razao >= exploracao.LIMITE_DESBALANCEAMENTO) is desbalanceado
+
+
+def test_uma_classe_so_nao_e_desbalanceada():
+    contagem = exploracao.contar_classes(pd.Series(["a"] * 5))
+    assert exploracao.medir_desbalanceamento(contagem) == 1.0

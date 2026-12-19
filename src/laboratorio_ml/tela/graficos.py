@@ -20,6 +20,7 @@ def _escolher_cores() -> dict[str, str]:
     """Devolve as cores que combinam com o tema claro ou escuro da tela."""
     if st.context.theme.type == "dark":
         return {
+            "neutro": "#2b2e38",
             "acerto": "#1a9e7a",  # verde-azulado
             "erro": "#e0581f",  # laranja (distingue de verde mesmo no daltonismo)
             "fraco": "#2b4a7a",
@@ -28,6 +29,7 @@ def _escolher_cores() -> dict[str, str]:
             "apoio": "#9c9c9c",
         }
     return {
+        "neutro": "#f2f2f2",
         "acerto": "#0b7a5c",
         "erro": "#c2410c",
         "fraco": "#a9c8f0",
@@ -222,3 +224,102 @@ def criar_grafico_roc(curva: pd.DataFrame) -> alt.LayerChart:
         )
     )
     return (diagonal + linhas).properties(height=380)
+
+
+def criar_grafico_distribuicao(valores: pd.Series, eh_numero: bool) -> alt.Chart:
+    """Histograma para números, ou barras com os valores mais comuns para textos."""
+    cores = _escolher_cores()
+    # O campo se chama "Valor" porque nomes com ponto ou parênteses confundem o Altair.
+    if eh_numero:
+        limpos = valores.replace([float("inf"), float("-inf")], pd.NA).dropna()
+        base = alt.Chart(pd.DataFrame({"Valor": limpos.astype(float)}))
+        return (
+            base.mark_bar(color=cores["forte"], opacity=0.85, cornerRadiusEnd=2)
+            .encode(
+                x=alt.X("Valor:Q", bin=alt.Bin(maxbins=30), title=str(valores.name)),
+                y=alt.Y("count()", title="Exemplos"),
+            )
+            .properties(height=260)
+        )
+    mais_comuns = (
+        valores.dropna().astype(str).value_counts().head(MAXIMO_COLUNAS_NO_GRAFICO)
+    )
+    tabela = pd.DataFrame(
+        {"Valor": mais_comuns.index, "Exemplos": mais_comuns.to_numpy()}
+    )
+    return (
+        alt.Chart(tabela)
+        .mark_bar(color=cores["forte"], opacity=0.85, cornerRadiusEnd=4)
+        .encode(
+            x=alt.X("Exemplos:Q"),
+            y=alt.Y(
+                "Valor:N",
+                sort=None,
+                title=str(valores.name),
+                axis=alt.Axis(labelLimit=220),
+            ),
+            tooltip=["Valor:N", "Exemplos:Q"],
+        )
+        .properties(height=alt.Step(26))
+    )
+
+
+def criar_grafico_correlacao(correlacao: pd.DataFrame) -> alt.LayerChart:
+    """Mapa de cores: azul = andam juntas, laranja = uma sobe e a outra cai."""
+    cores = _escolher_cores()
+    nomes = correlacao.columns.tolist()
+    tabela = correlacao.stack().reset_index()
+    tabela.columns = ["Coluna", "Com", "Correlação"]
+    base = alt.Chart(tabela).encode(
+        x=alt.X(
+            "Com:N",
+            sort=nomes,
+            title=None,
+            axis=alt.Axis(labelAngle=-45, labelLimit=140),
+        ),
+        y=alt.Y("Coluna:N", sort=nomes, title=None, axis=alt.Axis(labelLimit=140)),
+        tooltip=["Coluna:N", "Com:N", alt.Tooltip("Correlação:Q", format=".2f")],
+    )
+    quadros = base.mark_rect().encode(
+        color=alt.Color(
+            "Correlação:Q",
+            scale=alt.Scale(
+                domain=[-1, 0, 1],
+                range=[cores["erro"], cores["neutro"], cores["forte"]],
+            ),
+            legend=alt.Legend(title="Correlação"),
+        )
+    )
+    camadas = [quadros]
+    if len(nomes) <= 10:  # com mais colunas os números não cabem
+        camadas.append(
+            base.mark_text(fontSize=12).encode(
+                text=alt.Text("Correlação:Q", format=".2f"),
+                color=alt.condition(
+                    "abs(datum['Correlação']) > 0.6",
+                    alt.value("#ffffff"),
+                    alt.value(cores["texto"]),
+                ),
+            )
+        )
+    return alt.layer(*camadas).properties(height=max(260, 34 * len(nomes)))
+
+
+def criar_grafico_classes(contagem: pd.DataFrame) -> alt.Chart:
+    """Barras com a quantidade de exemplos de cada classe."""
+    cores = _escolher_cores()
+    tabela = contagem.head(MAXIMO_COLUNAS_NO_GRAFICO)
+    return (
+        alt.Chart(tabela)
+        .mark_bar(color=cores["forte"], opacity=0.85, cornerRadiusEnd=4)
+        .encode(
+            x=alt.X("Exemplos:Q"),
+            y=alt.Y("Classe:N", sort=None, title=None, axis=alt.Axis(labelLimit=220)),
+            tooltip=[
+                "Classe:N",
+                "Exemplos:Q",
+                alt.Tooltip("Proporção:Q", format=".1%"),
+            ],
+        )
+        .properties(height=alt.Step(26))
+    )
