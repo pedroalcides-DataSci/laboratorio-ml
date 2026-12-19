@@ -77,12 +77,41 @@ def _treinar_e_salvar(nome_dados: str, tabela: pd.DataFrame, escolhas: dict) -> 
             "linhas": resultado["linhas_usadas"],
             "notas_treino": resultado["notas_treino"],
             "notas_teste": resultado["notas_teste"],
+            "notas_referencia": resultado["notas_referencia"],
         }
     )
     st.session_state["resultado"] = resultado
     st.session_state["titulo_resultado"] = (
         f"Experimento {numero}: {escolhas['modelo']} em {nome_dados}"
     )
+
+
+def _formatar_diferenca(diferenca: float) -> str:
+    """Escreve a diferença com sinal e vírgula: +0,123."""
+    return f"{diferenca:+.3f}".replace(".", ",")
+
+
+def _mostrar_notas(resultado: dict) -> None:
+    """Mostra cada nota no teste, a do treino e a diferença para o chute."""
+    notas = resultado["notas_teste"]
+    metricas = treino.METRICAS[resultado["tipo_problema"]]
+    for coluna, (nome, nota) in zip(st.columns(len(notas)), notas.items(), strict=True):
+        diferenca = nota - resultado["notas_referencia"][nome]
+        maior_e_melhor = metricas[nome][2]
+        coluna.metric(
+            f"{nome} no teste",
+            formatar_numero(nota),
+            delta=f"{_formatar_diferenca(diferenca)} contra o chute",
+            # Em MAE e RMSE, cair é bom: a cor precisa inverter.
+            delta_color="normal" if maior_e_melhor else "inverse",
+            delta_arrow="off",
+        )
+        coluna.caption(f"No treino: {formatar_numero(resultado['notas_treino'][nome])}")
+    if resultado["notas_teste"] != resultado["notas_referencia"]:
+        st.caption(
+            "O chute é um modelo bobo (a classe mais comum, ou a média). "
+            "Se o seu modelo não passa dele, ainda não aprendeu nada."
+        )
 
 
 def _mostrar_resultado(titulo: str, resultado: dict) -> None:
@@ -94,10 +123,7 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
             f"Linhas removidas por não terem o alvo: {resultado['linhas_removidas']}"
         )
 
-    notas = resultado["notas_teste"]
-    for coluna, (nome, nota) in zip(st.columns(len(notas)), notas.items(), strict=True):
-        coluna.metric(f"{nome} no teste", formatar_numero(nota))
-        coluna.caption(f"No treino: {formatar_numero(resultado['notas_treino'][nome])}")
+    _mostrar_notas(resultado)
 
     esquerda, direita = st.columns(2)
     with esquerda:
@@ -113,11 +139,19 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
             st.altair_chart(graficos.criar_grafico_previsoes(detalhes))
     with direita:
         st.markdown("**Colunas mais importantes para o modelo**")
-        st.altair_chart(graficos.criar_grafico_importancia(resultado["importancia"]))
+        if resultado["importancia"].empty:
+            st.info(
+                "O modelo de referência não olha as colunas, então não tem ranking."
+            )
+        else:
+            st.altair_chart(
+                graficos.criar_grafico_importancia(resultado["importancia"])
+            )
 
     with st.expander("Ver os números dos gráficos"):
         st.dataframe(detalhes)
-        st.dataframe(resultado["importancia"].rename("Importância"))
+        if not resultado["importancia"].empty:
+            st.dataframe(resultado["importancia"].rename("Importância"))
 
 
 def _mostrar_escolhas() -> None:

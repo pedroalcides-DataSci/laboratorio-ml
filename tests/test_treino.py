@@ -113,3 +113,36 @@ def test_problemas_esperados_geram_mensagem_clara(alvo, tipo, colunas, trecho):
     tabela = pd.DataFrame({"x": range(20), "alvo": alvo})
     with pytest.raises(ErroLaboratorio, match=trecho):
         treinar(tabela, tipo, colunas=colunas)
+
+
+def test_chute_de_classificacao_acerta_so_a_classe_mais_comum():
+    tabela = pd.DataFrame({"x": range(50), "alvo": ["a"] * 40 + ["b"] * 10})
+    resultado = treinar(tabela, CLASSIFICACAO, modelos.REFERENCIA)
+    assert resultado["notas_teste"]["Acurácia"] == pytest.approx(0.8)
+    assert resultado["notas_teste"]["Recall"] == pytest.approx(0.5)
+    assert resultado["importancia"].empty
+
+
+def test_chute_de_regressao_preve_a_media_e_tem_r2_proximo_de_zero():
+    tabela = dados.carregar_exemplo("Inventados (make_friedman1)")
+    resultado = treinar(tabela, REGRESSAO, modelos.REFERENCIA)
+    assert abs(resultado["notas_teste"]["R²"]) < 0.05
+    assert resultado["previsoes"]["Previsto"].nunique() == 1
+
+
+@pytest.mark.parametrize("modelo", MODELOS)
+def test_modelo_de_verdade_ganha_do_chute_e_guarda_as_notas_dele(modelo):
+    tabela = dados.carregar_exemplo("Iris (espécies de flores)")
+    resultado = treinar(tabela, CLASSIFICACAO, modelo)
+    assert resultado["notas_referencia"]["Acurácia"] == pytest.approx(1 / 3)
+    assert (
+        resultado["notas_teste"]["Acurácia"] > resultado["notas_referencia"]["Acurácia"]
+    )
+
+
+def test_notas_do_chute_usam_o_mesmo_teste_do_modelo():
+    tabela = dados.carregar_exemplo("Diabetes (avanço da doença)")
+    modelo = treinar(tabela, REGRESSAO)
+    so_chute = treinar(tabela, REGRESSAO, modelos.REFERENCIA)
+    assert modelo["notas_referencia"] == pytest.approx(so_chute["notas_teste"])
+    assert so_chute["notas_referencia"] == so_chute["notas_teste"]

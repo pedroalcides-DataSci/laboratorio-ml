@@ -109,3 +109,20 @@ def test_historico_tem_botao_de_baixar_csv(tela):
     pagina = abrir_pagina_historico()
     assert not pagina.exception
     assert len(pagina.get("download_button")) == 1
+
+
+def test_notas_mostram_a_diferenca_contra_o_chute(tela):
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    assert all("contra o chute" in metrica.delta for metrica in tela.metric)
+
+
+def test_treinar_o_proprio_chute_funciona_sem_ranking_de_colunas(tela):
+    tela.radio(key="modelo").set_value("Referência (chute)").run()
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    assert not tela.error
+    assert len(tela.metric) == 4
+    assert "não tem ranking" in tela.info[0].value
+    (experimento,) = historico.listar_experimentos()
+    assert experimento["notas_referencia"] == experimento["notas_teste"]

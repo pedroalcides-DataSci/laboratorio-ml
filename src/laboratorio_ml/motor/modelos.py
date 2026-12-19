@@ -1,5 +1,6 @@
 """Define os parâmetros de cada modelo e cria os modelos."""
 
+from sklearn.dummy import DummyClassifier, DummyRegressor
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from xgboost import XGBClassifier, XGBRegressor
 
@@ -7,6 +8,7 @@ from laboratorio_ml.motor.dados import CLASSIFICACAO
 
 RANDOM_FOREST = "Random Forest"
 XGBOOST = "XGBoost"
+REFERENCIA = "Referência (chute)"
 
 COLUNAS_POR_DIVISAO = {"raiz quadrada": "sqrt", "log2": "log2", "todas": None}
 
@@ -78,6 +80,8 @@ PARAMETROS = {
             "passo": 0.5,
         },
     },
+    # Modelo "bobo": chuta sempre a classe mais comum (ou a média). Não tem parâmetros.
+    REFERENCIA: {},
 }
 
 
@@ -89,6 +93,10 @@ def parametros_padrao(modelo: str) -> dict:
 def criar_modelo(modelo: str, tipo_problema: str, parametros: dict, semente: int):
     """Cria o modelo ainda sem treino, traduzindo os parâmetros para a biblioteca."""
     classificacao = tipo_problema == CLASSIFICACAO
+    if modelo == REFERENCIA:
+        if classificacao:
+            return DummyClassifier(strategy="most_frequent")
+        return DummyRegressor(strategy="mean")
     if modelo == RANDOM_FOREST:
         classe = RandomForestClassifier if classificacao else RandomForestRegressor
         return classe(

@@ -48,6 +48,10 @@ def _montar_tabela(experimentos: list[dict]) -> pd.DataFrame:
         for nome, nota in experimento["notas_teste"].items():
             linha[f"{nome} (teste)"] = round(nota, 3)
             linha[f"{nome} (treino)"] = round(experimento["notas_treino"][nome], 3)
+            if nome in experimento["notas_referencia"]:
+                linha[f"{nome} (chute)"] = round(
+                    experimento["notas_referencia"][nome], 3
+                )
         linhas.append(linha)
     return pd.DataFrame(linhas)
 

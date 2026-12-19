@@ -22,7 +22,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
 from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
-from laboratorio_ml.motor.modelos import criar_modelo
+from laboratorio_ml.motor.modelos import REFERENCIA, criar_modelo
 
 MEDIA_MACRO = {"average": "macro", "zero_division": 0}
 
@@ -127,7 +127,12 @@ def calcular_notas(tipo_problema: str, real, previsto) -> dict[str, float]:
 
 
 def _calcular_importancia(fluxo: Pipeline) -> pd.Series:
-    """Soma a importância por coluna original, da maior para a menor."""
+    """Soma a importância por coluna original, da maior para a menor.
+
+    Devolve uma série vazia se o modelo não calcula importância (a referência).
+    """
+    if not hasattr(fluxo["modelo"], "feature_importances_"):
+        return pd.Series(dtype=float)
     nomes = [
         nome.split("__", 1)[1] for nome in fluxo["preparacao"].get_feature_names_out()
     ]
@@ -172,6 +177,14 @@ def criar_fluxo(
     )
 
 
+def _calcular_notas_referencia(divisao: tuple, tipo_problema: str) -> dict[str, float]:
+    """Treina o modelo de chute na mesma divisão e devolve as notas dele no teste."""
+    entradas_treino, entradas_teste, real_treino, real_teste = divisao
+    chute = criar_fluxo(entradas_treino, REFERENCIA, tipo_problema, {}, 0)
+    chute.fit(entradas_treino, real_treino)
+    return calcular_notas(tipo_problema, real_teste, chute.predict(entradas_teste))
+
+
 def treinar_modelo(
     tabela: pd.DataFrame,
     alvo: str,
@@ -200,12 +213,19 @@ def treinar_modelo(
     fluxo = criar_fluxo(entradas, modelo, tipo_problema, parametros, semente)
     fluxo.fit(entradas_treino, real_treino)
     previsto_teste = fluxo.predict(entradas_teste)
+    notas_teste = calcular_notas(tipo_problema, real_teste, previsto_teste)
 
     resultado = {
+        "tipo_problema": tipo_problema,
         "notas_treino": calcular_notas(
             tipo_problema, real_treino, fluxo.predict(entradas_treino)
         ),
-        "notas_teste": calcular_notas(tipo_problema, real_teste, previsto_teste),
+        "notas_teste": notas_teste,
+        "notas_referencia": notas_teste
+        if modelo == REFERENCIA
+        else _calcular_notas_referencia(
+            (entradas_treino, entradas_teste, real_treino, real_teste), tipo_problema
+        ),
         "importancia": _calcular_importancia(fluxo),
         "linhas_usadas": len(entradas),
         "linhas_removidas": linhas_removidas,

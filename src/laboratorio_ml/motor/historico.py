@@ -9,13 +9,21 @@ from laboratorio_ml import config
 
 # Estas colunas guardam listas e dicionários, por isso são salvas como texto JSON.
 # As colunas novas (ver COLUNAS_NOVAS) que guardarem JSON também entram aqui.
-COLUNAS_JSON = ["colunas", "parametros", "notas_treino", "notas_teste"]
+COLUNAS_JSON = [
+    "colunas",
+    "parametros",
+    "notas_treino",
+    "notas_teste",
+    "notas_referencia",
+]
 
 # Colunas adicionadas depois da primeira versão: nome → definição no SQLite.
 # O valor padrão deixa os experimentos antigos válidos, sem perder nada.
 COLUNAS_NOVAS: dict[str, str] = {
     # Código curto dos dados usados (ver dados.calcular_impressao_digital).
     "impressao_digital": "TEXT NOT NULL DEFAULT ''",
+    # Notas do modelo de chute na mesma divisão (vazio nos experimentos antigos).
+    "notas_referencia": "TEXT NOT NULL DEFAULT '{}'",
 }
 
 COLUNAS_BASE = [
