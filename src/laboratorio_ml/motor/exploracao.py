@@ -38,6 +38,20 @@ def resumir_colunas(tabela: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(linhas)
 
 
+def formatar_resumo(resumo: pd.DataFrame) -> pd.DataFrame:
+    """Deixa o resumo pronto para a tela: vírgula decimal e "—" onde não há número."""
+
+    def formatar(valor: float | None) -> str:
+        if valor is None or pd.isna(valor):
+            return "—"
+        return f"{valor:.3f}".replace(".", ",")
+
+    pronto = resumo.copy()
+    for coluna in ("Mínimo", "Média", "Máximo"):
+        pronto[coluna] = [formatar(valor) for valor in resumo[coluna]]
+    return pronto
+
+
 def calcular_correlacao(tabela: pd.DataFrame) -> pd.DataFrame:
     """Correlação entre as colunas de números (vazia se houver menos de 2)."""
     numeros = [c for c in tabela.columns if eh_numerica(tabela[c])]

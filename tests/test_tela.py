@@ -309,6 +309,26 @@ def test_preparacao_escolhida_na_tela_e_salva_e_repetida(tela):
     assert nova.selectbox(key="prep_numeros_vazios").value == "mediana"
 
 
+@pytest.mark.parametrize(
+    ("modelo", "aviso"),
+    [
+        ("KNN (vizinhos mais próximos)", True),
+        ("Linear (logística ou Ridge)", True),
+        ("Random Forest", False),
+    ],
+)
+def test_texto_em_ordem_avisa_so_nos_modelos_que_usam_distancia(tela, modelo, aviso):
+    tela.selectbox(key="modelo").select(modelo).run()
+    tela.selectbox(key="prep_textos").select("numeros_em_ordem").run()
+    assert not tela.exception
+    assert any("ordem alfabética" in w.value for w in tela.warning) is aviso
+
+
+def test_texto_em_colunas_de_0_e_1_nao_mostra_aviso_de_ordem(tela):
+    tela.selectbox(key="modelo").select("KNN (vizinhos mais próximos)").run()
+    assert not any("ordem alfabética" in w.value for w in tela.warning)
+
+
 def test_repetir_experimento_antigo_usa_a_preparacao_antiga(tela):
     tela.button(key="treinar").click().run()
     (original,) = historico.listar_experimentos()

@@ -24,6 +24,15 @@ def test_resumo_mostra_tipo_vazios_e_estatisticas():
     assert pd.isna(resumo.loc["ativo", "Mínimo"])
 
 
+def test_resumo_para_a_tela_usa_virgula_e_traco_no_lugar_de_none():
+    tabela = pd.DataFrame({"idade": [10.0, 20.5, 31.0], "cidade": ["A", "B", "A"]})
+    pronto = exploracao.formatar_resumo(exploracao.resumir_colunas(tabela))
+    pronto = pronto.set_index("Coluna")
+    assert pronto.loc["idade", "Média"] == "20,500"
+    assert pronto.loc["cidade", ["Mínimo", "Média", "Máximo"]].tolist() == ["—"] * 3
+    assert "None" not in pronto.to_string()
+
+
 def test_correlacao_perfeita_e_inversa():
     x = np.arange(10.0)
     tabela = pd.DataFrame({"x": x, "dobro": x * 2, "oposto": -x, "texto": ["a"] * 10})

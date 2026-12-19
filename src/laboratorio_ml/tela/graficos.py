@@ -214,7 +214,8 @@ def criar_grafico_roc(curva: pd.DataFrame) -> alt.LayerChart:
                 "Curva:N",
                 sort=ordem,
                 scale=alt.Scale(domain=ordem, range=paleta),
-                legend=alt.Legend(title=None, orient="bottom"),
+                # Uma curva por linha: em duas colunas a legenda era cortada.
+                legend=alt.Legend(title=None, orient="bottom", columns=1),
             ),
             tooltip=[
                 "Curva:N",

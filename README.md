@@ -15,6 +15,10 @@ A tela abre no navegador. Para fechar, aperte `Ctrl+C` no terminal.
 - **Treinar:** escolha dados de exemplo ou envie um CSV, ajuste os parâmetros e veja as notas no treino e no teste.
   - **Chute:** todo treino também treina um modelo "bobo" (a classe mais comum, ou a média) e mostra a diferença. Se o seu modelo não passa dele, ainda não aprendeu nada.
   - **Validação cruzada:** marque a caixa para treinar várias vezes com divisões diferentes e ver a nota como média ± variação. É mais lento, mas mais confiável com poucos dados.
+  - **Explorar os dados:** antes de treinar, veja o resumo de cada coluna (tipo, vazios, mínimo e máximo), o gráfico de uma coluna e quais colunas andam juntas (correlação). Com classificação, o app avisa se as classes são muito desiguais (nesse caso a acurácia engana, olhe o F1).
+  - **Preparação dos dados:** escolha como tratar números vazios, a escala dos números e os textos. Cada treino guarda a escolha, e repetir um experimento antigo usa a preparação que ele usou.
+  - **Modelos:** Random Forest, XGBoost, árvore de decisão, linear (logística ou Ridge) e KNN (vizinhos mais próximos), além do chute.
+  - **Gráficos:** matriz de confusão, importância das colunas (por embaralhamento: quanto a nota cai quando uma coluna é embaralhada, igual para todos os modelos) e curva ROC na classificação. Se o modelo não terminar de se ajustar, aparece um aviso.
 - **Histórico:** veja todos os treinos já feitos, com notas e parâmetros. Eles ficam em `dados/processados/historico.db`, só no seu computador.
   - **Comparar:** marque 2 ou mais linhas da tabela para ver um gráfico das notas e as escolhas lado a lado (o que difere fica em laranja).
   - **Repetir:** o botão "Repetir este experimento" volta para a tela de Treinar com tudo preenchido. Se os dados eram um CSV, é preciso enviar o arquivo de novo.

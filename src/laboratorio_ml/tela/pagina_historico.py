@@ -116,7 +116,10 @@ def montar_configuracao(experimento: dict) -> dict[str, str]:
         for nome, valor in experimento["parametros"].items()
     }
     for campo, valor in experimento["preparacao"].items():
-        regra = preparacao.OPCOES[campo]
+        regra = preparacao.OPCOES.get(campo)
+        if regra is None:  # escolha que não existe mais: mostra o valor guardado
+            configuracao[campo] = valor
+            continue
         configuracao[regra["rotulo"]] = regra["valores"].get(valor, valor)
     configuracao["Parte usada no teste"] = experimento["tamanho_teste"]
     configuracao["Semente"] = experimento["semente"]

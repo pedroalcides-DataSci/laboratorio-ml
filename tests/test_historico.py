@@ -141,3 +141,10 @@ def test_preparacao_escolhida_e_salva_e_aparece_na_configuracao():
     configuracao = pagina_historico.montar_configuracao(salvo)
     assert configuracao["Escala dos números"] == "De 0 a 1"
     assert configuracao["Números vazios"] == "Preencher com a mediana"
+
+
+def test_configuracao_com_escolha_de_preparacao_desconhecida_nao_quebra():
+    historico.salvar_experimento(EXPERIMENTO)
+    (salvo,) = historico.listar_experimentos()
+    salvo["preparacao"] = salvo["preparacao"] | {"campo_antigo": "algo"}
+    assert pagina_historico.montar_configuracao(salvo)["campo_antigo"] == "algo"

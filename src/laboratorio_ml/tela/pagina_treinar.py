@@ -101,6 +101,17 @@ def _escolher_preparacao() -> dict:
     return escolhas
 
 
+def _avisar_texto_em_ordem(modelo: str, escolhas: dict) -> None:
+    """Avisa quando "um número por categoria" vai para um modelo que usa distância."""
+    usa_distancia = modelo in (modelos.LINEAR, modelos.KNN)
+    if usa_distancia and escolhas["textos"] == "numeros_em_ordem":
+        st.warning(
+            'Com "Um número por categoria", este modelo trata as categorias como se '
+            "tivessem uma ordem (a ordem alfabética). Se não existe ordem de verdade, "
+            'prefira "Uma coluna de 0 e 1 por categoria".'
+        )
+
+
 def _escolher_validacao() -> int:
     """Pergunta se faz validação cruzada. Devolve quantos sorteios (0 = não fazer)."""
     if not st.checkbox(
@@ -302,7 +313,10 @@ def _mostrar_exploracao(identificacao: str, tabela: pd.DataFrame) -> None:
     """Resumo das colunas, distribuição de uma coluna e correlação entre os números."""
     with st.expander("Explorar os dados"):
         st.markdown("**Resumo das colunas**")
-        st.dataframe(exploracao.resumir_colunas(tabela), hide_index=True)
+        st.dataframe(
+            exploracao.formatar_resumo(exploracao.resumir_colunas(tabela)),
+            hide_index=True,
+        )
 
         coluna = st.selectbox(
             "Ver a distribuição de", tabela.columns, key=f"exploracao_{identificacao}"
@@ -414,6 +428,7 @@ def _mostrar_escolhas() -> None:
         )
         repeticoes = _escolher_validacao()
     escolha_preparacao = _escolher_preparacao()
+    _avisar_texto_em_ordem(modelo, escolha_preparacao)
 
     if st.button("Treinar", type="primary", key="treinar"):
         repeticao.cancelar_repeticao()
