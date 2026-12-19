@@ -1,0 +1,115 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from laboratorio_ml.motor import dados, modelos
+from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
+from laboratorio_ml.motor.treino import treinar_modelo
+
+MODELOS = [modelos.RANDOM_FOREST, modelos.XGBOOST]
+
+
+def treinar(tabela, tipo, modelo=modelos.RANDOM_FOREST, colunas=None, teste=0.2):
+    """Treina com poucas árvores, para os testes serem rápidos."""
+    if colunas is None:
+        colunas = [c for c in tabela.columns if c != "alvo"]
+    parametros = modelos.parametros_padrao(modelo) | {"numero_arvores": 20}
+    return treinar_modelo(tabela, "alvo", colunas, tipo, modelo, parametros, teste, 42)
+
+
+def criar_tabela_baguncada(linhas=60):
+    """Tabela com vazios, texto, verdadeiro/falso, infinito e coluna toda vazia."""
+    tabela = pd.DataFrame(
+        {
+            "numero": np.arange(linhas, dtype=float),
+            "cidade": ["A", "B", None] * (linhas // 3),
+            "ativo": [True, False] * (linhas // 2),
+            "vazia": np.nan,
+            "alvo": ["sim", "não"] * (linhas // 2),
+        }
+    )
+    tabela.loc[3, "numero"] = np.nan
+    tabela.loc[4, "numero"] = np.inf
+    return tabela
+
+
+@pytest.mark.parametrize("modelo", MODELOS)
+def test_classificacao_acerta_o_iris(modelo):
+    tabela = dados.carregar_exemplo("Iris (espécies de flores)")
+    resultado = treinar(tabela, CLASSIFICACAO, modelo)
+    assert resultado["notas_teste"]["Acurácia"] > 0.85
+    assert resultado["matriz_confusao"].to_numpy().sum() == 30
+    assert resultado["matriz_confusao"].index.tolist() == [
+        "setosa",
+        "versicolor",
+        "virginica",
+    ]
+
+
+@pytest.mark.parametrize("modelo", MODELOS)
+def test_regressao_aprende_os_dados_inventados(modelo):
+    tabela = dados.carregar_exemplo("Inventados (make_friedman1)")
+    resultado = treinar(tabela, REGRESSAO, modelo)
+    assert resultado["notas_teste"]["R²"] > 0.6
+    assert len(resultado["previsoes"]) == 200
+    # Só as 5 primeiras colunas influenciam o alvo.
+    assert set(resultado["importancia"].index[:4]) <= {
+        f"coluna_{i}" for i in range(1, 6)
+    }
+
+
+@pytest.mark.parametrize("modelo", MODELOS)
+def test_tabela_baguncada_treina_e_resume_importancia_por_coluna(modelo):
+    tabela = criar_tabela_baguncada()
+    tabela.loc[0, "alvo"] = None
+    resultado = treinar(tabela, CLASSIFICACAO, modelo)
+    assert resultado["linhas_removidas"] == 1
+    assert resultado["linhas_usadas"] == 59
+    assert set(resultado["importancia"].index) == {"numero", "cidade", "ativo", "vazia"}
+    assert resultado["importancia"].sum() == pytest.approx(1, abs=0.01)
+
+
+@pytest.mark.parametrize("modelo", MODELOS)
+def test_categoria_que_so_existe_no_teste_nao_quebra(modelo):
+    tabela = criar_tabela_baguncada()
+    # Cada linha tem um texto só dela: o teste sempre terá categorias novas.
+    tabela["cidade"] = [f"cidade {i}" for i in range(len(tabela))]
+    assert treinar(tabela, CLASSIFICACAO, modelo)["notas_teste"]
+
+
+@pytest.mark.parametrize("modelo", MODELOS)
+def test_classes_numericas_que_nao_comecam_em_zero(modelo):
+    tabela = pd.DataFrame({"x": range(40), "alvo": [3, 7] * 20})
+    resultado = treinar(tabela, CLASSIFICACAO, modelo)
+    assert resultado["matriz_confusao"].index.tolist() == ["3", "7"]
+
+
+def test_mesma_semente_repete_o_resultado():
+    tabela = dados.carregar_exemplo("Diabetes (avanço da doença)")
+    primeiro, segundo = (treinar(tabela, REGRESSAO) for _ in range(2))
+    assert primeiro["notas_teste"] == pytest.approx(segundo["notas_teste"])
+
+
+def test_nao_altera_a_tabela_original():
+    tabela = criar_tabela_baguncada()
+    copia = tabela.copy()
+    treinar(tabela, CLASSIFICACAO)
+    pd.testing.assert_frame_equal(tabela, copia)
+
+
+@pytest.mark.parametrize(
+    ("alvo", "tipo", "colunas", "trecho"),
+    [
+        (["a"] * 20, CLASSIFICACAO, None, "uma classe"),
+        (["a"] * 19 + ["b"], CLASSIFICACAO, None, "só aparece 1 vez"),
+        (list("aabbccddeeffgghhiijj"), CLASSIFICACAO, None, "pequeno demais"),
+        (["a", "b"] * 10, REGRESSAO, None, "coluna de números"),
+        (["a", "b"] * 10, CLASSIFICACAO, [], "pelo menos uma coluna"),
+        (["a", "b"] * 10, CLASSIFICACAO, ["x", "alvo"], "não pode estar"),
+        (["a", "b"] + [None] * 18, CLASSIFICACAO, None, "linhas com o alvo"),
+    ],
+)
+def test_problemas_esperados_geram_mensagem_clara(alvo, tipo, colunas, trecho):
+    tabela = pd.DataFrame({"x": range(20), "alvo": alvo})
+    with pytest.raises(ErroLaboratorio, match=trecho):
+        treinar(tabela, tipo, colunas=colunas)
