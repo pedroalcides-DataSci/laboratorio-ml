@@ -126,3 +126,22 @@ def test_treinar_o_proprio_chute_funciona_sem_ranking_de_colunas(tela):
     assert "não tem ranking" in tela.info[0].value
     (experimento,) = historico.listar_experimentos()
     assert experimento["notas_referencia"] == experimento["notas_teste"]
+
+
+def test_validacao_cruzada_mostra_media_e_desvio_e_salva_no_historico(tela):
+    tela.checkbox(key="validacao").check().run()
+    tela.slider(key="repeticoes").set_value(2).run()
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    assert not tela.error
+    assert len(tela.metric) == 8
+    assert "±" in tela.metric[4].value
+    (experimento,) = historico.listar_experimentos()
+    assert experimento["validacao"]["avaliacoes"] == 10
+
+
+def test_treino_sem_validacao_cruzada_nao_mostra_media(tela):
+    tela.button(key="treinar").click().run()
+    assert len(tela.metric) == 4
+    (experimento,) = historico.listar_experimentos()
+    assert experimento["validacao"] == {}

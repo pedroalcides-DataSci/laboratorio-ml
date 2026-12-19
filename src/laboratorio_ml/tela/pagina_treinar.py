@@ -4,7 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from laboratorio_ml import config
-from laboratorio_ml.motor import dados, historico, modelos, treino
+from laboratorio_ml.motor import dados, historico, modelos, treino, validacao
 from laboratorio_ml.tela import graficos
 
 FONTE_EXEMPLO = "Dados de exemplo"
@@ -65,10 +65,29 @@ def _escolher_parametros(modelo: str) -> dict:
     return valores
 
 
-def _treinar_e_salvar(nome_dados: str, tabela: pd.DataFrame, escolhas: dict) -> None:
-    """Treina, salva no histórico e guarda o resultado para mostrar na tela."""
+def _escolher_validacao() -> int:
+    """Pergunta se faz validação cruzada. Devolve quantos sorteios (0 = não fazer)."""
+    if not st.checkbox(
+        "Validação cruzada (mais confiável, mais lenta)", key="validacao"
+    ):
+        return 0
+    return st.slider("Repetir o sorteio quantas vezes", 1, 5, 1, key="repeticoes")
+
+
+def _treinar_e_salvar(
+    nome_dados: str, tabela: pd.DataFrame, escolhas: dict, repeticoes: int
+) -> None:
+    """Treina, salva no histórico e guarda o resultado para mostrar na tela.
+
+    Com repeticoes maior que zero, faz também a validação cruzada.
+    """
     with st.spinner("Treinando..."):
         resultado = treino.treinar_modelo(tabela, **escolhas)
+        if repeticoes:
+            sem_teste = {k: v for k, v in escolhas.items() if k != "tamanho_teste"}
+            resultado["validacao"] = validacao.validar_cruzado(
+                tabela, **sem_teste, repeticoes=repeticoes
+            )
     numero = historico.salvar_experimento(
         {
             **escolhas,
@@ -78,6 +97,7 @@ def _treinar_e_salvar(nome_dados: str, tabela: pd.DataFrame, escolhas: dict) -> 
             "notas_treino": resultado["notas_treino"],
             "notas_teste": resultado["notas_teste"],
             "notas_referencia": resultado["notas_referencia"],
+            "validacao": resultado.get("validacao", {}),
         }
     )
     st.session_state["resultado"] = resultado
@@ -114,6 +134,34 @@ def _mostrar_notas(resultado: dict) -> None:
         )
 
 
+def formatar_media_e_desvio(nota: dict) -> str:
+    """Escreve a nota da validação como 0,912 ± 0,031."""
+    return f"{formatar_numero(nota['media'])} ± {formatar_numero(nota['desvio'])}"
+
+
+def _mostrar_validacao(resultado: dict) -> None:
+    """Mostra a média e o desvio das notas da validação cruzada, se ela foi feita."""
+    if "validacao" not in resultado:
+        return
+    validado = resultado["validacao"]
+    metricas = treino.METRICAS[resultado["tipo_problema"]]
+    st.markdown(
+        f"**Validação cruzada:** {validado['avaliacoes']} treinos "
+        f"({validado['dobras']} dobras × {validado['repeticoes']} sorteio(s)). "
+        "Cada nota é a média ± o quanto ela varia."
+    )
+    notas = validado["notas_modelo"]
+    for coluna, (nome, nota) in zip(st.columns(len(notas)), notas.items(), strict=True):
+        diferenca = nota["media"] - validado["notas_referencia"][nome]["media"]
+        coluna.metric(
+            f"{nome} (média)",
+            formatar_media_e_desvio(nota),
+            delta=f"{_formatar_diferenca(diferenca)} contra o chute",
+            delta_color="normal" if metricas[nome][2] else "inverse",
+            delta_arrow="off",
+        )
+
+
 def _mostrar_resultado(titulo: str, resultado: dict) -> None:
     """Mostra as notas, os gráficos e as tabelas do último treino."""
     st.divider()
@@ -124,6 +172,7 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
         )
 
     _mostrar_notas(resultado)
+    _mostrar_validacao(resultado)
 
     esquerda, direita = st.columns(2)
     with esquerda:
@@ -209,6 +258,7 @@ def _mostrar_escolhas() -> None:
             value=config.SEMENTE_PADRAO,
             key="semente",
         )
+        repeticoes = _escolher_validacao()
 
     if st.button("Treinar", type="primary", key="treinar"):
         escolhas = {
@@ -220,7 +270,7 @@ def _mostrar_escolhas() -> None:
             "tamanho_teste": tamanho_teste,
             "semente": semente,
         }
-        _treinar_e_salvar(nome_dados, tabela, escolhas)
+        _treinar_e_salvar(nome_dados, tabela, escolhas, repeticoes)
 
 
 def mostrar() -> None:

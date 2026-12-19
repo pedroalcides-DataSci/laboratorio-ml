@@ -15,6 +15,7 @@ COLUNAS_JSON = [
     "notas_treino",
     "notas_teste",
     "notas_referencia",
+    "validacao",
 ]
 
 # Colunas adicionadas depois da primeira versão: nome → definição no SQLite.
@@ -24,6 +25,8 @@ COLUNAS_NOVAS: dict[str, str] = {
     "impressao_digital": "TEXT NOT NULL DEFAULT ''",
     # Notas do modelo de chute na mesma divisão (vazio nos experimentos antigos).
     "notas_referencia": "TEXT NOT NULL DEFAULT '{}'",
+    # Média e desvio da validação cruzada (vazio se não foi feita).
+    "validacao": "TEXT NOT NULL DEFAULT '{}'",
 }
 
 COLUNAS_BASE = [

@@ -60,8 +60,13 @@ def _preparar_colunas(tabela: pd.DataFrame) -> pd.DataFrame:
     return preparada
 
 
-def _validar_classes(codigos: np.ndarray, classes: list[str], tamanho_teste: float):
-    """Gera ErroLaboratorio se não der para dividir as classes entre treino e teste."""
+def validar_classes(
+    codigos: np.ndarray, classes: list[str], tamanho_teste: float | None = None
+):
+    """Gera ErroLaboratorio se não der para dividir as classes.
+
+    Com tamanho_teste, confere também se o teste terá espaço para todas as classes.
+    """
     if len(classes) < 2:
         raise ErroLaboratorio("O alvo só tem uma classe. São necessárias pelo menos 2.")
     contagem = np.bincount(codigos)
@@ -71,7 +76,7 @@ def _validar_classes(codigos: np.ndarray, classes: list[str], tamanho_teste: flo
             f'A classe "{rara}" só aparece 1 vez. Cada classe precisa de pelo menos 2 '
             "exemplos. Se o alvo é um número, talvez o problema seja de regressão."
         )
-    if math.ceil(len(codigos) * tamanho_teste) < len(classes):
+    if tamanho_teste and math.ceil(len(codigos) * tamanho_teste) < len(classes):
         raise ErroLaboratorio(
             "O teste ficou pequeno demais para ter todas as classes. Aumente o "
             "tamanho do teste ou use mais dados."
@@ -200,7 +205,7 @@ def treinar_modelo(
         tabela, alvo, colunas, tipo_problema
     )
     if tipo_problema == CLASSIFICACAO:
-        _validar_classes(saidas, classes, tamanho_teste)
+        validar_classes(saidas, classes, tamanho_teste)
 
     entradas_treino, entradas_teste, real_treino, real_teste = train_test_split(
         entradas,

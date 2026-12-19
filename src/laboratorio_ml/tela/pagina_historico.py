@@ -6,6 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from laboratorio_ml.motor import historico, modelos
+from laboratorio_ml.tela import pagina_treinar
 
 FILTROS = {"Dados": "dados", "Tipo de problema": "tipo_problema", "Modelo": "modelo"}
 
@@ -31,6 +32,15 @@ def encontrar_dados_alterados(experimentos: list[dict]) -> list[str]:
                 experimento["impressao_digital"]
             )
     return sorted(nome for nome, codigos in impressoes.items() if len(codigos) > 1)
+
+
+def formatar_validacao(experimento: dict) -> str:
+    """Resume a validação cruzada em texto: "Acurácia 0,912 ± 0,031; F1 ..."."""
+    notas = experimento["validacao"].get("notas_modelo", {})
+    return "; ".join(
+        f"{nome} {pagina_treinar.formatar_media_e_desvio(nota)}"
+        for nome, nota in notas.items()
+    )
 
 
 def _montar_tabela(experimentos: list[dict]) -> pd.DataFrame:
@@ -63,6 +73,7 @@ def montar_csv(experimentos: list[dict]) -> bytes:
     """
     tabela = _montar_tabela(experimentos)
     tabela["Tipo de problema"] = [e["tipo_problema"] for e in experimentos]
+    tabela["Validação cruzada"] = [formatar_validacao(e) for e in experimentos]
     tabela["Colunas usadas"] = [", ".join(e["colunas"]) for e in experimentos]
     tabela["Parâmetros"] = [
         json.dumps(e["parametros"], ensure_ascii=False) for e in experimentos
@@ -83,6 +94,8 @@ def _mostrar_detalhes(experimento: dict) -> None:
     configuracao["Parte usada no teste"] = experimento["tamanho_teste"]
     configuracao["Semente"] = experimento["semente"]
     configuracao["Linhas usadas"] = experimento["linhas"]
+    if experimento["validacao"]:
+        configuracao["Validação cruzada"] = formatar_validacao(experimento)
     st.table(
         pd.DataFrame(
             {"Valor": [str(valor) for valor in configuracao.values()]},

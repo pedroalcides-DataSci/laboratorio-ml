@@ -103,3 +103,13 @@ def test_experimento_antigo_sem_impressao_nao_gera_aviso():
     historico.salvar_experimento(EXPERIMENTO | {"impressao_digital": "aaaaaaaa"})
     experimentos = historico.listar_experimentos()
     assert pagina_historico.encontrar_dados_alterados(experimentos) == []
+
+
+def test_validacao_cruzada_volta_do_banco_e_aparece_no_csv():
+    validacao = {"notas_modelo": {"Acurácia": {"media": 0.912, "desvio": 0.031}}}
+    historico.salvar_experimento(EXPERIMENTO | {"validacao": validacao})
+    (salvo,) = historico.listar_experimentos()
+    assert salvo["validacao"] == validacao
+    assert pagina_historico.formatar_validacao(salvo) == "Acurácia 0,912 ± 0,031"
+    csv = pagina_historico.montar_csv([salvo]).decode("utf-8-sig")
+    assert "Acurácia 0,912 ± 0,031" in csv
