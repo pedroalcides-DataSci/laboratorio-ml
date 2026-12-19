@@ -1,13 +1,8 @@
-"""Monta o menu com as duas páginas."""
+"""Monta o menu com as páginas."""
 
 import streamlit as st
 
-from laboratorio_ml.tela import pagina_historico, pagina_treinar
+from laboratorio_ml.tela import navegacao
 
 st.set_page_config(page_title="Laboratório de ML", page_icon="🌳", layout="wide")
-st.navigation(
-    [
-        st.Page(pagina_treinar.mostrar, title="Treinar", url_path="treinar"),
-        st.Page(pagina_historico.mostrar, title="Histórico", url_path="historico"),
-    ]
-).run()
+st.navigation([navegacao.PAGINA_TREINAR, navegacao.PAGINA_HISTORICO]).run()

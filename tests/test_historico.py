@@ -1,3 +1,6 @@
+import sqlite3
+from contextlib import closing
+
 import pytest
 
 from laboratorio_ml import config
@@ -52,3 +55,36 @@ def test_csv_do_historico_tem_notas_e_detalhes():
     assert cabecalho.startswith("Nº;Data;Dados;Alvo;Modelo;Acurácia (teste)")
     assert "preço, cidade" in linha
     assert "0,9" in linha
+
+
+def test_banco_antigo_ganha_colunas_novas_sem_perder_experimentos(monkeypatch):
+    # Cria um banco no formato antigo, com um experimento já salvo.
+    config.CAMINHO_HISTORICO.parent.mkdir(parents=True)
+    with closing(sqlite3.connect(config.CAMINHO_HISTORICO)) as conexao, conexao:
+        conexao.execute(historico.CRIAR_TABELA)
+        conexao.execute(
+            historico._montar_insercao(historico.COLUNAS_BASE),
+            {
+                **EXPERIMENTO,
+                "data_hora": "2026-01-01 10:00:00",
+                "colunas": '["a"]',
+                "parametros": "{}",
+                "notas_treino": "{}",
+                "notas_teste": "{}",
+            },
+        )
+
+    monkeypatch.setattr(
+        historico, "COLUNAS_NOVAS", {"extra": "TEXT NOT NULL DEFAULT 'padrao'"}
+    )
+    (antigo,) = historico.listar_experimentos()
+    assert antigo["dados"] == "vendas.csv"
+    assert antigo["extra"] == "padrao"
+
+    historico.salvar_experimento(EXPERIMENTO | {"extra": "novo"})
+    assert [e["extra"] for e in historico.listar_experimentos()] == ["novo", "padrao"]
+
+
+def test_salvar_coluna_desconhecida_gera_erro():
+    with pytest.raises(ValueError, match="desconhecidas"):
+        historico.salvar_experimento(EXPERIMENTO | {"inventada": 1})

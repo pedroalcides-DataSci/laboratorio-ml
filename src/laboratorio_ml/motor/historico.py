@@ -8,7 +8,27 @@ from datetime import datetime
 from laboratorio_ml import config
 
 # Estas colunas guardam listas e dicionários, por isso são salvas como texto JSON.
+# As colunas novas (ver COLUNAS_NOVAS) que guardarem JSON também entram aqui.
 COLUNAS_JSON = ["colunas", "parametros", "notas_treino", "notas_teste"]
+
+# Colunas adicionadas depois da primeira versão: nome → definição no SQLite.
+# O valor padrão deixa os experimentos antigos válidos, sem perder nada.
+COLUNAS_NOVAS: dict[str, str] = {}
+
+COLUNAS_BASE = [
+    "data_hora",
+    "dados",
+    "linhas",
+    "colunas",
+    "alvo",
+    "tipo_problema",
+    "modelo",
+    "parametros",
+    "tamanho_teste",
+    "semente",
+    "notas_treino",
+    "notas_teste",
+]
 
 CRIAR_TABELA = """
 CREATE TABLE IF NOT EXISTS experimentos (
@@ -28,24 +48,36 @@ CREATE TABLE IF NOT EXISTS experimentos (
 )
 """
 
-INSERIR_EXPERIMENTO = """
-INSERT INTO experimentos (
-    data_hora, dados, linhas, colunas, alvo, tipo_problema, modelo,
-    parametros, tamanho_teste, semente, notas_treino, notas_teste
-) VALUES (
-    :data_hora, :dados, :linhas, :colunas, :alvo, :tipo_problema, :modelo,
-    :parametros, :tamanho_teste, :semente, :notas_treino, :notas_teste
-)
-"""
+
+def _atualizar_tabela(conexao: sqlite3.Connection) -> None:
+    """Adiciona ao banco antigo as colunas novas que ainda não existem."""
+    existentes = {
+        linha["name"] for linha in conexao.execute("PRAGMA table_info(experimentos)")
+    }
+    for nome, definicao in COLUNAS_NOVAS.items():
+        if nome not in existentes:
+            conexao.execute(f"ALTER TABLE experimentos ADD COLUMN {nome} {definicao}")
 
 
 def _abrir_banco() -> sqlite3.Connection:
-    """Abre o banco e cria a pasta e a tabela na primeira vez."""
+    """Abre o banco e cria ou atualiza a pasta e a tabela quando preciso."""
     config.CAMINHO_HISTORICO.parent.mkdir(parents=True, exist_ok=True)
     conexao = sqlite3.connect(config.CAMINHO_HISTORICO)
     conexao.row_factory = sqlite3.Row
     conexao.execute(CRIAR_TABELA)
+    _atualizar_tabela(conexao)
     return conexao
+
+
+def _montar_insercao(colunas: list[str]) -> str:
+    """Monta o comando de salvar só com as colunas recebidas (as outras ficam no padrão)."""
+    conhecidas = {*COLUNAS_BASE, *COLUNAS_NOVAS}
+    desconhecidas = set(colunas) - conhecidas
+    if desconhecidas:
+        raise ValueError(f"Colunas desconhecidas no histórico: {sorted(desconhecidas)}")
+    nomes = ", ".join(colunas)
+    valores = ", ".join(f":{coluna}" for coluna in colunas)
+    return f"INSERT INTO experimentos ({nomes}) VALUES ({valores})"
 
 
 def salvar_experimento(experimento: dict) -> int:
@@ -55,9 +87,10 @@ def salvar_experimento(experimento: dict) -> int:
         "data_hora": datetime.now().isoformat(sep=" ", timespec="seconds"),
     }
     for coluna in COLUNAS_JSON:
-        linha[coluna] = json.dumps(linha[coluna], ensure_ascii=False)
+        if coluna in linha:
+            linha[coluna] = json.dumps(linha[coluna], ensure_ascii=False)
     with closing(_abrir_banco()) as conexao, conexao:
-        return conexao.execute(INSERIR_EXPERIMENTO, linha).lastrowid
+        return conexao.execute(_montar_insercao(list(linha)), linha).lastrowid
 
 
 def listar_experimentos() -> list[dict]:
@@ -69,5 +102,6 @@ def listar_experimentos() -> list[dict]:
     experimentos = [dict(linha) for linha in linhas]
     for experimento in experimentos:
         for coluna in COLUNAS_JSON:
-            experimento[coluna] = json.loads(experimento[coluna])
+            if coluna in experimento:
+                experimento[coluna] = json.loads(experimento[coluna])
     return experimentos

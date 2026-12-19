@@ -21,8 +21,25 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
-from laboratorio_ml.motor.dados import CLASSIFICACAO, ErroLaboratorio
+from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
 from laboratorio_ml.motor.modelos import criar_modelo
+
+MEDIA_MACRO = {"average": "macro", "zero_division": 0}
+
+# Para cada nota: a função que calcula, as opções dela e se "maior é melhor".
+METRICAS = {
+    CLASSIFICACAO: {
+        "Acurácia": (accuracy_score, {}, True),
+        "Precisão": (precision_score, MEDIA_MACRO, True),
+        "Recall": (recall_score, MEDIA_MACRO, True),
+        "F1": (f1_score, MEDIA_MACRO, True),
+    },
+    REGRESSAO: {
+        "MAE": (mean_absolute_error, {}, False),
+        "RMSE": (root_mean_squared_error, {}, False),
+        "R²": (r2_score, {}, True),
+    },
+}
 
 MINIMO_LINHAS = 10
 MAXIMO_CATEGORIAS_POR_COLUNA = 30
@@ -101,23 +118,12 @@ def _criar_preparacao(entradas: pd.DataFrame) -> ColumnTransformer:
     )
 
 
-def _calcular_notas(tipo_problema: str, real, previsto) -> dict[str, float]:
+def calcular_notas(tipo_problema: str, real, previsto) -> dict[str, float]:
     """Devolve as notas do modelo, com nomes prontos para mostrar."""
-    if tipo_problema == CLASSIFICACAO:
-        opcoes = {"average": "macro", "zero_division": 0}
-        notas = {
-            "Acurácia": accuracy_score(real, previsto),
-            "Precisão": precision_score(real, previsto, **opcoes),
-            "Recall": recall_score(real, previsto, **opcoes),
-            "F1": f1_score(real, previsto, **opcoes),
-        }
-    else:
-        notas = {
-            "MAE": mean_absolute_error(real, previsto),
-            "RMSE": root_mean_squared_error(real, previsto),
-            "R²": r2_score(real, previsto),
-        }
-    return {nome: float(nota) for nome, nota in notas.items()}
+    return {
+        nome: float(funcao(real, previsto, **opcoes))
+        for nome, (funcao, opcoes, _) in METRICAS[tipo_problema].items()
+    }
 
 
 def _calcular_importancia(fluxo: Pipeline) -> pd.Series:
@@ -127,6 +133,43 @@ def _calcular_importancia(fluxo: Pipeline) -> pd.Series:
     ]
     importancia = pd.Series(fluxo["modelo"].feature_importances_, index=nomes)
     return importancia.groupby(level=0).sum().sort_values(ascending=False)
+
+
+def preparar_dados(
+    tabela: pd.DataFrame, alvo: str, colunas: list[str], tipo_problema: str
+) -> tuple[pd.DataFrame, np.ndarray, list[str], int]:
+    """Limpa a tabela e devolve as entradas, o alvo, as classes e as linhas removidas."""
+    if not colunas:
+        raise ErroLaboratorio("Escolha pelo menos uma coluna para o modelo usar.")
+    if alvo in colunas:
+        raise ErroLaboratorio("O alvo não pode estar entre as colunas usadas.")
+
+    tabela = tabela.replace([np.inf, -np.inf], np.nan)
+    com_alvo = tabela.dropna(subset=[alvo])
+    if len(com_alvo) < MINIMO_LINHAS:
+        raise ErroLaboratorio(
+            f"São necessárias pelo menos {MINIMO_LINHAS} linhas com o alvo preenchido."
+        )
+    entradas = _preparar_colunas(com_alvo[colunas])
+    saidas, classes = _preparar_alvo(com_alvo[alvo], tipo_problema)
+    return entradas, saidas, classes, len(tabela) - len(com_alvo)
+
+
+def criar_fluxo(
+    entradas: pd.DataFrame,
+    modelo: str,
+    tipo_problema: str,
+    parametros: dict,
+    semente: int,
+) -> Pipeline:
+    """Cria o fluxo (preparação + modelo) ainda sem treino."""
+    # A preparação fica dentro do fluxo para aprender só com os dados de treino.
+    return Pipeline(
+        [
+            ("preparacao", _criar_preparacao(entradas)),
+            ("modelo", criar_modelo(modelo, tipo_problema, parametros, semente)),
+        ]
+    )
 
 
 def treinar_modelo(
@@ -140,20 +183,9 @@ def treinar_modelo(
     semente: int,
 ) -> dict:
     """Treina o modelo e devolve as notas, a importância das colunas e as previsões."""
-    if not colunas:
-        raise ErroLaboratorio("Escolha pelo menos uma coluna para o modelo usar.")
-    if alvo in colunas:
-        raise ErroLaboratorio("O alvo não pode estar entre as colunas usadas.")
-
-    tabela = tabela.replace([np.inf, -np.inf], np.nan)
-    com_alvo = tabela.dropna(subset=[alvo])
-    if len(com_alvo) < MINIMO_LINHAS:
-        raise ErroLaboratorio(
-            f"São necessárias pelo menos {MINIMO_LINHAS} linhas com o alvo preenchido."
-        )
-
-    entradas = _preparar_colunas(com_alvo[colunas])
-    saidas, classes = _preparar_alvo(com_alvo[alvo], tipo_problema)
+    entradas, saidas, classes, linhas_removidas = preparar_dados(
+        tabela, alvo, colunas, tipo_problema
+    )
     if tipo_problema == CLASSIFICACAO:
         _validar_classes(saidas, classes, tamanho_teste)
 
@@ -165,24 +197,18 @@ def treinar_modelo(
         stratify=saidas if tipo_problema == CLASSIFICACAO else None,
     )
 
-    # A preparação fica dentro do fluxo para aprender só com os dados de treino.
-    fluxo = Pipeline(
-        [
-            ("preparacao", _criar_preparacao(entradas)),
-            ("modelo", criar_modelo(modelo, tipo_problema, parametros, semente)),
-        ]
-    )
+    fluxo = criar_fluxo(entradas, modelo, tipo_problema, parametros, semente)
     fluxo.fit(entradas_treino, real_treino)
     previsto_teste = fluxo.predict(entradas_teste)
 
     resultado = {
-        "notas_treino": _calcular_notas(
+        "notas_treino": calcular_notas(
             tipo_problema, real_treino, fluxo.predict(entradas_treino)
         ),
-        "notas_teste": _calcular_notas(tipo_problema, real_teste, previsto_teste),
+        "notas_teste": calcular_notas(tipo_problema, real_teste, previsto_teste),
         "importancia": _calcular_importancia(fluxo),
-        "linhas_usadas": len(com_alvo),
-        "linhas_removidas": len(tabela) - len(com_alvo),
+        "linhas_usadas": len(entradas),
+        "linhas_removidas": linhas_removidas,
     }
     if tipo_problema == CLASSIFICACAO:
         resultado["matriz_confusao"] = pd.DataFrame(
