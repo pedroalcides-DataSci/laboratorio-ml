@@ -6,7 +6,10 @@ import pandas as pd
 import streamlit as st
 
 from laboratorio_ml.motor import historico, modelos
-from laboratorio_ml.tela import pagina_treinar
+from laboratorio_ml.tela import graficos, pagina_treinar
+
+ORIGEM_TESTE = "Teste"
+ORIGEM_VALIDACAO = "Validação cruzada"
 
 FILTROS = {"Dados": "dados", "Tipo de problema": "tipo_problema", "Modelo": "modelo"}
 
@@ -84,8 +87,8 @@ def montar_csv(experimentos: list[dict]) -> bytes:
     return tabela.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig")
 
 
-def _mostrar_detalhes(experimento: dict) -> None:
-    """Mostra os parâmetros e as colunas usadas em um experimento."""
+def montar_configuracao(experimento: dict) -> dict[str, str]:
+    """Os parâmetros e as escolhas de um experimento, com rótulos prontos para mostrar."""
     regras = modelos.PARAMETROS[experimento["modelo"]]
     configuracao = {
         regras[nome]["rotulo"]: valor
@@ -96,14 +99,161 @@ def _mostrar_detalhes(experimento: dict) -> None:
     configuracao["Linhas usadas"] = experimento["linhas"]
     if experimento["validacao"]:
         configuracao["Validação cruzada"] = formatar_validacao(experimento)
+    return {nome: str(valor) for nome, valor in configuracao.items()}
+
+
+def _mostrar_detalhes(experimento: dict) -> None:
+    """Mostra os parâmetros e as colunas usadas em um experimento."""
+    configuracao = montar_configuracao(experimento)
     st.table(
         pd.DataFrame(
-            {"Valor": [str(valor) for valor in configuracao.values()]},
+            {"Valor": list(configuracao.values())},
             index=pd.Index(configuracao, name="Configuração"),
         )
     )
     st.markdown("**Colunas usadas**")
     st.text(", ".join(experimento["colunas"]))
+
+
+def montar_tabela_comparacao(experimentos: list[dict]) -> pd.DataFrame:
+    """Uma coluna por experimento e uma linha por escolha. Falta de valor vira "—"."""
+    colunas = {}
+    for experimento in experimentos:
+        escolhas = {
+            "Modelo": experimento["modelo"],
+            "Dados": experimento["dados"],
+            "Impressão dos dados": experimento["impressao_digital"] or "—",
+            "Alvo": experimento["alvo"],
+            "Tipo de problema": experimento["tipo_problema"],
+            "Colunas usadas": ", ".join(experimento["colunas"]),
+        }
+        nome = f"Nº {experimento['id']}"
+        colunas[nome] = pd.Series(escolhas | montar_configuracao(experimento))
+    return pd.DataFrame(colunas).fillna("—")
+
+
+def encontrar_linhas_diferentes(tabela: pd.DataFrame) -> list[str]:
+    """Devolve as linhas em que pelo menos um experimento tem valor diferente."""
+    return [nome for nome, linha in tabela.iterrows() if linha.nunique() > 1]
+
+
+def avisar_diferencas_de_base(experimentos: list[dict]) -> list[str]:
+    """Lista os motivos pelos quais comparar as notas pode enganar."""
+    avisos = []
+    if len({e["tipo_problema"] for e in experimentos}) > 1:
+        avisos.append(
+            "Os tipos de problema são diferentes: só dá para comparar as notas em comum."
+        )
+    for campo, rotulo in [("dados", "os dados"), ("alvo", "o alvo")]:
+        if len({e[campo] for e in experimentos}) > 1:
+            avisos.append(
+                f"Não são {rotulo} iguais. Notas de dados ou alvos diferentes não se comparam."
+            )
+    impressoes = {
+        e["impressao_digital"] for e in experimentos if e["impressao_digital"]
+    }
+    if len(impressoes) > 1 and len({e["dados"] for e in experimentos}) == 1:
+        avisos.append(
+            "O nome dos dados é o mesmo, mas o conteúdo mudou (impressões diferentes)."
+        )
+    return avisos
+
+
+def encontrar_notas_em_comum(experimentos: list[dict]) -> list[str]:
+    """Devolve os nomes das notas que todos os experimentos têm."""
+    comuns = set(experimentos[0]["notas_teste"])
+    for experimento in experimentos[1:]:
+        comuns &= set(experimento["notas_teste"])
+    return [nome for nome in experimentos[0]["notas_teste"] if nome in comuns]
+
+
+def montar_dados_comparacao(
+    experimentos: list[dict], nome_nota: str, usar_validacao: bool
+) -> pd.DataFrame:
+    """Uma linha por experimento para o gráfico: nota, variação e nota do chute.
+
+    Com usar_validacao, só entram os experimentos que fizeram validação cruzada.
+    """
+    linhas = []
+    for experimento in experimentos:
+        validado = experimento["validacao"]
+        if usar_validacao:
+            if not validado:
+                continue
+            nota = validado["notas_modelo"][nome_nota]
+            media, desvio = nota["media"], nota["desvio"]
+            chute = validado["notas_referencia"][nome_nota]["media"]
+        else:
+            media, desvio = experimento["notas_teste"][nome_nota], None
+            chute = experimento["notas_referencia"].get(nome_nota)
+        linhas.append(
+            {
+                "Experimento": f"Nº {experimento['id']} · {experimento['modelo']}",
+                "Nota": media,
+                "Desvio": desvio,
+                "Inicio": None if desvio is None else media - desvio,
+                "Fim": None if desvio is None else media + desvio,
+                "Chute": chute,
+            }
+        )
+    return pd.DataFrame(
+        linhas, columns=["Experimento", "Nota", "Desvio", "Inicio", "Fim", "Chute"]
+    )
+
+
+def _destacar_linhas_diferentes(tabela: pd.DataFrame):
+    """Pinta de laranja claro as linhas em que os experimentos diferem."""
+    diferentes = encontrar_linhas_diferentes(tabela)
+    return tabela.style.apply(
+        lambda linha: (
+            [
+                "background-color: rgba(224, 88, 31, 0.22)"
+                if linha.name in diferentes
+                else ""
+            ]
+            * len(linha)
+        ),
+        axis=1,
+    )
+
+
+def _mostrar_comparacao(experimentos: list[dict]) -> None:
+    """Gráfico das notas e tabela de escolhas lado a lado."""
+    st.subheader("Comparar")
+    for aviso in avisar_diferencas_de_base(experimentos):
+        st.warning(aviso)
+
+    notas = encontrar_notas_em_comum(experimentos)
+    if not notas:
+        st.info("Esses experimentos não têm nenhuma nota em comum para comparar.")
+    else:
+        esquerda, direita = st.columns(2)
+        nome_nota = esquerda.selectbox("Nota", notas, key="nota_comparacao")
+        com_validacao = [e for e in experimentos if e["validacao"]]
+        origem = direita.radio(
+            "Nota calculada pelo",
+            [ORIGEM_TESTE, ORIGEM_VALIDACAO],
+            horizontal=True,
+            key="origem_comparacao",
+        )
+        usar_validacao = origem == ORIGEM_VALIDACAO
+        if usar_validacao and len(com_validacao) < len(experimentos):
+            st.caption(
+                f"{len(experimentos) - len(com_validacao)} experimento(s) sem validação "
+                "cruzada ficaram de fora do gráfico."
+            )
+        comparacao = montar_dados_comparacao(experimentos, nome_nota, usar_validacao)
+        if comparacao.empty:
+            st.info("Nenhum dos experimentos marcados fez validação cruzada.")
+        else:
+            st.altair_chart(graficos.criar_grafico_comparacao(comparacao, nome_nota))
+            st.caption(
+                "Traço laranja = chute (modelo de referência). Linha escura = o quanto a "
+                "nota varia na validação cruzada. Em MAE e RMSE, menor é melhor."
+            )
+
+    st.markdown("**Escolhas lado a lado** (linhas em laranja = diferem)")
+    st.dataframe(_destacar_linhas_diferentes(montar_tabela_comparacao(experimentos)))
 
 
 def mostrar() -> None:
@@ -123,8 +273,23 @@ def mostrar() -> None:
             f'Os dados "{nome}" aparecem com conteúdos diferentes (coluna Impressão). '
             "Não compare as notas desses experimentos."
         )
-    st.dataframe(_montar_tabela(experimentos), hide_index=True)
-    st.caption("Só compare notas de experimentos com os mesmos dados e o mesmo alvo.")
+    selecao = st.dataframe(
+        _montar_tabela(experimentos),
+        hide_index=True,
+        on_select="rerun",
+        selection_mode="multi-row",
+        key="tabela_historico",
+    )
+    # As linhas marcadas vêm como posições na tabela mostrada (já filtrada).
+    marcados = [
+        experimentos[posicao]
+        for posicao in selecao.selection.rows
+        if posicao < len(experimentos)
+    ]
+    st.caption(
+        "Só compare notas de experimentos com os mesmos dados e o mesmo alvo. "
+        "Marque 2 ou mais linhas (caixinha à esquerda) para comparar."
+    )
     st.download_button(
         "Baixar tabela (CSV)",
         data=montar_csv(experimentos),
@@ -134,7 +299,15 @@ def mostrar() -> None:
         key="baixar_historico",
     )
 
+    if len(marcados) >= 2:
+        _mostrar_comparacao(marcados)
+
     st.subheader("Detalhes")
-    por_numero = {experimento["id"]: experimento for experimento in experimentos}
-    numero = st.selectbox("Número do experimento", list(por_numero), key="detalhe")
-    _mostrar_detalhes(por_numero[numero])
+    if len(marcados) == 1:
+        experimento = marcados[0]
+        st.caption(f"Experimento Nº {experimento['id']} (marcado na tabela).")
+    else:
+        por_numero = {e["id"]: e for e in experimentos}
+        numero = st.selectbox("Número do experimento", list(por_numero), key="detalhe")
+        experimento = por_numero[numero]
+    _mostrar_detalhes(experimento)

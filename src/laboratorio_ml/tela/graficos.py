@@ -124,3 +124,33 @@ def criar_grafico_previsoes(previsoes: pd.DataFrame) -> alt.LayerChart:
         )
     )
     return (linha + pontos).properties(height=380)
+
+
+def criar_grafico_comparacao(
+    comparacao: pd.DataFrame, nome_nota: str
+) -> alt.LayerChart:
+    """Uma barra por experimento. Traço escuro = variação da validação; laranja = chute."""
+    cores = _escolher_cores()
+    base = alt.Chart(comparacao).encode(
+        y=alt.Y("Experimento:N", sort=None, title=None, axis=alt.Axis(labelLimit=260))
+    )
+    barras = base.mark_bar(color=cores["forte"], cornerRadiusEnd=4).encode(
+        x=alt.X("Nota:Q", title=nome_nota),
+        tooltip=[
+            "Experimento:N",
+            alt.Tooltip("Nota:Q", format=".3f"),
+            alt.Tooltip("Desvio:Q", format=".3f"),
+            alt.Tooltip("Chute:Q", format=".3f"),
+        ],
+    )
+    variacao = (
+        base.transform_filter("isValid(datum.Inicio)")
+        .mark_rule(color=cores["texto"], strokeWidth=2)
+        .encode(x="Inicio:Q", x2="Fim:Q")
+    )
+    chute = (
+        base.transform_filter("isValid(datum.Chute)")
+        .mark_tick(color=cores["erro"], thickness=3, size=26)
+        .encode(x="Chute:Q")
+    )
+    return (barras + variacao + chute).properties(height=alt.Step(36))
