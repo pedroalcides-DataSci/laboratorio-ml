@@ -1,0 +1,8 @@
+[server]
+# Só este computador consegue abrir a tela
+address = "localhost"
+showEmailPrompt = false
+
+[browser]
+# Não envia estatísticas de uso para o Streamlit
+gatherUsageStats = false

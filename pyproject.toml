@@ -1,0 +1,29 @@
+[project]
+name = "laboratorio-ml"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Pedro Alcides", email = "343744659+pedroalcides-DataSci@users.noreply.github.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "pandas>=3.1.2",
+    "scikit-learn>=1.10.0",
+    "streamlit>=1.68.0",
+    "xgboost-cpu>=3.4.1",
+]
+
+[project.scripts]
+laboratorio-ml = "laboratorio_ml:main"
+
+[build-system]
+requires = ["uv_build>=0.13.14,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
