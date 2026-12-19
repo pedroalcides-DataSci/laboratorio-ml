@@ -8,3 +8,9 @@ CAMINHO_TELA = Path(__file__).resolve().parent / "tela" / "app.py"
 
 SEMENTE_PADRAO = 42
 TAMANHO_TESTE_PADRAO = 0.2
+
+# Limites dos controles da tela de Treinar (também usados ao repetir um experimento).
+TAMANHO_TESTE_MINIMO = 0.1
+TAMANHO_TESTE_MAXIMO = 0.4
+SEMENTE_MAXIMA = 1_000_000
+REPETICOES_MAXIMAS = 5

@@ -254,3 +254,41 @@ def test_botao_repetir_do_historico_pede_a_repeticao(tela):
     historico_tela.button(key="repetir").click().run()
     # Fora do menu real, a troca de página falha, mas o pedido já deve ter sido feito.
     assert historico_tela.session_state["repeticao_nova"]["modelo"] == "Random Forest"
+
+
+def test_limites_do_grafico_de_previsoes_ignoram_a_coluna_de_erro():
+    import pandas as pd
+
+    from laboratorio_ml.tela import graficos
+
+    previsoes = pd.DataFrame({"Real": [100.0, 300.0], "Previsto": [120.0, 280.0]})
+    assert graficos.calcular_limites_previsoes(previsoes) == [100.0, 300.0]
+    # Com a coluna de erro junto, o limite de baixo cairia para perto de zero.
+    com_erro = previsoes.assign(Erro=[20.0, 20.0])
+    assert graficos.calcular_limites_previsoes(com_erro) == [100.0, 300.0]
+
+
+def test_repetir_csv_nao_vale_para_dados_de_exemplo_e_pode_ser_cancelado(tela):
+    treinar_csv_de_casas(tela)
+    (original,) = historico.listar_experimentos()
+
+    nova = abrir_tela_repetindo(original)
+    nova.radio(key="fonte").set_value("Dados de exemplo").run()
+    assert not nova.exception
+    assert not nova.success
+    assert "esperando os dados" in nova.info[0].value
+    assert "repeticao_pendente" in nova.session_state
+
+    nova.button(key="cancelar_repeticao").click().run()
+    assert "repeticao_pendente" not in nova.session_state
+    assert not nova.exception
+
+
+def test_repetir_experimento_com_valores_fora_da_faixa_nao_quebra(tela):
+    tela.button(key="treinar").click().run()
+    (original,) = historico.listar_experimentos()
+
+    nova = abrir_tela_repetindo(original | {"tamanho_teste": 0.9, "semente": -3})
+    assert not nova.exception
+    assert nova.slider(key="tamanho_teste").value == 0.2
+    assert nova.number_input(key="semente").value == 42

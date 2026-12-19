@@ -91,14 +91,20 @@ def criar_grafico_confusao(matriz: pd.DataFrame) -> alt.LayerChart:
     return alt.layer(*camadas, numeros).properties(height=max(220, 45 * len(classes)))
 
 
+def calcular_limites_previsoes(previsoes: pd.DataFrame) -> list[float]:
+    """Menor e maior valor entre o real e o previsto (a coluna Erro não conta)."""
+    valores = previsoes[["Real", "Previsto"]]
+    return [float(valores.min().min()), float(valores.max().max())]
+
+
 def criar_grafico_previsoes(previsoes: pd.DataFrame) -> alt.LayerChart:
     """Pontos de real × previsto. Na linha tracejada, a previsão seria perfeita.
 
     A cor mostra o tamanho do erro: verde = perto do real, laranja = longe.
     """
     cores = _escolher_cores()
+    limites = calcular_limites_previsoes(previsoes)
     previsoes = previsoes.assign(Erro=(previsoes["Real"] - previsoes["Previsto"]).abs())
-    limites = [float(previsoes.min().min()), float(previsoes.max().max())]
     escala = alt.Scale(domain=limites, nice=True, zero=False)
     linha = (
         alt.Chart(pd.DataFrame({"Real": limites, "Previsto": limites}))

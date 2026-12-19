@@ -113,3 +113,15 @@ def test_validacao_cruzada_volta_do_banco_e_aparece_no_csv():
     assert pagina_historico.formatar_validacao(salvo) == "Acurácia 0,912 ± 0,031"
     csv = pagina_historico.montar_csv([salvo]).decode("utf-8-sig")
     assert "Acurácia 0,912 ± 0,031" in csv
+
+
+def test_csv_baixado_nao_deixa_o_excel_ler_texto_como_formula():
+    historico.salvar_experimento(
+        EXPERIMENTO | {"dados": '=HYPERLINK("http://x")', "alvo": "@soma"}
+    )
+    csv = pagina_historico.montar_csv(historico.listar_experimentos()).decode(
+        "utf-8-sig"
+    )
+    assert "'=HYPERLINK" in csv
+    assert "'@soma" in csv
+    assert ";=HYPERLINK" not in csv

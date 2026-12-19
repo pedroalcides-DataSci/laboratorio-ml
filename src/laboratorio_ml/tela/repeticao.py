@@ -3,6 +3,7 @@
 import pandas as pd
 import streamlit as st
 
+from laboratorio_ml import config
 from laboratorio_ml.motor import dados, modelos
 
 NOVA = "repeticao_nova"  # pedido que a página Treinar ainda não viu
@@ -33,6 +34,17 @@ def cancelar_repeticao() -> None:
     st.session_state.pop(PENDENTE, None)
 
 
+def combina_com_os_dados(pendente: dict, fonte_exemplo: bool, nome_dados: str) -> bool:
+    """Diz se os dados escolhidos na tela são os que o experimento pede.
+
+    Exemplo: tem de ser o mesmo exemplo. CSV: vale qualquer arquivo enviado
+    (o nome pode ter mudado), e a impressão digital avisa se o conteúdo mudou.
+    """
+    if pendente["dados"] in dados.EXEMPLOS:
+        return fonte_exemplo and nome_dados == pendente["dados"]
+    return not fonte_exemplo
+
+
 def _valor_cabe_no_controle(regra: dict, valor) -> bool:
     """Confere se o valor salvo ainda é aceito pelo controle (as regras podem mudar)."""
     if "opcoes" in regra:
@@ -56,11 +68,22 @@ def preencher_controles_fixos(experimento: dict) -> None:
         regra = modelos.PARAMETROS[modelo].get(nome)
         if regra and _valor_cabe_no_controle(regra, valor):
             estado[f"{modelo}_{nome}"] = valor
-    estado["tamanho_teste"] = experimento["tamanho_teste"]
-    estado["semente"] = experimento["semente"]
-    estado["validacao"] = bool(experimento["validacao"])
+    faixas = {
+        "tamanho_teste": (config.TAMANHO_TESTE_MINIMO, config.TAMANHO_TESTE_MAXIMO),
+        "semente": (0, config.SEMENTE_MAXIMA),
+    }
+    valores = {
+        "tamanho_teste": experimento["tamanho_teste"],
+        "semente": experimento["semente"],
+    }
     if experimento["validacao"]:
-        estado["repeticoes"] = experimento["validacao"]["repeticoes"]
+        faixas["repeticoes"] = (1, config.REPETICOES_MAXIMAS)
+        valores["repeticoes"] = experimento["validacao"]["repeticoes"]
+    for chave, valor in valores.items():
+        minimo, maximo = faixas[chave]
+        if isinstance(valor, int | float) and minimo <= valor <= maximo:
+            estado[chave] = valor
+    estado["validacao"] = bool(experimento["validacao"])
 
 
 def preencher_fonte_dados(experimento: dict) -> bool:

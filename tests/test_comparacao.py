@@ -120,7 +120,7 @@ def test_grafico_de_comparacao_e_desenhado_sem_erro():
     assert not tela.exception
 
 
-def abrir_historico_com_linhas_marcadas(monkeypatch, tmp_path, linhas):
+def preparar_historico_com_linhas_marcadas(monkeypatch, tmp_path, linhas):
     from streamlit.testing.v1 import AppTest
 
     monkeypatch.setattr(config, "CAMINHO_HISTORICO", tmp_path / "teste.db")
@@ -141,10 +141,15 @@ def abrir_historico_com_linhas_marcadas(monkeypatch, tmp_path, linhas):
         pagina_historico.mostrar()
 
     tela = AppTest.from_function(pagina_historico, default_timeout=60)
-    tela.session_state["tabela_historico"] = {
+    chave = pagina.chave_da_tabela(historico.listar_experimentos())
+    tela.session_state[chave] = {
         "selection": {"rows": linhas, "columns": [], "cells": []}
     }
-    return tela.run()
+    return tela
+
+
+def abrir_historico_com_linhas_marcadas(monkeypatch, tmp_path, linhas):
+    return preparar_historico_com_linhas_marcadas(monkeypatch, tmp_path, linhas).run()
 
 
 def test_marcar_duas_linhas_mostra_a_comparacao(monkeypatch, tmp_path):
@@ -160,3 +165,18 @@ def test_marcar_uma_linha_mostra_so_os_detalhes_dela(monkeypatch, tmp_path):
     assert [s.value for s in tela.subheader] == ["Detalhes"]
     # O histórico mostra o mais novo primeiro: a linha 1 é o experimento Nº 1.
     assert "Experimento Nº 1" in tela.caption[-1].value
+
+
+def test_linhas_marcadas_sao_esquecidas_quando_a_lista_muda(monkeypatch, tmp_path):
+    tela = preparar_historico_com_linhas_marcadas(monkeypatch, tmp_path, [0, 1])
+    assert [s.value for s in tela.run().subheader] == ["Comparar", "Detalhes"]
+    # Um experimento novo desloca as posições: a marcação antiga não pode valer.
+    historico.salvar_experimento(BASE)
+    assert [s.value for s in tela.run().subheader] == ["Detalhes"]
+
+
+def test_chave_da_tabela_muda_com_os_experimentos():
+    assert pagina.chave_da_tabela([{"id": 1}, {"id": 2}]) != pagina.chave_da_tabela(
+        [{"id": 2}]
+    )
+    assert pagina.chave_da_tabela([{"id": 1}]) == pagina.chave_da_tabela([{"id": 1}])

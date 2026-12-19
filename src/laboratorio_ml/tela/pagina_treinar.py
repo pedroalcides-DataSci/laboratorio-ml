@@ -78,7 +78,13 @@ def _escolher_validacao() -> int:
         "Validação cruzada (mais confiável, mais lenta)", key="validacao"
     ):
         return 0
-    return st.slider("Repetir o sorteio quantas vezes", 1, 5, 1, key="repeticoes")
+    return st.slider(
+        "Repetir o sorteio quantas vezes",
+        1,
+        config.REPETICOES_MAXIMAS,
+        1,
+        key="repeticoes",
+    )
 
 
 def _treinar_e_salvar(
@@ -210,10 +216,28 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
             st.dataframe(resultado["importancia"].rename("Importância"))
 
 
-def _aplicar_repeticao_aos_dados(identificacao: str, tabela: pd.DataFrame) -> None:
-    """Se há um experimento para repetir, preenche alvo e colunas e mostra os avisos."""
+def _mostrar_repeticao_esperando(pendente: dict, mensagem: str) -> None:
+    """Avisa que há uma repetição esperando os dados certos, com opção de cancelar."""
+    st.info(mensagem)
+    if st.button("Cancelar a repetição", key="cancelar_repeticao"):
+        repeticao.cancelar_repeticao()
+        st.rerun()
+
+
+def _aplicar_repeticao_aos_dados(
+    identificacao: str, nome_dados: str, tabela: pd.DataFrame
+) -> None:
+    """Se há um experimento para repetir e os dados combinam, preenche alvo e colunas."""
     pendente = repeticao.buscar_pendente()
     if pendente is None:
+        return
+    fonte_exemplo = st.session_state["fonte"] == FONTE_EXEMPLO
+    if not repeticao.combina_com_os_dados(pendente, fonte_exemplo, nome_dados):
+        _mostrar_repeticao_esperando(
+            pendente,
+            f"Há uma repetição do experimento Nº {pendente['id']} esperando os dados "
+            f'"{pendente["dados"]}". Volte a eles ou cancele.',
+        )
         return
     avisos = repeticao.preencher_alvo_e_colunas(pendente, identificacao, tabela)
     repeticao.cancelar_repeticao()
@@ -232,7 +256,7 @@ def _mostrar_escolhas() -> None:
     if escolha is None:
         return
     identificacao, nome_dados, tabela = escolha
-    _aplicar_repeticao_aos_dados(identificacao, tabela)
+    _aplicar_repeticao_aos_dados(identificacao, nome_dados, tabela)
     st.caption(f"{len(tabela)} linhas e {tabela.shape[1]} colunas. Primeiras linhas:")
     st.dataframe(tabela.head())
 
@@ -268,8 +292,8 @@ def _mostrar_escolhas() -> None:
     with direita:
         tamanho_teste = st.slider(
             "Parte dos dados usada no teste",
-            0.1,
-            0.4,
+            config.TAMANHO_TESTE_MINIMO,
+            config.TAMANHO_TESTE_MAXIMO,
             config.TAMANHO_TESTE_PADRAO,
             0.05,
             key="tamanho_teste",
@@ -277,7 +301,7 @@ def _mostrar_escolhas() -> None:
         semente = st.number_input(
             "Semente (repete o mesmo sorteio)",
             min_value=0,
-            max_value=1_000_000,
+            max_value=config.SEMENTE_MAXIMA,
             value=config.SEMENTE_PADRAO,
             key="semente",
         )

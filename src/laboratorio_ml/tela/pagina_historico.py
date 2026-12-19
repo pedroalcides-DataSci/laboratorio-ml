@@ -46,6 +46,26 @@ def formatar_validacao(experimento: dict) -> str:
     )
 
 
+def chave_da_tabela(experimentos: list[dict]) -> str:
+    """Muda quando a lista mostrada muda, para as linhas marcadas serem esquecidas.
+
+    Sem isto, a marcação (guardada como posição) passaria a apontar outro experimento
+    depois de um filtro ou de um treino novo.
+    """
+    return f"tabela_historico_{hash(tuple(e['id'] for e in experimentos))}"
+
+
+def _neutralizar_formulas(tabela: pd.DataFrame) -> pd.DataFrame:
+    """Põe um apóstrofo antes de textos que o Excel leria como fórmula (=, +, -, @)."""
+
+    def proteger(valor):
+        if isinstance(valor, str) and valor.startswith(("=", "+", "-", "@")):
+            return "'" + valor
+        return valor
+
+    return tabela.map(proteger)
+
+
 def _montar_tabela(experimentos: list[dict]) -> pd.DataFrame:
     """Uma linha por experimento, com as notas do teste e do treino."""
     linhas = []
@@ -84,7 +104,8 @@ def montar_csv(experimentos: list[dict]) -> bytes:
     tabela["Parte usada no teste"] = [e["tamanho_teste"] for e in experimentos]
     tabela["Semente"] = [e["semente"] for e in experimentos]
     tabela["Linhas usadas"] = [e["linhas"] for e in experimentos]
-    return tabela.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig")
+    texto = _neutralizar_formulas(tabela).to_csv(index=False, sep=";", decimal=",")
+    return texto.encode("utf-8-sig")
 
 
 def montar_configuracao(experimento: dict) -> dict[str, str]:
@@ -278,7 +299,7 @@ def mostrar() -> None:
         hide_index=True,
         on_select="rerun",
         selection_mode="multi-row",
-        key="tabela_historico",
+        key=chave_da_tabela(experimentos),
     )
     # As linhas marcadas vêm como posições na tabela mostrada (já filtrada).
     marcados = [
