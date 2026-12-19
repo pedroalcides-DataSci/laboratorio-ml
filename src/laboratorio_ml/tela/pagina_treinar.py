@@ -5,7 +5,7 @@ import streamlit as st
 
 from laboratorio_ml import config
 from laboratorio_ml.motor import dados, historico, modelos, treino, validacao
-from laboratorio_ml.tela import graficos
+from laboratorio_ml.tela import graficos, repeticao
 
 FONTE_EXEMPLO = "Dados de exemplo"
 FONTE_CSV = "Meu CSV"
@@ -23,6 +23,7 @@ def formatar_numero(valor: float) -> str:
 
 def _escolher_dados() -> tuple[str, str, pd.DataFrame] | None:
     """Devolve a identificação, o nome e a tabela, ou None se faltar o CSV."""
+    pendente = repeticao.buscar_pendente()
     fonte = st.radio("De onde vêm os dados?", [FONTE_EXEMPLO, FONTE_CSV], key="fonte")
     if fonte == FONTE_EXEMPLO:
         nome = st.selectbox("Conjunto de exemplo", list(dados.EXEMPLOS), key="exemplo")
@@ -33,7 +34,13 @@ def _escolher_dados() -> tuple[str, str, pd.DataFrame] | None:
     decimal = coluna_decimal.selectbox("Símbolo decimal", DECIMAIS, key="decimal")
     arquivo = st.file_uploader("Arquivo CSV", type="csv", key="arquivo")
     if arquivo is None:
-        st.info("Envie um arquivo CSV para continuar.")
+        if pendente:
+            st.info(
+                f"Para repetir o experimento Nº {pendente['id']}, envie de novo o arquivo "
+                f'"{pendente["dados"]}" (impressão {pendente["impressao_digital"] or "—"}).'
+            )
+        else:
+            st.info("Envie um arquivo CSV para continuar.")
         return None
     tabela = ler_csv_guardado(
         arquivo.getvalue(), SEPARADORES[separador], DECIMAIS[decimal]
@@ -203,6 +210,21 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
             st.dataframe(resultado["importancia"].rename("Importância"))
 
 
+def _aplicar_repeticao_aos_dados(identificacao: str, tabela: pd.DataFrame) -> None:
+    """Se há um experimento para repetir, preenche alvo e colunas e mostra os avisos."""
+    pendente = repeticao.buscar_pendente()
+    if pendente is None:
+        return
+    avisos = repeticao.preencher_alvo_e_colunas(pendente, identificacao, tabela)
+    repeticao.cancelar_repeticao()
+    st.success(
+        f"Configuração do experimento Nº {pendente['id']} carregada. "
+        "Confira e clique em Treinar."
+    )
+    for aviso in avisos:
+        st.warning(aviso)
+
+
 def _mostrar_escolhas() -> None:
     """Mostra os passos até o botão de treinar."""
     st.subheader("1. Dados")
@@ -210,6 +232,7 @@ def _mostrar_escolhas() -> None:
     if escolha is None:
         return
     identificacao, nome_dados, tabela = escolha
+    _aplicar_repeticao_aos_dados(identificacao, tabela)
     st.caption(f"{len(tabela)} linhas e {tabela.shape[1]} colunas. Primeiras linhas:")
     st.dataframe(tabela.head())
 
@@ -261,6 +284,7 @@ def _mostrar_escolhas() -> None:
         repeticoes = _escolher_validacao()
 
     if st.button("Treinar", type="primary", key="treinar"):
+        repeticao.cancelar_repeticao()
         escolhas = {
             "alvo": alvo,
             "colunas": colunas,
@@ -276,6 +300,7 @@ def _mostrar_escolhas() -> None:
 def mostrar() -> None:
     """Desenha a página inteira."""
     st.title("Treinar um modelo")
+    repeticao.iniciar_se_houver_pedido()
     try:
         _mostrar_escolhas()
     except dados.ErroLaboratorio as erro:

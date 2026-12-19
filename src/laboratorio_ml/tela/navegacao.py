@@ -1,4 +1,8 @@
-"""As páginas do menu. Ficam aqui para qualquer página poder levar a outra."""
+"""As páginas do menu. Ficam aqui para qualquer página poder levar a outra.
+
+As páginas são criadas por funções, a cada execução da tela: o Streamlit não gosta
+de objetos de página criados na importação. Ele reconhece a página pelo url_path.
+"""
 
 import streamlit as st
 
@@ -16,5 +20,14 @@ def _desenhar_historico() -> None:
     pagina_historico.mostrar()
 
 
-PAGINA_TREINAR = st.Page(_desenhar_treinar, title="Treinar", url_path="treinar")
-PAGINA_HISTORICO = st.Page(_desenhar_historico, title="Histórico", url_path="historico")
+def criar_pagina_treinar() -> st.Page:
+    return st.Page(_desenhar_treinar, title="Treinar", url_path="treinar")
+
+
+def criar_pagina_historico() -> st.Page:
+    return st.Page(_desenhar_historico, title="Histórico", url_path="historico")
+
+
+def criar_paginas() -> list[st.Page]:
+    """Todas as páginas do menu, na ordem em que aparecem."""
+    return [criar_pagina_treinar(), criar_pagina_historico()]

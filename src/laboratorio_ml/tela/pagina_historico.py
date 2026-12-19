@@ -6,7 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from laboratorio_ml.motor import historico, modelos
-from laboratorio_ml.tela import graficos, pagina_treinar
+from laboratorio_ml.tela import graficos, navegacao, pagina_treinar, repeticao
 
 ORIGEM_TESTE = "Teste"
 ORIGEM_VALIDACAO = "Validação cruzada"
@@ -311,3 +311,6 @@ def mostrar() -> None:
         numero = st.selectbox("Número do experimento", list(por_numero), key="detalhe")
         experimento = por_numero[numero]
     _mostrar_detalhes(experimento)
+    if st.button("Repetir este experimento", key="repetir", icon=":material/replay:"):
+        repeticao.pedir_repeticao(experimento)
+        st.switch_page(navegacao.criar_pagina_treinar())

@@ -145,3 +145,112 @@ def test_treino_sem_validacao_cruzada_nao_mostra_media(tela):
     assert len(tela.metric) == 4
     (experimento,) = historico.listar_experimentos()
     assert experimento["validacao"] == {}
+
+
+def abrir_tela_repetindo(experimento):
+    """Abre a tela como se o botão "Repetir este experimento" tivesse sido clicado."""
+    nova = AppTest.from_file(str(config.CAMINHO_TELA), default_timeout=ESPERA_MAXIMA)
+    nova.session_state["repeticao_nova"] = experimento
+    return nova.run()
+
+
+def test_repetir_experimento_de_exemplo_preenche_os_controles(tela):
+    tela.selectbox(key="exemplo").select("Wine (tipos de vinho)")
+    tela.radio(key="modelo").set_value("XGBoost").run()
+    tela.slider(key="XGBoost_taxa_aprendizado").set_value(0.1)
+    tela.slider(key="tamanho_teste").set_value(0.3)
+    tela.number_input(key="semente").set_value(7)
+    tela.checkbox(key="validacao").check().run()
+    tela.slider(key="repeticoes").set_value(2).run()
+    tela.multiselect[0].set_value(["alcohol", "malic_acid"]).run()
+    tela.button(key="treinar").click().run()
+    (original,) = historico.listar_experimentos()
+
+    nova = abrir_tela_repetindo(original)
+    assert not nova.exception
+    assert not nova.warning
+    assert "Nº 1 carregada" in nova.success[0].value
+    assert nova.selectbox(key="exemplo").value == "Wine (tipos de vinho)"
+    assert nova.radio(key="modelo").value == "XGBoost"
+    assert nova.slider(key="XGBoost_taxa_aprendizado").value == 0.1
+    assert nova.slider(key="tamanho_teste").value == 0.3
+    assert nova.number_input(key="semente").value == 7
+    assert nova.checkbox(key="validacao").value is True
+    assert nova.slider(key="repeticoes").value == 2
+    assert nova.multiselect[0].value == ["alcohol", "malic_acid"]
+
+    # Treinar de novo dá o mesmo resultado, e o pedido já foi consumido.
+    nova.button(key="treinar").click().run()
+    repetido, _ = historico.listar_experimentos()
+    assert repetido["notas_teste"] == original["notas_teste"]
+    assert "repeticao_pendente" not in nova.session_state
+
+
+def treinar_csv_de_casas(tela, linhas=40):
+    conteudo = montar_csv_de_casas(linhas)
+    tela.radio(key="fonte").set_value("Meu CSV").run()
+    tela.file_uploader(key="arquivo").set_value(
+        ("casas.csv", conteudo, "text/csv")
+    ).run()
+    tela.button(key="treinar").click().run()
+    return conteudo
+
+
+def montar_csv_de_casas(linhas, mudar=0):
+    corpo = [f"{i},5;{'A' if i % 3 else 'B'};{i * 2 + mudar},5" for i in range(linhas)]
+    return "\n".join(["tamanho;região;preço", *corpo]).encode("cp1252")
+
+
+def test_repetir_experimento_de_csv_pede_o_arquivo_e_confere_a_impressao(tela):
+    conteudo = treinar_csv_de_casas(tela)
+    (original,) = historico.listar_experimentos()
+
+    nova = abrir_tela_repetindo(original)
+    assert nova.radio(key="fonte").value == "Meu CSV"
+    assert "envie de novo o arquivo" in nova.info[0].value
+    assert not nova.success
+
+    nova.file_uploader(key="arquivo").set_value(
+        ("casas.csv", conteudo, "text/csv")
+    ).run()
+    assert not nova.exception
+    assert not nova.warning
+    assert "Nº 1 carregada" in nova.success[0].value
+    assert nova.multiselect[0].value == ["tamanho", "região"]
+
+
+def test_repetir_com_csv_diferente_avisa_que_a_impressao_mudou(tela):
+    treinar_csv_de_casas(tela)
+    (original,) = historico.listar_experimentos()
+
+    nova = abrir_tela_repetindo(original)
+    nova.file_uploader(key="arquivo").set_value(
+        ("casas.csv", montar_csv_de_casas(40, mudar=1), "text/csv")
+    ).run()
+    assert not nova.exception
+    assert "parecem diferentes" in nova.warning[0].value
+
+
+def test_repetir_com_csv_sem_a_coluna_alvo_avisa_e_nao_quebra(tela):
+    treinar_csv_de_casas(tela)
+    (original,) = historico.listar_experimentos()
+
+    nova = abrir_tela_repetindo(original)
+    outro = b"a;b;c\n" + b"\n".join(b"1;2;3" for _ in range(20))
+    nova.file_uploader(key="arquivo").set_value(("outro.csv", outro, "text/csv")).run()
+    assert not nova.exception
+    assert any('"preço" não existe' in aviso.value for aviso in nova.warning)
+
+
+def test_botao_repetir_do_historico_pede_a_repeticao(tela):
+    tela.button(key="treinar").click().run()
+
+    def pagina():
+        from laboratorio_ml.tela import pagina_historico
+
+        pagina_historico.mostrar()
+
+    historico_tela = AppTest.from_function(pagina, default_timeout=ESPERA_MAXIMA).run()
+    historico_tela.button(key="repetir").click().run()
+    # Fora do menu real, a troca de página falha, mas o pedido já deve ter sido feito.
+    assert historico_tela.session_state["repeticao_nova"]["modelo"] == "Random Forest"

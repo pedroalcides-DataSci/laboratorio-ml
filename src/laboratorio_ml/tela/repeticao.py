@@ -1,0 +1,104 @@
+"""Preenche a tela de Treinar com a configuração de um experimento do histórico."""
+
+import pandas as pd
+import streamlit as st
+
+from laboratorio_ml.motor import dados, modelos
+
+NOVA = "repeticao_nova"  # pedido que a página Treinar ainda não viu
+PENDENTE = "repeticao_pendente"  # já visto, esperando os dados carregarem
+
+
+def pedir_repeticao(experimento: dict) -> None:
+    """Guarda o experimento para a página Treinar preencher na próxima vez."""
+    st.session_state[NOVA] = experimento
+
+
+def iniciar_se_houver_pedido() -> None:
+    """Preenche os controles fixos de um pedido novo. Chamar antes de desenhar a tela."""
+    experimento = st.session_state.pop(NOVA, None)
+    if experimento is None:
+        return
+    st.session_state[PENDENTE] = experimento
+    preencher_controles_fixos(experimento)
+    preencher_fonte_dados(experimento)
+
+
+def buscar_pendente() -> dict | None:
+    """Devolve o experimento a repetir, se houver um esperando."""
+    return st.session_state.get(PENDENTE)
+
+
+def cancelar_repeticao() -> None:
+    st.session_state.pop(PENDENTE, None)
+
+
+def _valor_cabe_no_controle(regra: dict, valor) -> bool:
+    """Confere se o valor salvo ainda é aceito pelo controle (as regras podem mudar)."""
+    if "opcoes" in regra:
+        return valor in regra["opcoes"]
+    return (
+        isinstance(valor, int | float) and regra["minimo"] <= valor <= regra["maximo"]
+    )
+
+
+def preencher_controles_fixos(experimento: dict) -> None:
+    """Preenche os controles que não dependem dos dados: modelo, parâmetros e sorteio.
+
+    Deve ser chamada antes de os controles serem desenhados.
+    """
+    modelo = experimento["modelo"]
+    if modelo not in modelos.PARAMETROS:
+        return
+    estado = st.session_state
+    estado["modelo"] = modelo
+    for nome, valor in experimento["parametros"].items():
+        regra = modelos.PARAMETROS[modelo].get(nome)
+        if regra and _valor_cabe_no_controle(regra, valor):
+            estado[f"{modelo}_{nome}"] = valor
+    estado["tamanho_teste"] = experimento["tamanho_teste"]
+    estado["semente"] = experimento["semente"]
+    estado["validacao"] = bool(experimento["validacao"])
+    if experimento["validacao"]:
+        estado["repeticoes"] = experimento["validacao"]["repeticoes"]
+
+
+def preencher_fonte_dados(experimento: dict) -> bool:
+    """Escolhe exemplo ou CSV. Devolve True se os dados são um exemplo."""
+    eh_exemplo = experimento["dados"] in dados.EXEMPLOS
+    st.session_state["fonte"] = "Dados de exemplo" if eh_exemplo else "Meu CSV"
+    if eh_exemplo:
+        st.session_state["exemplo"] = experimento["dados"]
+    return eh_exemplo
+
+
+def preencher_alvo_e_colunas(
+    experimento: dict, identificacao: str, tabela: pd.DataFrame
+) -> list[str]:
+    """Preenche alvo, tipo e colunas quando os dados já carregaram.
+
+    Devolve os avisos (arquivo diferente, colunas que faltam).
+    """
+    avisos = []
+    codigo = dados.calcular_impressao_digital(tabela)
+    if experimento["impressao_digital"] and codigo != experimento["impressao_digital"]:
+        avisos.append(
+            f"Estes dados parecem diferentes dos originais (impressão {codigo} em vez "
+            f"de {experimento['impressao_digital']}). As notas podem não bater."
+        )
+    alvo = experimento["alvo"]
+    if alvo not in tabela.columns:
+        avisos.append(f'A coluna alvo "{alvo}" não existe nestes dados. Escolha outra.')
+        return avisos
+
+    st.session_state[f"alvo_{identificacao}"] = alvo
+    chave = f"{identificacao}_{alvo}"
+    st.session_state[f"tipo_{chave}"] = experimento["tipo_problema"]
+    existentes = [c for c in experimento["colunas"] if c in tabela.columns]
+    st.session_state[f"colunas_{chave}"] = existentes
+    faltando = [c for c in experimento["colunas"] if c not in tabela.columns]
+    if faltando:
+        avisos.append(
+            f"Colunas que não existem mais nestes dados: {', '.join(faltando)}."
+        )
+    return avisos
