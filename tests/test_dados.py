@@ -68,3 +68,21 @@ def test_sugerir_colunas_ignora_alvo_e_textos_quase_unicos():
         }
     )
     assert dados.sugerir_colunas(tabela, "alvo") == ["cidade", "idade"]
+
+
+def test_impressao_digital_nao_depende_do_separador_do_csv():
+    tabela_a = dados.ler_csv(b"x;y\n1,5;a\n2,5;b", ";", ",")
+    tabela_b = dados.ler_csv(b"x,y\n1.5,a\n2.5,b", ",", ".")
+    assert dados.calcular_impressao_digital(tabela_a) == (
+        dados.calcular_impressao_digital(tabela_b)
+    )
+
+
+def test_impressao_digital_muda_quando_um_valor_muda():
+    tabela = pd.DataFrame({"x": [1, 2, 3], "y": ["a", "b", "c"]})
+    alterada = tabela.assign(x=[1, 2, 4])
+    renomeada = tabela.rename(columns={"x": "z"})
+    codigo = dados.calcular_impressao_digital(tabela)
+    assert len(codigo) == 8
+    assert codigo != dados.calcular_impressao_digital(alterada)
+    assert codigo != dados.calcular_impressao_digital(renomeada)

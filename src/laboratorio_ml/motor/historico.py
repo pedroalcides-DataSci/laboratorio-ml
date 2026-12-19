@@ -13,7 +13,10 @@ COLUNAS_JSON = ["colunas", "parametros", "notas_treino", "notas_teste"]
 
 # Colunas adicionadas depois da primeira versão: nome → definição no SQLite.
 # O valor padrão deixa os experimentos antigos válidos, sem perder nada.
-COLUNAS_NOVAS: dict[str, str] = {}
+COLUNAS_NOVAS: dict[str, str] = {
+    # Código curto dos dados usados (ver dados.calcular_impressao_digital).
+    "impressao_digital": "TEXT NOT NULL DEFAULT ''",
+}
 
 COLUNAS_BASE = [
     "data_hora",

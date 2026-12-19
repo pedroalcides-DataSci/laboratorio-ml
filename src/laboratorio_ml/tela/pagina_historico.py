@@ -22,6 +22,17 @@ def _filtrar_experimentos(experimentos: list[dict]) -> list[dict]:
     return experimentos
 
 
+def encontrar_dados_alterados(experimentos: list[dict]) -> list[str]:
+    """Devolve os nomes de dados que aparecem com mais de uma impressão digital."""
+    impressoes: dict[str, set[str]] = {}
+    for experimento in experimentos:
+        if experimento["impressao_digital"]:  # os experimentos antigos não têm
+            impressoes.setdefault(experimento["dados"], set()).add(
+                experimento["impressao_digital"]
+            )
+    return sorted(nome for nome, codigos in impressoes.items() if len(codigos) > 1)
+
+
 def _montar_tabela(experimentos: list[dict]) -> pd.DataFrame:
     """Uma linha por experimento, com as notas do teste e do treino."""
     linhas = []
@@ -30,6 +41,7 @@ def _montar_tabela(experimentos: list[dict]) -> pd.DataFrame:
             "Nº": experimento["id"],
             "Data": experimento["data_hora"],
             "Dados": experimento["dados"],
+            "Impressão": experimento["impressao_digital"],
             "Alvo": experimento["alvo"],
             "Modelo": experimento["modelo"],
         }
@@ -89,6 +101,11 @@ def mostrar() -> None:
     if not experimentos:
         st.info("Nenhum experimento combina com esses filtros.")
         return
+    for nome in encontrar_dados_alterados(experimentos):
+        st.warning(
+            f'Os dados "{nome}" aparecem com conteúdos diferentes (coluna Impressão). '
+            "Não compare as notas desses experimentos."
+        )
     st.dataframe(_montar_tabela(experimentos), hide_index=True)
     st.caption("Só compare notas de experimentos com os mesmos dados e o mesmo alvo.")
     st.download_button(

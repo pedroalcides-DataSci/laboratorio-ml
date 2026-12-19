@@ -52,7 +52,7 @@ def test_csv_do_historico_tem_notas_e_detalhes():
         "utf-8-sig"
     )
     cabecalho, linha = csv.strip().splitlines()
-    assert cabecalho.startswith("Nº;Data;Dados;Alvo;Modelo;Acurácia (teste)")
+    assert cabecalho.startswith("Nº;Data;Dados;Impressão;Alvo;Modelo;Acurácia (teste)")
     assert "preço, cidade" in linha
     assert "0,9" in linha
 
@@ -88,3 +88,18 @@ def test_banco_antigo_ganha_colunas_novas_sem_perder_experimentos(monkeypatch):
 def test_salvar_coluna_desconhecida_gera_erro():
     with pytest.raises(ValueError, match="desconhecidas"):
         historico.salvar_experimento(EXPERIMENTO | {"inventada": 1})
+
+
+def test_aviso_quando_o_mesmo_nome_de_dados_tem_conteudos_diferentes():
+    for codigo in ["aaaaaaaa", "bbbbbbbb"]:
+        historico.salvar_experimento(EXPERIMENTO | {"impressao_digital": codigo})
+    historico.salvar_experimento(EXPERIMENTO | {"dados": "outro.csv"})
+    experimentos = historico.listar_experimentos()
+    assert pagina_historico.encontrar_dados_alterados(experimentos) == ["vendas.csv"]
+
+
+def test_experimento_antigo_sem_impressao_nao_gera_aviso():
+    historico.salvar_experimento(EXPERIMENTO)
+    historico.salvar_experimento(EXPERIMENTO | {"impressao_digital": "aaaaaaaa"})
+    experimentos = historico.listar_experimentos()
+    assert pagina_historico.encontrar_dados_alterados(experimentos) == []

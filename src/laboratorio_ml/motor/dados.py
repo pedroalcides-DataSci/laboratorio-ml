@@ -1,5 +1,6 @@
 """Carrega os dados de exemplo e os CSVs, e sugere como usá-los."""
 
+import hashlib
 from io import StringIO
 
 import pandas as pd
@@ -123,3 +124,11 @@ def sugerir_colunas(tabela: pd.DataFrame, alvo: str) -> list[str]:
             or tabela[coluna].nunique() <= MAXIMO_VALORES_COLUNA_TEXTO
         )
     ]
+
+
+def calcular_impressao_digital(tabela: pd.DataFrame) -> str:
+    """Devolve um código curto que muda se os nomes das colunas ou os valores mudarem."""
+    resumo = hashlib.sha256("|".join(map(str, tabela.columns)).encode())
+    # Mesmos valores dão o mesmo código, venha o CSV com ";" ou ",".
+    resumo.update(pd.util.hash_pandas_object(tabela, index=False).to_numpy().tobytes())
+    return resumo.hexdigest()[:8]

@@ -76,6 +76,7 @@ def test_enviar_csv_brasileiro_e_treinar(tela):
     assert not tela.exception
     assert not tela.error
     (experimento,) = historico.listar_experimentos()
+    assert len(experimento["impressao_digital"]) == 8
     assert experimento["dados"] == "casas.csv"
     assert experimento["alvo"] == "preço"
     assert experimento["tipo_problema"] == "Regressão"

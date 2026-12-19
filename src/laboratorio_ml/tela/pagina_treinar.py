@@ -73,6 +73,7 @@ def _treinar_e_salvar(nome_dados: str, tabela: pd.DataFrame, escolhas: dict) -> 
         {
             **escolhas,
             "dados": nome_dados,
+            "impressao_digital": dados.calcular_impressao_digital(tabela),
             "linhas": resultado["linhas_usadas"],
             "notas_treino": resultado["notas_treino"],
             "notas_teste": resultado["notas_teste"],
