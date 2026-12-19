@@ -2,7 +2,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from laboratorio_ml import config
-from laboratorio_ml.motor import historico
+from laboratorio_ml.motor import historico, preparacao
 
 ESPERA_MAXIMA = 60
 
@@ -292,3 +292,26 @@ def test_repetir_experimento_com_valores_fora_da_faixa_nao_quebra(tela):
     assert not nova.exception
     assert nova.slider(key="tamanho_teste").value == 0.2
     assert nova.number_input(key="semente").value == 42
+
+
+def test_preparacao_escolhida_na_tela_e_salva_e_repetida(tela):
+    tela.selectbox(key="prep_escala").select("zero_a_um")
+    tela.selectbox(key="prep_textos").select("numeros_em_ordem")
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    (original,) = historico.listar_experimentos()
+    assert original["preparacao"]["escala"] == "zero_a_um"
+    assert original["preparacao"]["textos"] == "numeros_em_ordem"
+
+    nova = abrir_tela_repetindo(original)
+    assert nova.selectbox(key="prep_escala").value == "zero_a_um"
+    assert nova.selectbox(key="prep_textos").value == "numeros_em_ordem"
+    assert nova.selectbox(key="prep_numeros_vazios").value == "mediana"
+
+
+def test_repetir_experimento_antigo_usa_a_preparacao_antiga(tela):
+    tela.button(key="treinar").click().run()
+    (original,) = historico.listar_experimentos()
+    antigo = original | {"preparacao": preparacao.PADRAO_ANTIGO}
+    nova = abrir_tela_repetindo(antigo)
+    assert nova.selectbox(key="prep_escala").value == "nenhuma"

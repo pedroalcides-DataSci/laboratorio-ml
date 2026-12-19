@@ -4,7 +4,7 @@ from contextlib import closing
 import pytest
 
 from laboratorio_ml import config
-from laboratorio_ml.motor import historico
+from laboratorio_ml.motor import historico, preparacao
 from laboratorio_ml.tela import pagina_historico
 
 EXPERIMENTO = {
@@ -125,3 +125,19 @@ def test_csv_baixado_nao_deixa_o_excel_ler_texto_como_formula():
     assert "'=HYPERLINK" in csv
     assert "'@soma" in csv
     assert ";=HYPERLINK" not in csv
+
+
+def test_experimento_sem_preparacao_volta_com_o_padrao_antigo():
+    historico.salvar_experimento(EXPERIMENTO)
+    (antigo,) = historico.listar_experimentos()
+    assert antigo["preparacao"] == preparacao.PADRAO_ANTIGO
+
+
+def test_preparacao_escolhida_e_salva_e_aparece_na_configuracao():
+    escolha = preparacao.PADRAO_NOVO | {"escala": "zero_a_um"}
+    historico.salvar_experimento(EXPERIMENTO | {"preparacao": escolha})
+    (salvo,) = historico.listar_experimentos()
+    assert salvo["preparacao"] == escolha
+    configuracao = pagina_historico.montar_configuracao(salvo)
+    assert configuracao["Escala dos números"] == "De 0 a 1"
+    assert configuracao["Números vazios"] == "Preencher com a mediana"

@@ -4,9 +4,6 @@ import math
 
 import numpy as np
 import pandas as pd
-from pandas.api.types import is_bool_dtype, is_numeric_dtype
-from sklearn.compose import ColumnTransformer
-from sklearn.impute import SimpleImputer
 from sklearn.metrics import (
     accuracy_score,
     confusion_matrix,
@@ -19,10 +16,10 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder
 
 from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
 from laboratorio_ml.motor.modelos import REFERENCIA, criar_modelo
+from laboratorio_ml.motor.preparacao import PADRAO_NOVO, criar_preparacao, eh_numerica
 
 MEDIA_MACRO = {"average": "macro", "zero_division": 0}
 
@@ -42,19 +39,14 @@ METRICAS = {
 }
 
 MINIMO_LINHAS = 10
-MAXIMO_CATEGORIAS_POR_COLUNA = 30
 TEXTO_VAZIO = "(vazio)"
-
-
-def _eh_numerica(valores: pd.Series) -> bool:
-    return is_numeric_dtype(valores) and not is_bool_dtype(valores)
 
 
 def _preparar_colunas(tabela: pd.DataFrame) -> pd.DataFrame:
     """Deixa números como estão e transforma o resto em texto, sem vazios."""
     preparada = tabela.copy()
     for coluna in preparada.columns:
-        if not _eh_numerica(preparada[coluna]):
+        if not eh_numerica(preparada[coluna]):
             textos = preparada[coluna].astype(object)
             preparada[coluna] = textos.astype(str).where(textos.notna(), TEXTO_VAZIO)
     return preparada
@@ -87,40 +79,13 @@ def _preparar_alvo(valores: pd.Series, tipo_problema: str):
     """Devolve o alvo em números e a lista de classes (vazia na regressão)."""
     if tipo_problema == CLASSIFICACAO:
         # O XGBoost só aceita classes numeradas a partir do zero.
-        if not _eh_numerica(valores):
+        if not eh_numerica(valores):
             valores = valores.astype(str)
         codigos, classes = pd.factorize(valores, sort=True)
         return codigos, [str(classe) for classe in classes]
-    if not _eh_numerica(valores):
+    if not eh_numerica(valores):
         raise ErroLaboratorio("Na regressão, o alvo precisa ser uma coluna de números.")
     return valores.to_numpy(dtype=float), []
-
-
-def _nome_da_coluna_original(coluna: str, categoria: object) -> str:
-    """Faz as colunas de 0 e 1 guardarem o nome da coluna de onde vieram."""
-    return str(coluna)
-
-
-def _criar_preparacao(entradas: pd.DataFrame) -> ColumnTransformer:
-    """Preenche números vazios com a mediana e transforma textos em colunas de 0 e 1."""
-    numericas = [c for c in entradas.columns if _eh_numerica(entradas[c])]
-    textos = [c for c in entradas.columns if c not in numericas]
-    codificador = OneHotEncoder(
-        handle_unknown="infrequent_if_exist",
-        max_categories=MAXIMO_CATEGORIAS_POR_COLUNA,
-        sparse_output=False,
-        feature_name_combiner=_nome_da_coluna_original,
-    )
-    return ColumnTransformer(
-        [
-            (
-                "numero",
-                SimpleImputer(strategy="median", keep_empty_features=True),
-                numericas,
-            ),
-            ("texto", codificador, textos),
-        ]
-    )
 
 
 def calcular_notas(tipo_problema: str, real, previsto) -> dict[str, float]:
@@ -171,21 +136,24 @@ def criar_fluxo(
     tipo_problema: str,
     parametros: dict,
     semente: int,
+    preparacao: dict | None = None,
 ) -> Pipeline:
     """Cria o fluxo (preparação + modelo) ainda sem treino."""
     # A preparação fica dentro do fluxo para aprender só com os dados de treino.
     return Pipeline(
         [
-            ("preparacao", _criar_preparacao(entradas)),
+            ("preparacao", criar_preparacao(entradas, preparacao or PADRAO_NOVO)),
             ("modelo", criar_modelo(modelo, tipo_problema, parametros, semente)),
         ]
     )
 
 
-def _calcular_notas_referencia(divisao: tuple, tipo_problema: str) -> dict[str, float]:
+def _calcular_notas_referencia(
+    divisao: tuple, tipo_problema: str, preparacao: dict | None
+) -> dict[str, float]:
     """Treina o modelo de chute na mesma divisão e devolve as notas dele no teste."""
     entradas_treino, entradas_teste, real_treino, real_teste = divisao
-    chute = criar_fluxo(entradas_treino, REFERENCIA, tipo_problema, {}, 0)
+    chute = criar_fluxo(entradas_treino, REFERENCIA, tipo_problema, {}, 0, preparacao)
     chute.fit(entradas_treino, real_treino)
     return calcular_notas(tipo_problema, real_teste, chute.predict(entradas_teste))
 
@@ -199,6 +167,7 @@ def treinar_modelo(
     parametros: dict,
     tamanho_teste: float,
     semente: int,
+    preparacao: dict | None = None,
 ) -> dict:
     """Treina o modelo e devolve as notas, a importância das colunas e as previsões."""
     entradas, saidas, classes, linhas_removidas = preparar_dados(
@@ -215,7 +184,9 @@ def treinar_modelo(
         stratify=saidas if tipo_problema == CLASSIFICACAO else None,
     )
 
-    fluxo = criar_fluxo(entradas, modelo, tipo_problema, parametros, semente)
+    fluxo = criar_fluxo(
+        entradas, modelo, tipo_problema, parametros, semente, preparacao
+    )
     fluxo.fit(entradas_treino, real_treino)
     previsto_teste = fluxo.predict(entradas_teste)
     notas_teste = calcular_notas(tipo_problema, real_teste, previsto_teste)
@@ -229,7 +200,9 @@ def treinar_modelo(
         "notas_referencia": notas_teste
         if modelo == REFERENCIA
         else _calcular_notas_referencia(
-            (entradas_treino, entradas_teste, real_treino, real_teste), tipo_problema
+            (entradas_treino, entradas_teste, real_treino, real_teste),
+            tipo_problema,
+            preparacao,
         ),
         "importancia": _calcular_importancia(fluxo),
         "linhas_usadas": len(entradas),

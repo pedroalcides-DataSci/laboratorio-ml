@@ -44,6 +44,7 @@ def validar_cruzado(
     parametros: dict,
     semente: int,
     repeticoes: int,
+    preparacao: dict | None = None,
 ) -> dict:
     """Treina o modelo (e o chute) em várias divisões e devolve média e desvio das notas.
 
@@ -73,6 +74,7 @@ def validar_cruzado(
                 tipo_problema,
                 parametros if nome == modelo else {},
                 semente,
+                preparacao,
             )
             fluxo.fit(entradas.iloc[indices_treino], saidas[indices_treino])
             notas[nome] = calcular_notas(

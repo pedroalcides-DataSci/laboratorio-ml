@@ -5,7 +5,7 @@ import json
 import pandas as pd
 import streamlit as st
 
-from laboratorio_ml.motor import historico, modelos
+from laboratorio_ml.motor import historico, modelos, preparacao
 from laboratorio_ml.tela import graficos, navegacao, pagina_treinar, repeticao
 
 ORIGEM_TESTE = "Teste"
@@ -115,6 +115,9 @@ def montar_configuracao(experimento: dict) -> dict[str, str]:
         regras[nome]["rotulo"]: valor
         for nome, valor in experimento["parametros"].items()
     }
+    for campo, valor in experimento["preparacao"].items():
+        regra = preparacao.OPCOES[campo]
+        configuracao[regra["rotulo"]] = regra["valores"].get(valor, valor)
     configuracao["Parte usada no teste"] = experimento["tamanho_teste"]
     configuracao["Semente"] = experimento["semente"]
     configuracao["Linhas usadas"] = experimento["linhas"]

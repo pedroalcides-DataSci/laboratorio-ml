@@ -4,7 +4,14 @@ import pandas as pd
 import streamlit as st
 
 from laboratorio_ml import config
-from laboratorio_ml.motor import dados, historico, modelos, treino, validacao
+from laboratorio_ml.motor import (
+    dados,
+    historico,
+    modelos,
+    preparacao,
+    treino,
+    validacao,
+)
 from laboratorio_ml.tela import graficos, repeticao
 
 FONTE_EXEMPLO = "Dados de exemplo"
@@ -70,6 +77,26 @@ def _escolher_parametros(modelo: str) -> dict:
                 key=chave,
             )
     return valores
+
+
+def _escolher_preparacao() -> dict:
+    """Mostra as escolhas de preparação dos dados e devolve o que foi escolhido."""
+    escolhas = {}
+    with st.expander("Preparação dos dados"):
+        st.caption(
+            "Como tratar números vazios, a escala dos números e os textos antes do "
+            "modelo. A preparação aprende só com os dados de treino."
+        )
+        for campo, regra in preparacao.OPCOES.items():
+            valores = regra["valores"]
+            escolhas[campo] = st.selectbox(
+                regra["rotulo"],
+                list(valores),
+                format_func=valores.get,
+                index=list(valores).index(preparacao.PADRAO_NOVO[campo]),
+                key=f"prep_{campo}",
+            )
+    return escolhas
 
 
 def _escolher_validacao() -> int:
@@ -306,6 +333,7 @@ def _mostrar_escolhas() -> None:
             key="semente",
         )
         repeticoes = _escolher_validacao()
+    escolha_preparacao = _escolher_preparacao()
 
     if st.button("Treinar", type="primary", key="treinar"):
         repeticao.cancelar_repeticao()
@@ -317,6 +345,7 @@ def _mostrar_escolhas() -> None:
             "parametros": parametros,
             "tamanho_teste": tamanho_teste,
             "semente": semente,
+            "preparacao": escolha_preparacao,
         }
         _treinar_e_salvar(nome_dados, tabela, escolhas, repeticoes)
 

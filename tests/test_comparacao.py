@@ -2,6 +2,7 @@ import pytest
 
 from laboratorio_ml import config
 from laboratorio_ml.motor import historico, modelos
+from laboratorio_ml.motor.preparacao import PADRAO_ANTIGO
 from laboratorio_ml.tela import pagina_historico as pagina
 
 BASE = {
@@ -19,6 +20,7 @@ BASE = {
     "notas_teste": {"Acurácia": 0.9, "F1": 0.88},
     "notas_referencia": {"Acurácia": 0.33, "F1": 0.17},
     "validacao": {},
+    "preparacao": PADRAO_ANTIGO,
 }
 VALIDACAO = {
     "avaliacoes": 5,

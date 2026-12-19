@@ -6,6 +6,7 @@ from contextlib import closing
 from datetime import datetime
 
 from laboratorio_ml import config
+from laboratorio_ml.motor.preparacao import PADRAO_ANTIGO
 
 # Estas colunas guardam listas e dicionários, por isso são salvas como texto JSON.
 # As colunas novas (ver COLUNAS_NOVAS) que guardarem JSON também entram aqui.
@@ -16,6 +17,7 @@ COLUNAS_JSON = [
     "notas_teste",
     "notas_referencia",
     "validacao",
+    "preparacao",
 ]
 
 # Colunas adicionadas depois da primeira versão: nome → definição no SQLite.
@@ -27,6 +29,8 @@ COLUNAS_NOVAS: dict[str, str] = {
     "notas_referencia": "TEXT NOT NULL DEFAULT '{}'",
     # Média e desvio da validação cruzada (vazio se não foi feita).
     "validacao": "TEXT NOT NULL DEFAULT '{}'",
+    # Escolhas de preparação dos dados (vazio nos experimentos antigos).
+    "preparacao": "TEXT NOT NULL DEFAULT '{}'",
 }
 
 COLUNAS_BASE = [
@@ -118,4 +122,7 @@ def listar_experimentos() -> list[dict]:
         for coluna in COLUNAS_JSON:
             if coluna in experimento:
                 experimento[coluna] = json.loads(experimento[coluna])
+        # Experimento antigo: a preparação ainda não era uma escolha, e era sempre esta.
+        if "preparacao" in experimento and not experimento["preparacao"]:
+            experimento["preparacao"] = dict(PADRAO_ANTIGO)
     return experimentos

@@ -4,7 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from laboratorio_ml import config
-from laboratorio_ml.motor import dados, modelos
+from laboratorio_ml.motor import dados, modelos, preparacao
 
 NOVA = "repeticao_nova"  # pedido que a página Treinar ainda não viu
 PENDENTE = "repeticao_pendente"  # já visto, esperando os dados carregarem
@@ -84,6 +84,10 @@ def preencher_controles_fixos(experimento: dict) -> None:
         if isinstance(valor, int | float) and minimo <= valor <= maximo:
             estado[chave] = valor
     estado["validacao"] = bool(experimento["validacao"])
+    for campo, valor in experimento["preparacao"].items():
+        regra = preparacao.OPCOES.get(campo)
+        if regra and valor in regra["valores"]:
+            estado[f"prep_{campo}"] = valor
 
 
 def preencher_fonte_dados(experimento: dict) -> bool:
