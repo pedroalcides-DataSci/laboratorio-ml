@@ -101,3 +101,10 @@ def test_classe_chamada_real_nao_quebra_o_grafico(tela):
     assert not tela.exception
     assert not tela.error
     assert len(tela.metric) == 4
+
+
+def test_historico_tem_botao_de_baixar_csv(tela):
+    tela.button(key="treinar").click().run()
+    pagina = abrir_pagina_historico()
+    assert not pagina.exception
+    assert len(pagina.get("download_button")) == 1

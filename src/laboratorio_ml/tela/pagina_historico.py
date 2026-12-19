@@ -1,5 +1,7 @@
 """Página com todos os experimentos já feitos."""
 
+import json
+
 import pandas as pd
 import streamlit as st
 
@@ -38,6 +40,23 @@ def _montar_tabela(experimentos: list[dict]) -> pd.DataFrame:
     return pd.DataFrame(linhas)
 
 
+def montar_csv(experimentos: list[dict]) -> bytes:
+    """Monta o CSV para baixar: a tabela da tela mais os detalhes de cada experimento.
+
+    Usa ";" e vírgula decimal, que o Excel em português abre direto.
+    """
+    tabela = _montar_tabela(experimentos)
+    tabela["Tipo de problema"] = [e["tipo_problema"] for e in experimentos]
+    tabela["Colunas usadas"] = [", ".join(e["colunas"]) for e in experimentos]
+    tabela["Parâmetros"] = [
+        json.dumps(e["parametros"], ensure_ascii=False) for e in experimentos
+    ]
+    tabela["Parte usada no teste"] = [e["tamanho_teste"] for e in experimentos]
+    tabela["Semente"] = [e["semente"] for e in experimentos]
+    tabela["Linhas usadas"] = [e["linhas"] for e in experimentos]
+    return tabela.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig")
+
+
 def _mostrar_detalhes(experimento: dict) -> None:
     """Mostra os parâmetros e as colunas usadas em um experimento."""
     regras = modelos.PARAMETROS[experimento["modelo"]]
@@ -72,6 +91,14 @@ def mostrar() -> None:
         return
     st.dataframe(_montar_tabela(experimentos), hide_index=True)
     st.caption("Só compare notas de experimentos com os mesmos dados e o mesmo alvo.")
+    st.download_button(
+        "Baixar tabela (CSV)",
+        data=montar_csv(experimentos),
+        file_name="historico_experimentos.csv",
+        mime="text/csv",
+        icon=":material/download:",
+        key="baixar_historico",
+    )
 
     st.subheader("Detalhes")
     por_numero = {experimento["id"]: experimento for experimento in experimentos}

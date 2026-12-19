@@ -10,12 +10,27 @@ MAXIMO_COLUNAS_NO_GRAFICO = 15
 def _escolher_cores() -> dict[str, str]:
     """Devolve as cores que combinam com o tema claro ou escuro da tela."""
     if st.context.theme.type == "dark":
-        return {"principal": "#338ced", "texto": "#efefef", "apoio": "#9c9c9c"}
-    return {"principal": "#257de0", "texto": "#191919", "apoio": "#666666"}
+        return {
+            "acerto": "#1a9e7a",  # verde-azulado
+            "erro": "#e0581f",  # laranja (distingue de verde mesmo no daltonismo)
+            "fraco": "#2b4a7a",
+            "forte": "#6cb2ff",
+            "texto": "#efefef",
+            "apoio": "#9c9c9c",
+        }
+    return {
+        "acerto": "#0b7a5c",
+        "erro": "#c2410c",
+        "fraco": "#a9c8f0",
+        "forte": "#1d4ed8",
+        "texto": "#191919",
+        "apoio": "#666666",
+    }
 
 
 def criar_grafico_importancia(importancia: pd.Series) -> alt.Chart:
     """Barras com as colunas mais importantes, da maior para a menor."""
+    cores = _escolher_cores()
     tabela = (
         importancia.head(MAXIMO_COLUNAS_NO_GRAFICO)
         .rename_axis("Coluna")
@@ -23,9 +38,14 @@ def criar_grafico_importancia(importancia: pd.Series) -> alt.Chart:
     )
     return (
         alt.Chart(tabela)
-        .mark_bar(color=_escolher_cores()["principal"], cornerRadiusEnd=4)
+        .mark_bar(cornerRadiusEnd=4)
         .encode(
             x=alt.X("Importância:Q"),
+            color=alt.Color(
+                "Importância:Q",
+                scale=alt.Scale(range=[cores["fraco"], cores["forte"]]),
+                legend=None,
+            ),
             y=alt.Y("Coluna:N", sort=None, title=None, axis=alt.Axis(labelLimit=220)),
             tooltip=["Coluna:N", alt.Tooltip("Importância:Q", format=".3f")],
         )
@@ -34,34 +54,50 @@ def criar_grafico_importancia(importancia: pd.Series) -> alt.Chart:
 
 
 def criar_grafico_confusao(matriz: pd.DataFrame) -> alt.LayerChart:
-    """Quadro de acertos e erros: quanto mais forte a cor, mais exemplos."""
+    """Quadro de acertos (verde) e erros (laranja): cor forte = mais exemplos."""
     cores = _escolher_cores()
     classes = matriz.index.tolist()
     tabela = matriz.stack().reset_index(name="Exemplos")
+    tabela["Resultado"] = (tabela["Real"] == tabela["Previsto"]).map(
+        {True: "Acerto", False: "Erro"}
+    )
+    maximo = float(tabela["Exemplos"].max())
     base = alt.Chart(tabela).encode(
         x=alt.X("Previsto:N", sort=classes, axis=alt.Axis(labelAngle=0, orient="top")),
         y=alt.Y("Real:N", sort=classes),
-        tooltip=["Real:N", "Previsto:N", "Exemplos:Q"],
+        tooltip=["Real:N", "Previsto:N", "Exemplos:Q", "Resultado:N"],
     )
-    quadros = base.mark_rect(color=cores["principal"], cornerRadius=4).encode(
-        opacity=alt.Opacity("Exemplos:Q", scale=alt.Scale(range=[0.06, 1]), legend=None)
+    # A mesma escala de força nos dois grupos, para a intensidade ser comparável.
+    forca = alt.Opacity(
+        "Exemplos:Q",
+        scale=alt.Scale(domain=[0, maximo], range=[0.06, 1]),
+        legend=None,
     )
+    camadas = [
+        base.transform_filter(alt.datum.Resultado == resultado)
+        .mark_rect(color=cores[chave], cornerRadius=4)
+        .encode(opacity=forca)
+        for resultado, chave in [("Acerto", "acerto"), ("Erro", "erro")]
+    ]
     # Texto branco nos quadros fortes, para continuar legível.
-    limite = float(tabela["Exemplos"].max()) * 0.6
     numeros = base.mark_text(fontSize=15).encode(
         text="Exemplos:Q",
         color=alt.condition(
-            alt.datum.Exemplos > limite,
+            alt.datum.Exemplos > maximo * 0.6,
             alt.value("#ffffff"),
             alt.value(cores["texto"]),
         ),
     )
-    return (quadros + numeros).properties(height=max(220, 45 * len(classes)))
+    return alt.layer(*camadas, numeros).properties(height=max(220, 45 * len(classes)))
 
 
 def criar_grafico_previsoes(previsoes: pd.DataFrame) -> alt.LayerChart:
-    """Pontos de real × previsto. Na linha tracejada, a previsão seria perfeita."""
+    """Pontos de real × previsto. Na linha tracejada, a previsão seria perfeita.
+
+    A cor mostra o tamanho do erro: verde = perto do real, laranja = longe.
+    """
     cores = _escolher_cores()
+    previsoes = previsoes.assign(Erro=(previsoes["Real"] - previsoes["Previsto"]).abs())
     limites = [float(previsoes.min().min()), float(previsoes.max().max())]
     escala = alt.Scale(domain=limites, nice=True, zero=False)
     linha = (
@@ -71,13 +107,19 @@ def criar_grafico_previsoes(previsoes: pd.DataFrame) -> alt.LayerChart:
     )
     pontos = (
         alt.Chart(previsoes)
-        .mark_circle(color=cores["principal"], size=70, opacity=0.55)
+        .mark_circle(size=70, opacity=0.75)
         .encode(
             x=alt.X("Real:Q", scale=escala),
             y=alt.Y("Previsto:Q", scale=escala),
+            color=alt.Color(
+                "Erro:Q",
+                scale=alt.Scale(range=[cores["acerto"], cores["erro"]]),
+                legend=alt.Legend(title="Tamanho do erro"),
+            ),
             tooltip=[
                 alt.Tooltip("Real:Q", format=".2f"),
                 alt.Tooltip("Previsto:Q", format=".2f"),
+                alt.Tooltip("Erro:Q", format=".2f"),
             ],
         )
     )

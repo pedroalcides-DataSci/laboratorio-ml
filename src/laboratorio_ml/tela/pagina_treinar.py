@@ -103,10 +103,12 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
         if "matriz_confusao" in resultado:
             detalhes = resultado["matriz_confusao"]
             st.markdown("**Matriz de confusão (dados de teste)**")
+            st.caption("Verde = acertos, laranja = erros. Cor forte = mais exemplos.")
             st.altair_chart(graficos.criar_grafico_confusao(detalhes))
         else:
             detalhes = resultado["previsoes"]
             st.markdown("**Real × previsto (dados de teste)**")
+            st.caption("Verde = previsão perto do real, laranja = longe.")
             st.altair_chart(graficos.criar_grafico_previsoes(detalhes))
     with direita:
         st.markdown("**Colunas mais importantes para o modelo**")

@@ -2,6 +2,7 @@ import pytest
 
 from laboratorio_ml import config
 from laboratorio_ml.motor import historico
+from laboratorio_ml.tela import pagina_historico
 
 EXPERIMENTO = {
     "dados": "vendas.csv",
@@ -40,3 +41,14 @@ def test_listar_mostra_o_mais_novo_primeiro():
         historico.salvar_experimento(EXPERIMENTO | {"dados": nome})
     nomes = [experimento["dados"] for experimento in historico.listar_experimentos()]
     assert nomes == ["segundo", "primeiro"]
+
+
+def test_csv_do_historico_tem_notas_e_detalhes():
+    historico.salvar_experimento(EXPERIMENTO)
+    csv = pagina_historico.montar_csv(historico.listar_experimentos()).decode(
+        "utf-8-sig"
+    )
+    cabecalho, linha = csv.strip().splitlines()
+    assert cabecalho.startswith("Nº;Data;Dados;Alvo;Modelo;Acurácia (teste)")
+    assert "preço, cidade" in linha
+    assert "0,9" in linha
