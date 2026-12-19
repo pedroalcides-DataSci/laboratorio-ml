@@ -1,0 +1,201 @@
+"""Página para escolher os dados, treinar um modelo e ver o resultado."""
+
+import pandas as pd
+import streamlit as st
+
+from laboratorio_ml import config
+from laboratorio_ml.motor import dados, historico, modelos, treino
+from laboratorio_ml.tela import graficos
+
+FONTE_EXEMPLO = "Dados de exemplo"
+FONTE_CSV = "Meu CSV"
+SEPARADORES = {"Ponto e vírgula (;)": ";", "Vírgula (,)": ",", "Tabulação": "\t"}
+DECIMAIS = {"Vírgula (1,5)": ",", "Ponto (1.5)": "."}
+
+# Guarda a leitura na memória, para não ler o CSV de novo a cada clique.
+ler_csv_guardado = st.cache_data(dados.ler_csv, show_spinner="Lendo o CSV...")
+
+
+def formatar_numero(valor: float) -> str:
+    """Escreve o número com 3 casas e vírgula: 0,953."""
+    return f"{valor:.3f}".replace(".", ",")
+
+
+def _escolher_dados() -> tuple[str, str, pd.DataFrame] | None:
+    """Devolve a identificação, o nome e a tabela, ou None se faltar o CSV."""
+    fonte = st.radio("De onde vêm os dados?", [FONTE_EXEMPLO, FONTE_CSV], key="fonte")
+    if fonte == FONTE_EXEMPLO:
+        nome = st.selectbox("Conjunto de exemplo", list(dados.EXEMPLOS), key="exemplo")
+        return nome, nome, dados.carregar_exemplo(nome)
+
+    coluna_separador, coluna_decimal = st.columns(2)
+    separador = coluna_separador.selectbox("Separador", SEPARADORES, key="separador")
+    decimal = coluna_decimal.selectbox("Símbolo decimal", DECIMAIS, key="decimal")
+    arquivo = st.file_uploader("Arquivo CSV", type="csv", key="arquivo")
+    if arquivo is None:
+        st.info("Envie um arquivo CSV para continuar.")
+        return None
+    tabela = ler_csv_guardado(
+        arquivo.getvalue(), SEPARADORES[separador], DECIMAIS[decimal]
+    )
+    return arquivo.file_id, arquivo.name, tabela
+
+
+def _escolher_parametros(modelo: str) -> dict:
+    """Mostra um controle para cada parâmetro do modelo e devolve os valores."""
+    valores = {}
+    for nome, regra in modelos.PARAMETROS[modelo].items():
+        chave = f"{modelo}_{nome}"
+        if "opcoes" in regra:
+            valores[nome] = st.selectbox(
+                regra["rotulo"],
+                regra["opcoes"],
+                index=regra["opcoes"].index(regra["padrao"]),
+                key=chave,
+            )
+        else:
+            valores[nome] = st.slider(
+                regra["rotulo"],
+                regra["minimo"],
+                regra["maximo"],
+                regra["padrao"],
+                regra["passo"],
+                key=chave,
+            )
+    return valores
+
+
+def _treinar_e_salvar(nome_dados: str, tabela: pd.DataFrame, escolhas: dict) -> None:
+    """Treina, salva no histórico e guarda o resultado para mostrar na tela."""
+    with st.spinner("Treinando..."):
+        resultado = treino.treinar_modelo(tabela, **escolhas)
+    numero = historico.salvar_experimento(
+        {
+            **escolhas,
+            "dados": nome_dados,
+            "linhas": resultado["linhas_usadas"],
+            "notas_treino": resultado["notas_treino"],
+            "notas_teste": resultado["notas_teste"],
+        }
+    )
+    st.session_state["resultado"] = resultado
+    st.session_state["titulo_resultado"] = (
+        f"Experimento {numero}: {escolhas['modelo']} em {nome_dados}"
+    )
+
+
+def _mostrar_resultado(titulo: str, resultado: dict) -> None:
+    """Mostra as notas, os gráficos e as tabelas do último treino."""
+    st.divider()
+    st.subheader(titulo)
+    if resultado["linhas_removidas"]:
+        st.warning(
+            f"Linhas removidas por não terem o alvo: {resultado['linhas_removidas']}"
+        )
+
+    notas = resultado["notas_teste"]
+    for coluna, (nome, nota) in zip(st.columns(len(notas)), notas.items(), strict=True):
+        coluna.metric(f"{nome} no teste", formatar_numero(nota))
+        coluna.caption(f"No treino: {formatar_numero(resultado['notas_treino'][nome])}")
+
+    esquerda, direita = st.columns(2)
+    with esquerda:
+        if "matriz_confusao" in resultado:
+            detalhes = resultado["matriz_confusao"]
+            st.markdown("**Matriz de confusão (dados de teste)**")
+            st.altair_chart(graficos.criar_grafico_confusao(detalhes))
+        else:
+            detalhes = resultado["previsoes"]
+            st.markdown("**Real × previsto (dados de teste)**")
+            st.altair_chart(graficos.criar_grafico_previsoes(detalhes))
+    with direita:
+        st.markdown("**Colunas mais importantes para o modelo**")
+        st.altair_chart(graficos.criar_grafico_importancia(resultado["importancia"]))
+
+    with st.expander("Ver os números dos gráficos"):
+        st.dataframe(detalhes)
+        st.dataframe(resultado["importancia"].rename("Importância"))
+
+
+def _mostrar_escolhas() -> None:
+    """Mostra os passos até o botão de treinar."""
+    st.subheader("1. Dados")
+    escolha = _escolher_dados()
+    if escolha is None:
+        return
+    identificacao, nome_dados, tabela = escolha
+    st.caption(f"{len(tabela)} linhas e {tabela.shape[1]} colunas. Primeiras linhas:")
+    st.dataframe(tabela.head())
+
+    st.subheader("2. O que prever")
+    nomes = tabela.columns.tolist()
+    alvo = st.selectbox(
+        "Alvo (a coluna que o modelo vai prever)",
+        nomes,
+        index=len(nomes) - 1,
+        key=f"alvo_{identificacao}",
+    )
+    # A chave muda com os dados e o alvo, para as sugestões serem refeitas.
+    chave = f"{identificacao}_{alvo}"
+    tipo_problema = st.radio(
+        "Tipo de problema",
+        dados.TIPOS_PROBLEMA,
+        index=dados.TIPOS_PROBLEMA.index(dados.sugerir_tipo_problema(tabela[alvo])),
+        key=f"tipo_{chave}",
+        horizontal=True,
+    )
+    colunas = st.multiselect(
+        "Colunas que o modelo pode usar",
+        [nome for nome in nomes if nome != alvo],
+        default=dados.sugerir_colunas(tabela, alvo),
+        key=f"colunas_{chave}",
+    )
+
+    st.subheader("3. Modelo")
+    modelo = st.radio("Modelo", list(modelos.PARAMETROS), key="modelo", horizontal=True)
+    esquerda, direita = st.columns(2)
+    with esquerda:
+        parametros = _escolher_parametros(modelo)
+    with direita:
+        tamanho_teste = st.slider(
+            "Parte dos dados usada no teste",
+            0.1,
+            0.4,
+            config.TAMANHO_TESTE_PADRAO,
+            0.05,
+            key="tamanho_teste",
+        )
+        semente = st.number_input(
+            "Semente (repete o mesmo sorteio)",
+            min_value=0,
+            max_value=1_000_000,
+            value=config.SEMENTE_PADRAO,
+            key="semente",
+        )
+
+    if st.button("Treinar", type="primary", key="treinar"):
+        escolhas = {
+            "alvo": alvo,
+            "colunas": colunas,
+            "tipo_problema": tipo_problema,
+            "modelo": modelo,
+            "parametros": parametros,
+            "tamanho_teste": tamanho_teste,
+            "semente": semente,
+        }
+        _treinar_e_salvar(nome_dados, tabela, escolhas)
+
+
+def mostrar() -> None:
+    """Desenha a página inteira."""
+    st.title("Treinar um modelo")
+    try:
+        _mostrar_escolhas()
+    except dados.ErroLaboratorio as erro:
+        # Sem isto, o resultado do treino anterior pareceria ser deste.
+        st.session_state.pop("resultado", None)
+        st.error(str(erro))
+    if "resultado" in st.session_state:
+        _mostrar_resultado(
+            st.session_state["titulo_resultado"], st.session_state["resultado"]
+        )

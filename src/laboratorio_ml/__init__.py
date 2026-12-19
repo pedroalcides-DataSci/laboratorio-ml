@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from laboratorio-ml!")
+"""Laboratório de Random Forest e XGBoost."""
