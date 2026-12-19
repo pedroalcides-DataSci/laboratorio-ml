@@ -150,7 +150,12 @@ def montar_tabela_comparacao(experimentos: list[dict]) -> pd.DataFrame:
         }
         nome = f"Nº {experimento['id']}"
         colunas[nome] = pd.Series(escolhas | montar_configuracao(experimento))
-    return pd.DataFrame(colunas).fillna("—")
+    # O DataFrame ordenaria as linhas em ordem alfabética; aqui ficam na ordem em que
+    # aparecem (modelo e dados primeiro).
+    ordem = list(
+        dict.fromkeys(rotulo for serie in colunas.values() for rotulo in serie.index)
+    )
+    return pd.DataFrame(colunas).reindex(ordem).fillna("—")
 
 
 def encontrar_linhas_diferentes(tabela: pd.DataFrame) -> list[str]:
@@ -274,7 +279,10 @@ def _mostrar_comparacao(experimentos: list[dict]) -> None:
             )
 
     st.markdown("**Escolhas lado a lado** (linhas em laranja = diferem)")
-    st.dataframe(_destacar_linhas_diferentes(montar_tabela_comparacao(experimentos)))
+    st.dataframe(
+        _destacar_linhas_diferentes(montar_tabela_comparacao(experimentos)),
+        height="content",
+    )
 
 
 def mostrar() -> None:

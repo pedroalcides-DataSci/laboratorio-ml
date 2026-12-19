@@ -50,6 +50,15 @@ def test_tabela_de_comparacao_marca_so_o_que_difere():
     ]
     tabela = pagina.montar_tabela_comparacao(experimentos)
     assert list(tabela.columns) == ["Nº 1", "Nº 2"]
+    # Identificação primeiro, na ordem de sempre (não em ordem alfabética).
+    assert list(tabela.index[:6]) == [
+        "Modelo",
+        "Dados",
+        "Impressão dos dados",
+        "Alvo",
+        "Tipo de problema",
+        "Colunas usadas",
+    ]
     # Parâmetro que só um modelo tem aparece com traço no outro.
     assert tabela.loc["Taxa de aprendizado", "Nº 1"] == "—"
     diferentes = pagina.encontrar_linhas_diferentes(tabela)

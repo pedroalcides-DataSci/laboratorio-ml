@@ -140,7 +140,10 @@ def criar_grafico_comparacao(
     base = alt.Chart(comparacao).encode(
         y=alt.Y("Experimento:N", sort=None, title=None, axis=alt.Axis(labelLimit=260))
     )
-    barras = base.mark_bar(color=cores["forte"], cornerRadiusEnd=4).encode(
+    # Barras meio transparentes: assim a linha de variação aparece por cima delas.
+    barras = base.mark_bar(
+        color=cores["forte"], opacity=0.55, cornerRadiusEnd=4
+    ).encode(
         x=alt.X("Nota:Q", title=nome_nota),
         tooltip=[
             "Experimento:N",
