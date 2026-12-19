@@ -202,6 +202,19 @@ def _mostrar_validacao(resultado: dict) -> None:
         )
 
 
+def _mostrar_curva_roc(curva: pd.DataFrame) -> None:
+    """Mostra a curva ROC (só na classificação) com uma explicação curta."""
+    esquerda, _ = st.columns(2)
+    with esquerda:
+        st.markdown("**Curva ROC (dados de teste)**")
+        st.caption(
+            "Quanto mais a curva encosta no canto de cima à esquerda, melhor. A linha "
+            "tracejada é o chute (AUC 0,5). Com mais de 2 classes, há uma curva por "
+            "classe (ela contra todas as outras)."
+        )
+        st.altair_chart(graficos.criar_grafico_roc(curva))
+
+
 def _mostrar_resultado(titulo: str, resultado: dict) -> None:
     """Mostra as notas, os gráficos e as tabelas do último treino."""
     st.divider()
@@ -230,12 +243,19 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
             st.altair_chart(graficos.criar_grafico_previsoes(detalhes))
     with direita:
         st.markdown("**Colunas mais importantes para o modelo**")
+        st.caption(
+            f"Quanto a {resultado['medida_importancia']} cai no teste quando a coluna é "
+            "embaralhada. Valor negativo: a coluna só atrapalha."
+        )
         if resultado["importancia"].empty:
             st.info("Este modelo não tem ranking de colunas.")
         else:
             st.altair_chart(
                 graficos.criar_grafico_importancia(resultado["importancia"])
             )
+
+    if "curva_roc" in resultado:
+        _mostrar_curva_roc(resultado["curva_roc"])
 
     with st.expander("Ver os números dos gráficos"):
         st.dataframe(detalhes)

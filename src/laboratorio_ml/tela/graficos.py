@@ -6,6 +6,15 @@ import streamlit as st
 
 MAXIMO_COLUNAS_NO_GRAFICO = 15
 
+# Cores para categorias (uma por classe). Paleta de Okabe-Ito, pensada para quem tem
+# daltonismo, em duas versões: tons mais escuros no tema claro, mais vivos no escuro.
+CATEGORIAS_CLARO = [
+    "#0072b2", "#e69f00", "#009e73", "#d55e00", "#cc79a7", "#56b4e9", "#8c8c00", "#555555",
+]  # fmt: skip
+CATEGORIAS_ESCURO = [
+    "#56b4e9", "#e69f00", "#2fc79a", "#f0e442", "#cc79a7", "#ff8a4c", "#6c9bff", "#b8b8b8",
+]  # fmt: skip
+
 
 def _escolher_cores() -> dict[str, str]:
     """Devolve as cores que combinam com o tema claro ou escuro da tela."""
@@ -163,3 +172,53 @@ def criar_grafico_comparacao(
         .encode(x="Chute:Q")
     )
     return (barras + variacao + chute).properties(height=alt.Step(36))
+
+
+def criar_grafico_roc(curva: pd.DataFrame) -> alt.LayerChart:
+    """Uma linha por classe. Quanto mais perto do canto de cima à esquerda, melhor."""
+    cores = _escolher_cores()
+    paleta = CATEGORIAS_ESCURO if st.context.theme.type == "dark" else CATEGORIAS_CLARO
+    curva = curva.assign(
+        Curva=[
+            f"{classe} (AUC {auc:.3f})".replace(".", ",")
+            for classe, auc in zip(curva["Classe"], curva["AUC"], strict=True)
+        ]
+    )
+    ordem = list(dict.fromkeys(curva["Curva"]))
+    escala = alt.Scale(domain=[0, 1])
+    diagonal = (
+        alt.Chart(
+            pd.DataFrame({"Falsos positivos": [0, 1], "Verdadeiros positivos": [0, 1]})
+        )
+        .mark_line(color=cores["apoio"], strokeDash=[6, 4], strokeWidth=2)
+        .encode(
+            x=alt.X("Falsos positivos:Q", scale=escala),
+            y=alt.Y("Verdadeiros positivos:Q", scale=escala),
+        )
+    )
+    linhas = (
+        alt.Chart(curva)
+        .mark_line(strokeWidth=2.5, interpolate="step-after")
+        .encode(
+            x=alt.X(
+                "Falsos positivos:Q", scale=escala, title="Falsos positivos (taxa)"
+            ),
+            y=alt.Y(
+                "Verdadeiros positivos:Q",
+                scale=escala,
+                title="Acertos nos positivos (taxa)",
+            ),
+            color=alt.Color(
+                "Curva:N",
+                sort=ordem,
+                scale=alt.Scale(domain=ordem, range=paleta),
+                legend=alt.Legend(title=None, orient="bottom"),
+            ),
+            tooltip=[
+                "Curva:N",
+                alt.Tooltip("Falsos positivos:Q", format=".2f"),
+                alt.Tooltip("Verdadeiros positivos:Q", format=".2f"),
+            ],
+        )
+    )
+    return (diagonal + linhas).properties(height=380)

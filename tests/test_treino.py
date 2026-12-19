@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from laboratorio_ml.motor import dados, modelos, preparacao
+from laboratorio_ml.motor import dados, modelos, preparacao, treino
 from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
 from laboratorio_ml.motor.treino import treinar_modelo
 
@@ -66,7 +66,8 @@ def test_tabela_baguncada_treina_e_resume_importancia_por_coluna(modelo):
     assert resultado["linhas_removidas"] == 1
     assert resultado["linhas_usadas"] == 59
     assert set(resultado["importancia"].index) == {"numero", "cidade", "ativo", "vazia"}
-    assert resultado["importancia"].sum() == pytest.approx(1, abs=0.01)
+    # Coluna toda vazia não informa nada: embaralhar não muda a nota.
+    assert resultado["importancia"]["vazia"] == pytest.approx(0)
 
 
 @pytest.mark.parametrize("modelo", MODELOS)
@@ -229,3 +230,91 @@ def test_modelo_linear_que_nao_converge_avisa_em_vez_de_calar():
         tabela, "alvo", colunas, CLASSIFICACAO, modelos.LINEAR, parametros, 0.2, 42
     )
     assert com_escala["avisos"] == []
+
+
+TODOS_OS_MODELOS_COM_RANKING = [
+    modelos.RANDOM_FOREST,
+    modelos.XGBOOST,
+    modelos.ARVORE_DECISAO,
+    modelos.LINEAR,
+    modelos.KNN,
+]
+
+
+@pytest.mark.parametrize("modelo", TODOS_OS_MODELOS_COM_RANKING)
+def test_importancia_por_permutacao_acha_a_coluna_que_importa_em_qualquer_modelo(
+    modelo,
+):
+    rng = np.random.default_rng(1)
+    util = rng.normal(size=200)
+    tabela = pd.DataFrame(
+        {
+            "util": util,
+            "ruido": rng.normal(size=200),
+            "alvo": np.where(util > 0, "sim", "não"),
+        }
+    )
+    importancia = treinar(tabela, CLASSIFICACAO, modelo)["importancia"]
+    assert importancia.index[0] == "util"
+    assert importancia["util"] > 0.2
+    assert importancia["ruido"] < importancia["util"] / 2
+
+
+def test_importancia_diz_qual_nota_esta_caindo():
+    tabela = dados.carregar_exemplo("Iris (espécies de flores)")
+    assert treinar(tabela, CLASSIFICACAO)["medida_importancia"] == "acurácia"
+    tabela = dados.carregar_exemplo("Diabetes (avanço da doença)")
+    assert treinar(tabela, REGRESSAO)["medida_importancia"] == "R²"
+
+
+def test_importancia_repete_com_a_mesma_semente():
+    tabela = dados.carregar_exemplo("Diabetes (avanço da doença)")
+    primeiro, segundo = (treinar(tabela, REGRESSAO)["importancia"] for _ in range(2))
+    pd.testing.assert_series_equal(primeiro, segundo)
+
+
+def test_importancia_usa_amostra_quando_o_teste_e_grande(monkeypatch):
+    monkeypatch.setattr(treino, "MAXIMO_LINHAS_IMPORTANCIA", 20)
+    tabela = dados.carregar_exemplo("Inventados (make_friedman1)")
+    importancia = treinar(tabela, REGRESSAO)["importancia"]
+    assert len(importancia) == 10
+
+
+def test_chute_nao_tem_ranking_de_colunas():
+    tabela = dados.carregar_exemplo("Iris (espécies de flores)")
+    assert treinar(tabela, CLASSIFICACAO, modelos.REFERENCIA)["importancia"].empty
+
+
+def test_roc_com_duas_classes_tem_uma_curva_e_auc_alto():
+    tabela = dados.carregar_exemplo("Breast cancer (tumor maligno ou benigno)")
+    curva = treinar(tabela, CLASSIFICACAO)["curva_roc"]
+    assert curva["Classe"].nunique() == 1
+    assert curva["AUC"].iloc[0] > 0.95
+    # A curva sai de (0, 0) e chega em (1, 1).
+    assert curva.iloc[0][["Falsos positivos", "Verdadeiros positivos"]].tolist() == [
+        0,
+        0,
+    ]
+    assert curva.iloc[-1][["Falsos positivos", "Verdadeiros positivos"]].tolist() == [
+        1,
+        1,
+    ]
+
+
+@pytest.mark.parametrize("modelo", [*MODELOS, *NOVOS_MODELOS])
+def test_roc_com_tres_classes_tem_uma_curva_por_classe(modelo):
+    tabela = dados.carregar_exemplo("Iris (espécies de flores)")
+    curva = treinar(tabela, CLASSIFICACAO, modelo)["curva_roc"]
+    assert curva["Classe"].unique().tolist() == ["setosa", "versicolor", "virginica"]
+    assert (curva.groupby("Classe")["AUC"].first() > 0.9).all()
+
+
+def test_roc_do_chute_fica_na_diagonal():
+    tabela = dados.carregar_exemplo("Breast cancer (tumor maligno ou benigno)")
+    curva = treinar(tabela, CLASSIFICACAO, modelos.REFERENCIA)["curva_roc"]
+    assert curva["AUC"].iloc[0] == pytest.approx(0.5)
+
+
+def test_regressao_nao_tem_curva_roc():
+    tabela = dados.carregar_exemplo("Diabetes (avanço da doença)")
+    assert "curva_roc" not in treinar(tabela, REGRESSAO)

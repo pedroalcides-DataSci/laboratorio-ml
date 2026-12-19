@@ -341,3 +341,28 @@ def test_historico_mostra_o_nome_dos_novos_modelos_nos_detalhes(tela):
     pagina = abrir_pagina_historico()
     assert not pagina.exception
     assert "Número de vizinhos" in pagina.table[0].value.index
+
+
+def contar_graficos(tela_de_teste):
+    return len(tela_de_teste.get("vega_lite_chart"))
+
+
+def test_classificacao_mostra_tres_graficos_e_regressao_so_dois(tela):
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    # matriz de confusão, importância das colunas e curva ROC
+    assert contar_graficos(tela) == 3
+    assert "Curva ROC" in " ".join(m.value for m in tela.markdown)
+
+    tela.selectbox(key="exemplo").select("Diabetes (avanço da doença)").run()
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    assert contar_graficos(tela) == 2
+
+
+def test_chute_nao_mostra_grafico_de_importancia_mas_mostra_a_curva_roc(tela):
+    tela.selectbox(key="modelo").select("Referência (chute)").run()
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    assert contar_graficos(tela) == 2
+    assert "não tem ranking" in tela.info[0].value

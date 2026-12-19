@@ -6,6 +6,7 @@ import warnings
 import numpy as np
 import pandas as pd
 from sklearn.exceptions import ConvergenceWarning
+from sklearn.inspection import permutation_importance
 from sklearn.metrics import (
     accuracy_score,
     confusion_matrix,
@@ -14,6 +15,8 @@ from sklearn.metrics import (
     precision_score,
     r2_score,
     recall_score,
+    roc_auc_score,
+    roc_curve,
     root_mean_squared_error,
 )
 from sklearn.model_selection import train_test_split
@@ -39,6 +42,14 @@ METRICAS = {
         "R²": (r2_score, {}, True),
     },
 }
+
+# Na importância por permutação, a nota que "cai" quando a coluna é embaralhada.
+MEDIDA_DA_IMPORTANCIA = {
+    CLASSIFICACAO: ("accuracy", "acurácia"),
+    REGRESSAO: ("r2", "R²"),
+}
+MAXIMO_LINHAS_IMPORTANCIA = 2000  # com mais linhas, usa uma amostra para não demorar
+REPETICOES_IMPORTANCIA = 5
 
 MINIMO_LINHAS = 10
 TEXTO_VAZIO = "(vazio)"
@@ -98,18 +109,57 @@ def calcular_notas(tipo_problema: str, real, previsto) -> dict[str, float]:
     }
 
 
-def _calcular_importancia(fluxo: Pipeline) -> pd.Series:
-    """Soma a importância por coluna original, da maior para a menor.
+def _calcular_importancia(
+    fluxo: Pipeline, entradas: pd.DataFrame, real, tipo_problema: str, semente: int
+) -> pd.Series:
+    """Mede quanto a nota cai ao embaralhar cada coluna dos dados de teste.
 
-    Devolve uma série vazia se o modelo não calcula importância (a referência).
+    Funciona igual para qualquer modelo e já devolve o resultado por coluna original,
+    da maior para a menor queda.
     """
-    if not hasattr(fluxo["modelo"], "feature_importances_"):
-        return pd.Series(dtype=float)
-    nomes = [
-        nome.split("__", 1)[1] for nome in fluxo["preparacao"].get_feature_names_out()
-    ]
-    importancia = pd.Series(fluxo["modelo"].feature_importances_, index=nomes)
-    return importancia.groupby(level=0).sum().sort_values(ascending=False)
+    if len(entradas) > MAXIMO_LINHAS_IMPORTANCIA:
+        sorteadas = np.random.default_rng(semente).choice(
+            len(entradas), MAXIMO_LINHAS_IMPORTANCIA, replace=False
+        )
+        entradas, real = entradas.iloc[sorteadas], real[sorteadas]
+    medida, _ = MEDIDA_DA_IMPORTANCIA[tipo_problema]
+    # São dezenas de previsões pequenas: criar threads a cada uma custa mais que ajuda.
+    if "modelo__n_jobs" in fluxo.get_params():
+        fluxo.set_params(modelo__n_jobs=1)
+    resultado = permutation_importance(
+        fluxo,
+        entradas,
+        real,
+        scoring=medida,
+        n_repeats=REPETICOES_IMPORTANCIA,
+        random_state=semente,
+    )
+    importancia = pd.Series(resultado.importances_mean, index=entradas.columns)
+    return importancia.sort_values(ascending=False)
+
+
+def _calcular_curva_roc(
+    fluxo: Pipeline, entradas, real, classes: list[str]
+) -> pd.DataFrame:
+    """Curva ROC: uma curva (classe 2 do alvo) se são 2 classes, senão uma por classe."""
+    probabilidades = fluxo.predict_proba(entradas)
+    # Com 2 classes as duas curvas seriam espelhadas, então basta a da segunda classe.
+    indices = [1] if len(classes) == 2 else range(len(classes))
+    partes = []
+    for indice in indices:
+        e_a_classe = real == indice
+        falsos, verdadeiros, _ = roc_curve(e_a_classe, probabilidades[:, indice])
+        partes.append(
+            pd.DataFrame(
+                {
+                    "Classe": classes[indice],
+                    "AUC": roc_auc_score(e_a_classe, probabilidades[:, indice]),
+                    "Falsos positivos": falsos,
+                    "Verdadeiros positivos": verdadeiros,
+                }
+            )
+        )
+    return pd.concat(partes, ignore_index=True)
 
 
 def preparar_dados(
@@ -221,7 +271,12 @@ def treinar_modelo(
             tipo_problema,
             preparacao,
         ),
-        "importancia": _calcular_importancia(fluxo),
+        "importancia": pd.Series(dtype=float)
+        if modelo == REFERENCIA
+        else _calcular_importancia(
+            fluxo, entradas_teste, real_teste, tipo_problema, semente
+        ),
+        "medida_importancia": MEDIDA_DA_IMPORTANCIA[tipo_problema][1],
         "linhas_usadas": len(entradas),
         "linhas_removidas": linhas_removidas,
         "avisos": _traduzir_avisos(avisos_do_ajuste),
@@ -231,6 +286,9 @@ def treinar_modelo(
             confusion_matrix(real_teste, previsto_teste, labels=range(len(classes))),
             index=pd.Index(classes, name="Real"),
             columns=pd.Index(classes, name="Previsto"),
+        )
+        resultado["curva_roc"] = _calcular_curva_roc(
+            fluxo, entradas_teste, real_teste, classes
         )
     else:
         resultado["previsoes"] = pd.DataFrame(
