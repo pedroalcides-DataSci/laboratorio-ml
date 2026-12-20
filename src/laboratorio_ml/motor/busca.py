@@ -1,0 +1,168 @@
+"""Busca de parâmetros: testa várias combinações e ranqueia pela validação cruzada."""
+
+import math
+import warnings
+from collections.abc import Callable
+from itertools import product
+
+import numpy as np
+import pandas as pd
+from sklearn.exceptions import ConvergenceWarning
+
+from laboratorio_ml.motor.dados import CLASSIFICACAO, ErroLaboratorio
+from laboratorio_ml.motor.modelos import validar_parametros
+from laboratorio_ml.motor.treino import (
+    METRICAS,
+    calcular_notas,
+    calcular_notas_referencia,
+    criar_fluxo,
+    dividir_treino_teste,
+    preparar_dados,
+    traduzir_avisos,
+    validar_classes,
+)
+from laboratorio_ml.motor.validacao import validar_em_dobras
+
+LIMITE_COMBINACOES = 30
+DOBRAS_BUSCA = 3
+
+
+def valores_da_faixa(
+    regra: dict, minimo: float, maximo: float, quantidade: int
+) -> list:
+    """Escolhe valores igualmente espaçados entre o mínimo e o máximo do parâmetro.
+
+    Respeita o passo do parâmetro (inteiros continuam inteiros) e tira repetidos.
+    """
+    if quantidade <= 1 or minimo == maximo:
+        return [minimo]
+    brutos = np.linspace(minimo, maximo, quantidade)
+    passo = regra["passo"]
+    if isinstance(passo, int):
+        valores = [round(valor) for valor in brutos]
+    else:
+        casas = max(0, -math.floor(math.log10(passo)))
+        valores = [round(float(valor), casas) for valor in brutos]
+    return list(dict.fromkeys(valores))
+
+
+def contar_combinacoes(faixas: dict[str, list]) -> int:
+    """Quantas combinações as faixas geram (0 se não houver nenhuma faixa)."""
+    if not faixas:
+        return 0
+    return math.prod(len(valores) for valores in faixas.values())
+
+
+def gerar_combinacoes(faixas: dict[str, list]) -> list[dict]:
+    """Todas as combinações de valores. Gera erro se não houver ou se forem demais."""
+    if not faixas or any(not valores for valores in faixas.values()):
+        raise ErroLaboratorio("Escolha pelo menos um parâmetro para variar.")
+    total = contar_combinacoes(faixas)
+    if total > LIMITE_COMBINACOES:
+        raise ErroLaboratorio(
+            f"Essa busca teria {total} combinações, e o limite é {LIMITE_COMBINACOES}. "
+            "Escolha menos valores ou varie menos parâmetros."
+        )
+    nomes = list(faixas)
+    return [dict(zip(nomes, valores)) for valores in product(*faixas.values())]
+
+
+def _testar_combinacao(
+    parametros: dict, dados_treino: tuple, dados_teste: tuple, escolhas: dict
+) -> dict:
+    """Treina uma combinação: validação cruzada no treino e notas no treino e no teste."""
+    entradas_treino, real_treino = dados_treino
+    entradas_teste, real_teste = dados_teste
+    modelo, tipo = escolhas["modelo"], escolhas["tipo_problema"]
+    validar_parametros(modelo, parametros, len(entradas_treino))
+    validacao = validar_em_dobras(
+        entradas_treino,
+        real_treino,
+        tipo,
+        modelo,
+        parametros,
+        escolhas["semente"],
+        1,
+        escolhas["preparacao"],
+        DOBRAS_BUSCA,
+    )
+    fluxo = criar_fluxo(
+        entradas_treino,
+        modelo,
+        tipo,
+        parametros,
+        escolhas["semente"],
+        escolhas["preparacao"],
+    )
+    fluxo.fit(entradas_treino, real_treino)
+    return {
+        "parametros": parametros,
+        "notas_treino": calcular_notas(
+            tipo, real_treino, fluxo.predict(entradas_treino)
+        ),
+        "notas_teste": calcular_notas(tipo, real_teste, fluxo.predict(entradas_teste)),
+        "validacao": validacao,
+    }
+
+
+def executar_busca(
+    tabela: pd.DataFrame,
+    escolhas: dict,
+    parametros_fixos: dict,
+    faixas: dict[str, list],
+    nota_principal: str,
+    progresso: Callable[[int, int], None] | None = None,
+) -> dict:
+    """Testa cada combinação e ordena as tentativas pela nota da validação cruzada.
+
+    "escolhas" traz alvo, colunas, tipo_problema, modelo, tamanho_teste, semente e
+    preparacao (como no treino normal). A validação cruzada usa só os dados de treino:
+    o teste fica guardado para conferir o resultado, sem influenciar a escolha.
+    """
+    combinacoes = gerar_combinacoes(faixas)
+    tipo = escolhas["tipo_problema"]
+    if nota_principal not in METRICAS[tipo]:
+        raise ErroLaboratorio(f"A nota {nota_principal} não existe neste problema.")
+    maior_e_melhor = METRICAS[tipo][nota_principal][2]
+
+    entradas, saidas, classes, removidas = preparar_dados(
+        tabela, escolhas["alvo"], escolhas["colunas"], tipo
+    )
+    if tipo == CLASSIFICACAO:
+        validar_classes(saidas, classes, escolhas["tamanho_teste"])
+    divisao = dividir_treino_teste(
+        entradas, saidas, tipo, escolhas["tamanho_teste"], escolhas["semente"]
+    )
+    entradas_treino, entradas_teste, real_treino, real_teste = divisao
+    notas_chute = calcular_notas_referencia(divisao, tipo, escolhas["preparacao"])
+
+    tentativas = []
+    with warnings.catch_warnings(record=True) as avisos:
+        warnings.simplefilter("always", ConvergenceWarning)
+        for posicao, combinacao in enumerate(combinacoes):
+            if progresso:
+                progresso(posicao, len(combinacoes))
+            tentativa = _testar_combinacao(
+                parametros_fixos | combinacao,
+                (entradas_treino, real_treino),
+                (entradas_teste, real_teste),
+                escolhas,
+            )
+            tentativa["notas_referencia"] = notas_chute
+            tentativas.append(tentativa)
+    if progresso:
+        progresso(len(combinacoes), len(combinacoes))
+
+    tentativas.sort(
+        key=lambda t: t["validacao"]["notas_modelo"][nota_principal]["media"],
+        reverse=maior_e_melhor,
+    )
+    return {
+        "tentativas": tentativas,
+        "nota_principal": nota_principal,
+        "maior_e_melhor": maior_e_melhor,
+        "dobras": tentativas[0]["validacao"]["dobras"],
+        "linhas_usadas": len(entradas),
+        "linhas_removidas": removidas,
+        "avisos": traduzir_avisos(avisos),
+    }

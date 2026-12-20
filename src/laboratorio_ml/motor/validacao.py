@@ -17,13 +17,15 @@ DOBRAS_PADRAO = 5
 MINIMO_DOBRAS = 2
 
 
-def _escolher_dobras(saidas: np.ndarray, tipo_problema: str) -> int:
-    """Usa 5 dobras, ou menos se a classe mais rara não tiver exemplos para tanto."""
+def _escolher_dobras(
+    saidas: np.ndarray, tipo_problema: str, maximo: int = DOBRAS_PADRAO
+) -> int:
+    """Usa o máximo de dobras, ou menos se a classe mais rara não tiver exemplos."""
     if tipo_problema == CLASSIFICACAO:
         menor_classe = int(np.bincount(saidas).min())
     else:
         menor_classe = len(saidas)
-    return min(DOBRAS_PADRAO, menor_classe)
+    return min(maximo, menor_classe)
 
 
 def _resumir(notas_por_dobra: list[dict[str, float]]) -> dict[str, dict[str, float]]:
@@ -53,7 +55,31 @@ def validar_cruzado(
     entradas, saidas, classes, _ = preparar_dados(tabela, alvo, colunas, tipo_problema)
     if tipo_problema == CLASSIFICACAO:
         validar_classes(saidas, classes)
-    dobras = _escolher_dobras(saidas, tipo_problema)
+    return validar_em_dobras(
+        entradas,
+        saidas,
+        tipo_problema,
+        modelo,
+        parametros,
+        semente,
+        repeticoes,
+        preparacao,
+    )
+
+
+def validar_em_dobras(
+    entradas: pd.DataFrame,
+    saidas: np.ndarray,
+    tipo_problema: str,
+    modelo: str,
+    parametros: dict,
+    semente: int,
+    repeticoes: int,
+    preparacao: dict | None = None,
+    dobras_maximas: int = DOBRAS_PADRAO,
+) -> dict:
+    """Faz a validação cruzada em dados já preparados (a busca usa só o treino)."""
+    dobras = _escolher_dobras(saidas, tipo_problema, dobras_maximas)
     if dobras < MINIMO_DOBRAS:
         raise ErroLaboratorio("Poucos exemplos para a validação cruzada.")
 

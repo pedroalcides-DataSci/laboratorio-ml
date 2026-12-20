@@ -5,6 +5,7 @@ import streamlit as st
 
 from laboratorio_ml import config
 from laboratorio_ml.motor import (
+    busca,
     dados,
     exploracao,
     historico,
@@ -13,7 +14,7 @@ from laboratorio_ml.motor import (
     treino,
     validacao,
 )
-from laboratorio_ml.tela import graficos, repeticao
+from laboratorio_ml.tela import busca_na_tela, controles, graficos, repeticao
 
 FONTE_EXEMPLO = "Dados de exemplo"
 FONTE_CSV = "Meu CSV"
@@ -59,26 +60,10 @@ def _escolher_dados() -> tuple[str, str, pd.DataFrame] | None:
 
 def _escolher_parametros(modelo: str) -> dict:
     """Mostra um controle para cada parâmetro do modelo e devolve os valores."""
-    valores = {}
-    for nome, regra in modelos.PARAMETROS[modelo].items():
-        chave = f"{modelo}_{nome}"
-        if "opcoes" in regra:
-            valores[nome] = st.selectbox(
-                regra["rotulo"],
-                regra["opcoes"],
-                index=regra["opcoes"].index(regra["padrao"]),
-                key=chave,
-            )
-        else:
-            valores[nome] = st.slider(
-                regra["rotulo"],
-                regra["minimo"],
-                regra["maximo"],
-                regra["padrao"],
-                regra["passo"],
-                key=chave,
-            )
-    return valores
+    return {
+        nome: controles.controle_do_parametro(modelo, nome, regra)
+        for nome, regra in modelos.PARAMETROS[modelo].items()
+    }
 
 
 def _escolher_preparacao() -> dict:
@@ -110,6 +95,19 @@ def _avisar_texto_em_ordem(modelo: str, escolhas: dict) -> None:
             "tivessem uma ordem (a ordem alfabética). Se não existe ordem de verdade, "
             'prefira "Uma coluna de 0 e 1 por categoria".'
         )
+
+
+def _escolher_modo(modelo: str) -> str:
+    """Pergunta se é um treino ou uma busca (o chute não tem parâmetros para buscar)."""
+    if not modelos.PARAMETROS[modelo]:
+        return busca_na_tela.MODO_UM_TREINO
+    return st.radio(
+        "O que fazer",
+        [busca_na_tela.MODO_UM_TREINO, busca_na_tela.MODO_BUSCA],
+        horizontal=True,
+        key="modo",
+        help="A busca testa várias combinações de parâmetros e mostra qual é a melhor.",
+    )
 
 
 def _escolher_validacao() -> int:
@@ -407,9 +405,13 @@ def _mostrar_escolhas() -> None:
 
     st.subheader("3. Modelo")
     modelo = st.selectbox("Modelo", list(modelos.PARAMETROS), key="modelo")
+    modo_busca = _escolher_modo(modelo) == busca_na_tela.MODO_BUSCA
     esquerda, direita = st.columns(2)
     with esquerda:
-        parametros = _escolher_parametros(modelo)
+        if modo_busca:
+            parametros, faixas = busca_na_tela.escolher_busca(modelo)
+        else:
+            parametros = _escolher_parametros(modelo)
     with direita:
         tamanho_teste = st.slider(
             "Parte dos dados usada no teste",
@@ -426,22 +428,52 @@ def _mostrar_escolhas() -> None:
             value=config.SEMENTE_PADRAO,
             key="semente",
         )
-        repeticoes = _escolher_validacao()
+        if modo_busca:
+            nota_busca = st.selectbox(
+                "Escolher a melhor combinação pela nota",
+                list(treino.METRICAS[tipo_problema]),
+                key=f"nota_busca_{tipo_problema}",
+            )
+            repeticoes = 0
+        else:
+            repeticoes = _escolher_validacao()
     escolha_preparacao = _escolher_preparacao()
     _avisar_texto_em_ordem(modelo, escolha_preparacao)
 
-    if st.button("Treinar", type="primary", key="treinar"):
+    escolhas = {
+        "alvo": alvo,
+        "colunas": colunas,
+        "tipo_problema": tipo_problema,
+        "modelo": modelo,
+        "parametros": parametros,
+        "tamanho_teste": tamanho_teste,
+        "semente": semente,
+        "preparacao": escolha_preparacao,
+    }
+    if modo_busca:
+        motivo = busca_na_tela.explicar_combinacoes(faixas)
+        total = busca.contar_combinacoes(faixas)
+        st.caption(motivo or f"A busca testará {total} combinações.")
+        if st.button(
+            "Buscar os melhores parâmetros",
+            type="primary",
+            key="buscar",
+            disabled=motivo is not None,
+        ):
+            repeticao.cancelar_repeticao()
+            st.session_state.pop("resultado", None)
+            busca_na_tela.buscar_e_salvar(
+                nome_dados,
+                dados.calcular_impressao_digital(tabela),
+                tabela,
+                escolhas,
+                parametros,
+                faixas,
+                nota_busca,
+            )
+    elif st.button("Treinar", type="primary", key="treinar"):
         repeticao.cancelar_repeticao()
-        escolhas = {
-            "alvo": alvo,
-            "colunas": colunas,
-            "tipo_problema": tipo_problema,
-            "modelo": modelo,
-            "parametros": parametros,
-            "tamanho_teste": tamanho_teste,
-            "semente": semente,
-            "preparacao": escolha_preparacao,
-        }
+        st.session_state.pop("busca", None)
         _treinar_e_salvar(nome_dados, tabela, escolhas, repeticoes)
 
 
@@ -454,8 +486,11 @@ def mostrar() -> None:
     except dados.ErroLaboratorio as erro:
         # Sem isto, o resultado do treino anterior pareceria ser deste.
         st.session_state.pop("resultado", None)
+        st.session_state.pop("busca", None)
         st.error(str(erro))
-    if "resultado" in st.session_state:
+    if "busca" in st.session_state:
+        busca_na_tela.mostrar_resultado(st.session_state["busca"])
+    elif "resultado" in st.session_state:
         _mostrar_resultado(
             st.session_state["titulo_resultado"], st.session_state["resultado"]
         )

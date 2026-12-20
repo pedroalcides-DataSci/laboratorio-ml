@@ -31,6 +31,8 @@ COLUNAS_NOVAS: dict[str, str] = {
     "validacao": "TEXT NOT NULL DEFAULT '{}'",
     # Escolhas de preparação dos dados (vazio nos experimentos antigos).
     "preparacao": "TEXT NOT NULL DEFAULT '{}'",
+    # Número da busca de parâmetros a que o experimento pertence (0 = treino único).
+    "grupo_busca": "INTEGER NOT NULL DEFAULT 0",
 }
 
 COLUNAS_BASE = [
@@ -126,3 +128,12 @@ def listar_experimentos() -> list[dict]:
         if "preparacao" in experimento and not experimento["preparacao"]:
             experimento["preparacao"] = dict(PADRAO_ANTIGO)
     return experimentos
+
+
+def proximo_grupo_busca() -> int:
+    """Devolve o número da próxima busca de parâmetros (1, 2, 3...)."""
+    with closing(_abrir_banco()) as conexao:
+        maior = conexao.execute("SELECT MAX(grupo_busca) FROM experimentos").fetchone()[
+            0
+        ]
+    return (maior or 0) + 1

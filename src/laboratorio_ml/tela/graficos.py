@@ -176,6 +176,49 @@ def criar_grafico_comparacao(
     return (barras + variacao + chute).properties(height=alt.Step(36))
 
 
+def criar_grafico_busca(
+    tentativas: pd.DataFrame,
+    nome_parametro: str,
+    nome_nota: str,
+    chute: float,
+    maior_e_melhor: bool,
+) -> alt.LayerChart:
+    """Nota de cada combinação por valor do parâmetro, com a melhor de cada valor."""
+    cores = _escolher_cores()
+    numerico = pd.api.types.is_numeric_dtype(tentativas["Valor"])
+    tipo_x = "Q" if numerico else "O"
+    # Valores de lista (como "igual" ou 0,1) ficam em ordem, não na da busca.
+    ordem = sorted(tentativas["Valor"].unique().tolist())
+    melhores = (
+        tentativas.groupby("Valor", as_index=False)["Nota"].max()
+        if maior_e_melhor
+        else tentativas.groupby("Valor", as_index=False)["Nota"].min()
+    )
+    x = alt.X(
+        f"Valor:{tipo_x}",
+        title=nome_parametro,
+        sort=ordem,
+        axis=alt.Axis(labelAngle=0, labelLimit=120),
+    )
+    y = alt.Y("Nota:Q", title=nome_nota, scale=alt.Scale(zero=False, nice=True))
+    pontos = (
+        alt.Chart(tentativas)
+        .mark_circle(size=70, opacity=0.45, color=cores["forte"])
+        .encode(x=x, y=y, tooltip=["Valor", alt.Tooltip("Nota:Q", format=".3f")])
+    )
+    linha = (
+        alt.Chart(melhores)
+        .mark_line(point=True, strokeWidth=2.5, color=cores["forte"])
+        .encode(x=x, y=y)
+    )
+    referencia = (
+        alt.Chart(pd.DataFrame({"Chute": [chute]}))
+        .mark_rule(color=cores["erro"], strokeDash=[6, 4], strokeWidth=2)
+        .encode(y="Chute:Q")
+    )
+    return (referencia + pontos + linha).properties(height=240)
+
+
 def criar_grafico_roc(curva: pd.DataFrame) -> alt.LayerChart:
     """Uma linha por classe. Quanto mais perto do canto de cima à esquerda, melhor."""
     cores = _escolher_cores()

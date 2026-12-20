@@ -443,3 +443,101 @@ def test_alvo_com_muitos_valores_diferentes_sugere_regressao(tela):
     classificacao.set_value("Classificação").run()
     assert not tela.exception
     assert any("60 valores diferentes" in w.value for w in tela.warning)
+
+
+def preparar_busca(
+    tela, exemplo="Iris (espécies de flores)", modelo="Árvore de decisão"
+):
+    tela.selectbox(key="exemplo").select(exemplo)
+    tela.selectbox(key="modelo").select(modelo).run()
+    tela.radio(key="modo").set_value("Busca de parâmetros").run()
+    return tela
+
+
+def test_busca_sem_escolher_parametro_para_variar_deixa_o_botao_desligado(tela):
+    preparar_busca(tela)
+    assert tela.button(key="buscar").disabled
+    assert any("pelo menos um parâmetro" in c.value for c in tela.caption)
+
+
+def test_busca_roda_salva_cada_tentativa_e_mostra_ranking(tela):
+    preparar_busca(tela)
+    tela.checkbox(
+        key="busca_Árvore de decisão_profundidade_maxima_variar"
+    ).check().run()
+    tela.number_input(
+        key="busca_Árvore de decisão_profundidade_maxima_quantidade"
+    ).set_value(3).run()
+    assert any("3 combinações" in c.value for c in tela.caption)
+    tela.button(key="buscar").click().run()
+    assert not tela.exception
+    assert not tela.error
+    assert any("Melhor combinação" in s.value for s in tela.success)
+    assert len(tela.dataframe) >= 2  # a tabela de dados e o ranking
+    experimentos = historico.listar_experimentos()
+    assert len(experimentos) == 3
+    assert {e["grupo_busca"] for e in experimentos} == {1}
+    assert all(e["validacao"]["dobras"] == 3 for e in experimentos)
+    assert all(e["notas_teste"] and e["notas_referencia"] for e in experimentos)
+
+
+def test_busca_com_combinacoes_demais_desliga_o_botao_e_explica(tela):
+    preparar_busca(tela)
+    for nome in ["profundidade_maxima", "minimo_por_folha"]:
+        chave = f"busca_Árvore de decisão_{nome}"
+        tela.checkbox(key=f"{chave}_variar").check().run()
+        tela.number_input(key=f"{chave}_quantidade").set_value(6).run()
+    assert tela.button(key="buscar").disabled
+    assert any("o limite é 30" in c.value for c in tela.caption)
+
+
+def test_modelo_sem_parametros_nao_oferece_busca(tela):
+    tela.selectbox(key="modelo").select("Referência (chute)").run()
+    assert len([r for r in tela.radio if r.key == "modo"]) == 0
+
+
+def test_treinar_depois_da_busca_troca_o_resultado_mostrado(tela):
+    preparar_busca(tela)
+    tela.checkbox(
+        key="busca_Árvore de decisão_profundidade_maxima_variar"
+    ).check().run()
+    tela.button(key="buscar").click().run()
+    assert any("Busca Nº 1" in s.value for s in tela.subheader)
+    tela.radio(key="modo").set_value("Um treino").run()
+    tela.button(key="treinar").click().run()
+    assert not any("Busca Nº" in s.value for s in tela.subheader)
+    assert len(tela.metric) == 4
+
+
+def test_historico_mostra_a_busca_na_tabela_e_filtra_por_ela(tela):
+    preparar_busca(tela)
+    tela.checkbox(
+        key="busca_Árvore de decisão_profundidade_maxima_variar"
+    ).check().run()
+    tela.button(key="buscar").click().run()
+    tela.radio(key="modo").set_value("Um treino").run()
+    tela.button(key="treinar").click().run()
+    pagina = abrir_pagina_historico()
+    assert not pagina.exception
+    assert len(historico.listar_experimentos()) == 4
+    assert len(pagina.dataframe[0].value) == 4
+    pagina.multiselect(key="filtro_rotulo_busca").select("Busca Nº 1").run()
+    assert not pagina.exception
+    assert len(pagina.dataframe[0].value) == 3
+    assert set(pagina.dataframe[0].value["Busca"]) == {"Nº 1"}
+
+
+def test_repetir_uma_tentativa_da_busca_volta_ao_treino_unico_sem_validacao(tela):
+    preparar_busca(tela)
+    tela.checkbox(
+        key="busca_Árvore de decisão_profundidade_maxima_variar"
+    ).check().run()
+    tela.button(key="buscar").click().run()
+    melhor = historico.listar_experimentos()[0]
+    nova = abrir_tela_repetindo(melhor)
+    assert nova.radio(key="modo").value == "Um treino"
+    assert nova.checkbox(key="validacao").value is False
+    assert (
+        nova.slider(key="Árvore de decisão_profundidade_maxima").value
+        == (melhor["parametros"]["profundidade_maxima"])
+    )

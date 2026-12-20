@@ -182,6 +182,23 @@ def preparar_dados(
     return entradas, saidas, classes, len(tabela) - len(com_alvo)
 
 
+def dividir_treino_teste(
+    entradas: pd.DataFrame,
+    saidas: np.ndarray,
+    tipo_problema: str,
+    tamanho_teste: float,
+    semente: int,
+) -> tuple:
+    """Separa treino e teste (na classificação, mantendo a proporção das classes)."""
+    return train_test_split(
+        entradas,
+        saidas,
+        test_size=tamanho_teste,
+        random_state=semente,
+        stratify=saidas if tipo_problema == CLASSIFICACAO else None,
+    )
+
+
 def criar_fluxo(
     entradas: pd.DataFrame,
     modelo: str,
@@ -200,7 +217,7 @@ def criar_fluxo(
     )
 
 
-def _calcular_notas_referencia(
+def calcular_notas_referencia(
     divisao: tuple, tipo_problema: str, preparacao: dict | None
 ) -> dict[str, float]:
     """Treina o modelo de chute na mesma divisão e devolve as notas dele no teste."""
@@ -210,7 +227,7 @@ def _calcular_notas_referencia(
     return calcular_notas(tipo_problema, real_teste, chute.predict(entradas_teste))
 
 
-def _traduzir_avisos(avisos: list) -> list[str]:
+def traduzir_avisos(avisos: list) -> list[str]:
     """Transforma os avisos de "não convergiu" do scikit-learn em uma frase clara."""
     if any(issubclass(aviso.category, ConvergenceWarning) for aviso in avisos):
         mensagem = (
@@ -240,12 +257,8 @@ def treinar_modelo(
     if tipo_problema == CLASSIFICACAO:
         validar_classes(saidas, classes, tamanho_teste)
 
-    entradas_treino, entradas_teste, real_treino, real_teste = train_test_split(
-        entradas,
-        saidas,
-        test_size=tamanho_teste,
-        random_state=semente,
-        stratify=saidas if tipo_problema == CLASSIFICACAO else None,
+    entradas_treino, entradas_teste, real_treino, real_teste = dividir_treino_teste(
+        entradas, saidas, tipo_problema, tamanho_teste, semente
     )
 
     validar_parametros(modelo, parametros, len(entradas_treino))
@@ -266,7 +279,7 @@ def treinar_modelo(
         "notas_teste": notas_teste,
         "notas_referencia": notas_teste
         if modelo == REFERENCIA
-        else _calcular_notas_referencia(
+        else calcular_notas_referencia(
             (entradas_treino, entradas_teste, real_treino, real_teste),
             tipo_problema,
             preparacao,
@@ -279,7 +292,7 @@ def treinar_modelo(
         "medida_importancia": MEDIDA_DA_IMPORTANCIA[tipo_problema][1],
         "linhas_usadas": len(entradas),
         "linhas_removidas": linhas_removidas,
-        "avisos": _traduzir_avisos(avisos_do_ajuste),
+        "avisos": traduzir_avisos(avisos_do_ajuste),
     }
     if tipo_problema == CLASSIFICACAO:
         resultado["matriz_confusao"] = pd.DataFrame(

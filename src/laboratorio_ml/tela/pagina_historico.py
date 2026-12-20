@@ -11,13 +11,39 @@ from laboratorio_ml.tela import graficos, navegacao, pagina_treinar, repeticao
 ORIGEM_TESTE = "Teste"
 ORIGEM_VALIDACAO = "Validação cruzada"
 
-FILTROS = {"Dados": "dados", "Tipo de problema": "tipo_problema", "Modelo": "modelo"}
+FILTROS = {
+    "Dados": "dados",
+    "Tipo de problema": "tipo_problema",
+    "Modelo": "modelo",
+    "Busca": "rotulo_busca",
+}
+TREINO_UNICO = "Treino único"
+
+
+def rotulo_busca(experimento: dict) -> str:
+    """Diz de qual busca de parâmetros o experimento veio (ou "Treino único")."""
+    grupo = experimento.get("grupo_busca", 0)
+    return f"Busca Nº {grupo}" if grupo else TREINO_UNICO
+
+
+def _ordenar_rotulos_de_busca(rotulos: set[str]) -> list[str]:
+    """Treino único primeiro, depois as buscas em ordem de número (2 antes de 10)."""
+    buscas = sorted(rotulos - {TREINO_UNICO}, key=lambda r: int(r.rsplit(" ", 1)[1]))
+    return [TREINO_UNICO] * (TREINO_UNICO in rotulos) + buscas
 
 
 def _filtrar_experimentos(experimentos: list[dict]) -> list[dict]:
     """Mostra os filtros e devolve os experimentos escolhidos (vazio = todos)."""
-    for area, (rotulo, campo) in zip(st.columns(3), FILTROS.items(), strict=True):
-        opcoes = sorted({experimento[campo] for experimento in experimentos})
+    experimentos = [e | {"rotulo_busca": rotulo_busca(e)} for e in experimentos]
+    for area, (rotulo, campo) in zip(
+        st.columns(len(FILTROS)), FILTROS.items(), strict=True
+    ):
+        opcoes = {experimento[campo] for experimento in experimentos}
+        opcoes = (
+            _ordenar_rotulos_de_busca(opcoes)
+            if campo == "rotulo_busca"
+            else sorted(opcoes)
+        )
         escolhidos = area.multiselect(
             rotulo, opcoes, placeholder="Todos", key=f"filtro_{campo}"
         )
@@ -77,6 +103,9 @@ def _montar_tabela(experimentos: list[dict]) -> pd.DataFrame:
             "Impressão": experimento["impressao_digital"],
             "Alvo": experimento["alvo"],
             "Modelo": experimento["modelo"],
+            "Busca": f"Nº {experimento['grupo_busca']}"
+            if experimento.get("grupo_busca")
+            else "—",
         }
         for nome, nota in experimento["notas_teste"].items():
             linha[f"{nome} (teste)"] = round(nota, 3)
@@ -121,6 +150,8 @@ def montar_configuracao(experimento: dict) -> dict[str, str]:
             configuracao[campo] = valor
             continue
         configuracao[regra["rotulo"]] = regra["valores"].get(valor, valor)
+    if experimento.get("grupo_busca"):
+        configuracao["Busca de parâmetros"] = f"Nº {experimento['grupo_busca']}"
     configuracao["Parte usada no teste"] = experimento["tamanho_teste"]
     configuracao["Semente"] = experimento["semente"]
     configuracao["Linhas usadas"] = experimento["linhas"]

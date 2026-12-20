@@ -1,0 +1,125 @@
+import pytest
+
+from laboratorio_ml.motor import busca, dados, modelos
+from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
+
+IRIS = "Iris (espécies de flores)"
+
+
+def escolhas_do_iris(modelo=modelos.ARVORE_DECISAO):
+    tabela = dados.carregar_exemplo(IRIS)
+    return tabela, {
+        "alvo": "alvo",
+        "colunas": [c for c in tabela.columns if c != "alvo"],
+        "tipo_problema": CLASSIFICACAO,
+        "modelo": modelo,
+        "tamanho_teste": 0.2,
+        "semente": 42,
+        "preparacao": None,
+    }
+
+
+def test_faixa_de_inteiros_continua_inteira_e_sem_repetidos():
+    regra = modelos.PARAMETROS[modelos.ARVORE_DECISAO]["profundidade_maxima"]
+    assert busca.valores_da_faixa(regra, 1, 9, 5) == [1, 3, 5, 7, 9]
+    assert busca.valores_da_faixa(regra, 1, 3, 6) == [1, 2, 3]
+
+
+def test_faixa_de_decimais_respeita_o_passo():
+    regra = modelos.PARAMETROS[modelos.XGBOOST]["taxa_aprendizado"]
+    assert busca.valores_da_faixa(regra, 0.01, 0.31, 4) == [0.01, 0.11, 0.21, 0.31]
+
+
+def test_faixa_com_um_valor_so_devolve_o_minimo():
+    regra = modelos.PARAMETROS[modelos.KNN]["vizinhos"]
+    assert busca.valores_da_faixa(regra, 3, 9, 1) == [3]
+
+
+def test_combinacoes_cruzam_todos_os_valores():
+    combinacoes = busca.gerar_combinacoes({"a": [1, 2], "b": ["x", "y", "z"]})
+    assert len(combinacoes) == 6
+    assert {"a": 2, "b": "y"} in combinacoes
+    assert busca.contar_combinacoes({"a": [1, 2], "b": [1, 2, 3]}) == 6
+
+
+def test_mais_de_30_combinacoes_gera_erro_claro():
+    with pytest.raises(ErroLaboratorio, match="limite é 30"):
+        busca.gerar_combinacoes({"a": list(range(6)), "b": list(range(6))})
+
+
+def test_busca_sem_nenhuma_faixa_gera_erro_claro():
+    with pytest.raises(ErroLaboratorio, match="pelo menos um parâmetro"):
+        busca.gerar_combinacoes({})
+
+
+def test_busca_ordena_pela_validacao_e_guarda_o_teste_para_conferir():
+    tabela, escolhas = escolhas_do_iris()
+    passos = []
+    resultado = busca.executar_busca(
+        tabela,
+        escolhas,
+        {"minimo_por_folha": 1},
+        {"profundidade_maxima": [1, 3, 0]},
+        "Acurácia",
+        progresso=lambda feito, total: passos.append((feito, total)),
+    )
+    tentativas = resultado["tentativas"]
+    assert len(tentativas) == 3
+    medias = [t["validacao"]["notas_modelo"]["Acurácia"]["media"] for t in tentativas]
+    assert medias == sorted(medias, reverse=True)
+    # Profundidade 1 não separa as 3 espécies: fica por último.
+    assert tentativas[-1]["parametros"]["profundidade_maxima"] == 1
+    assert tentativas[0]["parametros"]["minimo_por_folha"] == 1  # fixos entram junto
+    assert resultado["dobras"] == 3
+    assert {"notas_treino", "notas_teste", "notas_referencia"} <= set(tentativas[0])
+    assert passos[0] == (0, 3) and passos[-1] == (3, 3)
+
+
+def test_a_validacao_da_busca_nao_olha_o_teste():
+    """O chute e as notas do teste são calculados na mesma divisão para todas."""
+    tabela, escolhas = escolhas_do_iris()
+    resultado = busca.executar_busca(
+        tabela, escolhas, {"minimo_por_folha": 1}, {"profundidade_maxima": [2, 4]},
+        "Acurácia",
+    )  # fmt: skip
+    chutes = {tuple(t["notas_referencia"].items()) for t in resultado["tentativas"]}
+    assert len(chutes) == 1
+
+
+def test_busca_em_regressao_ordena_pelo_menor_erro():
+    tabela = dados.carregar_exemplo("Inventados (make_friedman1)").head(150)
+    escolhas = {
+        "alvo": "alvo",
+        "colunas": [c for c in tabela.columns if c != "alvo"],
+        "tipo_problema": REGRESSAO,
+        "modelo": modelos.KNN,
+        "tamanho_teste": 0.2,
+        "semente": 1,
+        "preparacao": None,
+    }
+    resultado = busca.executar_busca(
+        tabela, escolhas, {"peso": "igual"}, {"vizinhos": [1, 5, 25]}, "MAE"
+    )
+    assert resultado["maior_e_melhor"] is False
+    erros = [
+        t["validacao"]["notas_modelo"]["MAE"]["media"] for t in resultado["tentativas"]
+    ]
+    assert erros == sorted(erros)
+
+
+def test_busca_com_nota_que_nao_existe_gera_erro():
+    tabela, escolhas = escolhas_do_iris()
+    with pytest.raises(ErroLaboratorio, match="não existe"):
+        busca.executar_busca(
+            tabela, escolhas, {"minimo_por_folha": 1},
+            {"profundidade_maxima": [1, 2]}, "MAE",
+        )  # fmt: skip
+
+
+def test_busca_com_knn_pedindo_mais_vizinhos_que_o_treino_gera_erro():
+    tabela, escolhas = escolhas_do_iris(modelos.KNN)
+    with pytest.raises(ErroLaboratorio, match="vizinhos"):
+        busca.executar_busca(
+            tabela.sample(30, random_state=0), escolhas, {"peso": "igual"}, {"vizinhos": [5, 50]},
+            "Acurácia",
+        )  # fmt: skip

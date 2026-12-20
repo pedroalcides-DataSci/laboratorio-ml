@@ -52,7 +52,9 @@ def test_csv_do_historico_tem_notas_e_detalhes():
         "utf-8-sig"
     )
     cabecalho, linha = csv.strip().splitlines()
-    assert cabecalho.startswith("Nº;Data;Dados;Impressão;Alvo;Modelo;Acurácia (teste)")
+    assert cabecalho.startswith(
+        "Nº;Data;Dados;Impressão;Alvo;Modelo;Busca;Acurácia (teste)"
+    )
     assert "preço, cidade" in linha
     assert "0,9" in linha
 
@@ -148,3 +150,14 @@ def test_configuracao_com_escolha_de_preparacao_desconhecida_nao_quebra():
     (salvo,) = historico.listar_experimentos()
     salvo["preparacao"] = salvo["preparacao"] | {"campo_antigo": "algo"}
     assert pagina_historico.montar_configuracao(salvo)["campo_antigo"] == "algo"
+
+
+def test_treino_unico_fica_sem_busca_e_cada_busca_ganha_um_numero():
+    historico.salvar_experimento(EXPERIMENTO)
+    assert historico.proximo_grupo_busca() == 1
+    primeiro = historico.proximo_grupo_busca()
+    historico.salvar_experimento(EXPERIMENTO | {"grupo_busca": primeiro})
+    historico.salvar_experimento(EXPERIMENTO | {"grupo_busca": primeiro})
+    assert historico.proximo_grupo_busca() == 2
+    grupos = [e["grupo_busca"] for e in historico.listar_experimentos()]
+    assert grupos == [1, 1, 0]

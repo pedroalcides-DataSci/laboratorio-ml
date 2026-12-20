@@ -19,7 +19,9 @@ A tela abre no navegador. Para fechar, aperte `Ctrl+C` no terminal.
   - **Preparação dos dados:** escolha como tratar números vazios, a escala dos números e os textos. Cada treino guarda a escolha, e repetir um experimento antigo usa a preparação que ele usou.
   - **Modelos:** Random Forest, XGBoost, árvore de decisão, linear (logística ou Ridge) e KNN (vizinhos mais próximos), além do chute.
   - **Gráficos:** matriz de confusão, importância das colunas (por embaralhamento: quanto a nota cai quando uma coluna é embaralhada, igual para todos os modelos) e curva ROC na classificação. Se o modelo não terminar de se ajustar, aparece um aviso.
+  - **Busca de parâmetros:** escolha "Busca de parâmetros", marque quais parâmetros variar e a faixa de cada um. O app testa todas as combinações (no máximo 30) e mostra um ranking e um gráfico. A escolha usa validação cruzada só nos dados de treino; a nota do teste fica guardada só para conferir (escolher olhando o teste faria o teste "viciar"). Cada tentativa vira um experimento no histórico, com o número da busca.
 - **Histórico:** veja todos os treinos já feitos, com notas e parâmetros. Eles ficam em `dados/processados/historico.db`, só no seu computador.
+  - **Filtro "Busca":** mostra só os treinos únicos ou só as tentativas de uma busca.
   - **Comparar:** marque 2 ou mais linhas da tabela para ver um gráfico das notas e as escolhas lado a lado (o que difere fica em laranja).
   - **Repetir:** o botão "Repetir este experimento" volta para a tela de Treinar com tudo preenchido. Se os dados eram um CSV, é preciso enviar o arquivo de novo.
   - **Baixar:** exporta a tabela em CSV (abre direto no Excel em português).

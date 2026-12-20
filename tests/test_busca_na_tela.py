@@ -1,0 +1,68 @@
+import pytest
+
+from laboratorio_ml.motor import busca, modelos
+from laboratorio_ml.tela import busca_na_tela, pagina_historico
+
+
+def tentativa(profundidade, media, numero):
+    notas = {"Acurácia": {"media": media, "desvio": 0.02}}
+    return {
+        "numero": numero,
+        "parametros": {"profundidade_maxima": profundidade, "minimo_por_folha": 1},
+        "notas_teste": {"Acurácia": media - 0.01},
+        "validacao": {"notas_modelo": notas, "notas_referencia": notas},
+    }
+
+
+RESULTADO = {
+    "modelo": modelos.ARVORE_DECISAO,
+    "nota_principal": "Acurácia",
+    "variados": ["profundidade_maxima"],
+    "tentativas": [tentativa(3, 0.95, 7), tentativa(1, 0.60, 6)],
+}
+
+
+def test_ranking_mostra_so_o_que_variou_com_media_e_desvio():
+    ranking = busca_na_tela.montar_ranking(RESULTADO)
+    assert list(ranking.columns) == [
+        "Posição",
+        "Nº",
+        "Profundidade máxima (0 = sem limite)",
+        "Acurácia (validação)",
+        "Acurácia (teste)",
+    ]
+    assert ranking.loc[0, "Acurácia (validação)"] == "0,950 ± 0,020"
+    assert ranking.loc[0, "Nº"] == 7
+    assert ranking.loc[1, "Posição"] == 2
+
+
+def test_dados_do_grafico_tem_valor_e_nota_da_validacao():
+    dados = busca_na_tela.montar_dados_do_grafico(RESULTADO, "profundidade_maxima")
+    assert dados["Valor"].tolist() == [3, 1]
+    assert dados["Nota"].tolist() == [0.95, 0.60]
+
+
+@pytest.mark.parametrize(
+    ("faixas", "trecho"),
+    [
+        ({}, "pelo menos um parâmetro"),
+        ({"a": []}, "pelo menos um valor"),
+        ({"a": list(range(40))}, "limite é 30"),
+        ({"a": [1, 2]}, None),
+    ],
+)
+def test_explicacao_das_combinacoes(faixas, trecho):
+    motivo = busca_na_tela.explicar_combinacoes(faixas)
+    assert (motivo is None) if trecho is None else (trecho in motivo)
+    assert busca.LIMITE_COMBINACOES == 30
+
+
+def test_rotulos_de_busca_do_historico_ficam_em_ordem_numerica():
+    rotulos = {"Busca Nº 10", "Busca Nº 2", pagina_historico.TREINO_UNICO}
+    assert pagina_historico._ordenar_rotulos_de_busca(rotulos) == [
+        "Treino único",
+        "Busca Nº 2",
+        "Busca Nº 10",
+    ]
+    assert pagina_historico.rotulo_busca({"grupo_busca": 0}) == "Treino único"
+    assert pagina_historico.rotulo_busca({}) == "Treino único"

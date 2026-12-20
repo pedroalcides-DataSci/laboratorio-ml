@@ -5,6 +5,7 @@ import streamlit as st
 
 from laboratorio_ml import config
 from laboratorio_ml.motor import dados, modelos, preparacao
+from laboratorio_ml.tela.busca_na_tela import MODO_UM_TREINO
 
 NOVA = "repeticao_nova"  # pedido que a página Treinar ainda não viu
 PENDENTE = "repeticao_pendente"  # já visto, esperando os dados carregarem
@@ -64,6 +65,7 @@ def preencher_controles_fixos(experimento: dict) -> None:
         return
     estado = st.session_state
     estado["modelo"] = modelo
+    estado["modo"] = MODO_UM_TREINO  # repetir uma tentativa da busca é um treino único
     for nome, valor in experimento["parametros"].items():
         regra = modelos.PARAMETROS[modelo].get(nome)
         if regra and _valor_cabe_no_controle(regra, valor):
@@ -76,14 +78,18 @@ def preencher_controles_fixos(experimento: dict) -> None:
         "tamanho_teste": experimento["tamanho_teste"],
         "semente": experimento["semente"],
     }
-    if experimento["validacao"]:
+    # A validação de uma tentativa da busca era só nos dados de treino: não se repete aqui.
+    com_validacao = bool(experimento["validacao"]) and not experimento.get(
+        "grupo_busca"
+    )
+    if com_validacao:
         faixas["repeticoes"] = (1, config.REPETICOES_MAXIMAS)
         valores["repeticoes"] = experimento["validacao"]["repeticoes"]
     for chave, valor in valores.items():
         minimo, maximo = faixas[chave]
         if isinstance(valor, int | float) and minimo <= valor <= maximo:
             estado[chave] = valor
-    estado["validacao"] = bool(experimento["validacao"])
+    estado["validacao"] = com_validacao
     for campo, valor in experimento["preparacao"].items():
         regra = preparacao.OPCOES.get(campo)
         if regra and valor in regra["valores"]:
