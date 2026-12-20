@@ -195,6 +195,18 @@ def test_apagar_experimento_remove_so_ele_e_avisa_se_nao_existe():
     assert historico.salvar_experimento(EXPERIMENTO) == segundo + 1
 
 
+def test_buscar_experimento_devolve_so_o_pedido_e_none_se_nao_existe():
+    primeiro = historico.salvar_experimento(EXPERIMENTO | {"dados": "a"})
+    segundo = historico.salvar_experimento(EXPERIMENTO | {"dados": "b"})
+    achado = historico.buscar_experimento(primeiro)
+    assert achado["dados"] == "a"
+    assert achado["colunas"] == EXPERIMENTO["colunas"]  # o JSON já vem aberto
+    assert achado["preparacao"]  # experimento sem preparação ganha o padrão antigo
+    historico.apagar_experimento(segundo)
+    assert historico.buscar_experimento(segundo) is None
+    assert historico.buscar_experimento(999) is None
+
+
 def test_apagar_experimentos_apaga_varios_fora_de_ordem_e_conta_so_os_que_existiam():
     primeiro = historico.salvar_experimento(EXPERIMENTO)
     segundo = historico.salvar_experimento(EXPERIMENTO)

@@ -279,6 +279,13 @@ def _mostrar_salvar_modelo(resultado: dict) -> None:
     """Botão para guardar o modelo treinado e usá-lo depois na página Prever."""
     numero = resultado["numero"]
     st.markdown("**Usar este modelo depois**")
+    if historico.buscar_experimento(numero) is None:
+        # Sem isto, o arquivo salvo ficaria sem dono: não aparece no Prever nem é apagado.
+        st.caption(
+            f"O experimento Nº {numero} foi apagado do histórico, então este modelo "
+            "não pode mais ser salvo. Treine de novo para guardar um modelo."
+        )
+        return
     if modelos_salvos.existe_modelo(numero):
         st.caption(
             f"O modelo do experimento Nº {numero} está salvo. Use-o na página Prever."

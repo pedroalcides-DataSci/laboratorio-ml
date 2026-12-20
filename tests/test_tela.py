@@ -760,6 +760,17 @@ def test_apagar_experimento_apaga_o_modelo_salvo_dele(tela):
     assert modelos_salvos.numeros_salvos() == set()
 
 
+def test_nao_deixa_salvar_modelo_de_um_experimento_ja_apagado(tela):
+    tela.button(key="treinar").click().run()
+    (experimento,) = historico.listar_experimentos()
+    historico.apagar_experimento(experimento["id"])
+    tela.run()
+    assert not tela.exception
+    assert "salvar_modelo" not in [b.key for b in tela.button]
+    assert any("foi apagado do histórico" in c.value for c in tela.caption)
+    assert modelos_salvos.numeros_salvos() == set()
+
+
 def test_coluna_que_copia_o_alvo_fica_de_fora_e_aviso_aparece_se_for_escolhida(tela):
     linhas = [f"{i};{i % 5};{(i % 5) * 10}" for i in range(40)]
     conteudo = "\n".join(["numero;nota;nota_x10", *linhas]).encode("utf-8")

@@ -138,21 +138,34 @@ def salvar_experimento(experimento: dict) -> int:
         return conexao.execute(_montar_insercao(list(linha)), linha).lastrowid
 
 
+def _abrir_experimento(linha: sqlite3.Row) -> dict:
+    """Transforma uma linha do banco em experimento (os campos JSON viram listas)."""
+    experimento = dict(linha)
+    for coluna in COLUNAS_JSON:
+        if coluna in experimento:
+            experimento[coluna] = json.loads(experimento[coluna])
+    # Experimento antigo: a preparação ainda não era uma escolha, e era sempre esta.
+    if "preparacao" in experimento and not experimento["preparacao"]:
+        experimento["preparacao"] = dict(PADRAO_ANTIGO)
+    return experimento
+
+
 def listar_experimentos() -> list[dict]:
     """Devolve todos os experimentos, do mais novo para o mais antigo."""
     with closing(_abrir_banco()) as conexao:
         linhas = conexao.execute(
             "SELECT * FROM experimentos ORDER BY id DESC"
         ).fetchall()
-    experimentos = [dict(linha) for linha in linhas]
-    for experimento in experimentos:
-        for coluna in COLUNAS_JSON:
-            if coluna in experimento:
-                experimento[coluna] = json.loads(experimento[coluna])
-        # Experimento antigo: a preparação ainda não era uma escolha, e era sempre esta.
-        if "preparacao" in experimento and not experimento["preparacao"]:
-            experimento["preparacao"] = dict(PADRAO_ANTIGO)
-    return experimentos
+    return [_abrir_experimento(linha) for linha in linhas]
+
+
+def buscar_experimento(numero: int) -> dict | None:
+    """Devolve um experimento pelo número, ou None se ele não existe (mais)."""
+    with closing(_abrir_banco()) as conexao:
+        linha = conexao.execute(
+            "SELECT * FROM experimentos WHERE id = ?", (numero,)
+        ).fetchone()
+    return None if linha is None else _abrir_experimento(linha)
 
 
 def proximo_grupo_busca() -> int:
