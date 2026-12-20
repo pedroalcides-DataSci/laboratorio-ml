@@ -32,7 +32,7 @@ def abrir_pagina_historico():
     ("exemplo", "modelo", "notas"),
     [
         ("Iris (espécies de flores)", "Random Forest", 4),
-        ("Diabetes (avanço da doença)", "XGBoost", 3),
+        ("Demanda de sorvete (vendas por dia)", "XGBoost", 3),
     ],
 )
 def test_treinar_mostra_notas_e_aparece_no_historico(tela, exemplo, modelo, notas):
@@ -375,7 +375,7 @@ def test_classificacao_mostra_tres_graficos_novos_e_regressao_so_dois(tela):
     assert contar_graficos(tela) - antes == 3
     assert "Curva ROC" in " ".join(m.value for m in tela.markdown)
 
-    tela.selectbox(key="exemplo").select("Diabetes (avanço da doença)").run()
+    tela.selectbox(key="exemplo").select("Demanda de sorvete (vendas por dia)").run()
     tela.button(key="treinar").click().run()
     assert not tela.exception
     # Regressão: distribuição e correlação (exploração) + real × previsto e importância.
@@ -570,3 +570,33 @@ def test_curva_com_erro_mostra_mensagem_e_nao_quebra(tela):
     tela.button(key="curva").click().run()
     assert not tela.exception
     assert any("vizinhos" in e.value for e in tela.error)
+
+
+def test_o_exemplo_mostra_uma_descricao_curta(tela):
+    assert any("sorveteria" in c.value for c in tela.caption) is False
+    tela.selectbox(key="exemplo").select("Demanda de sorvete (vendas por dia)").run()
+    assert any("sorveteria" in c.value for c in tela.caption)
+
+
+def test_repetir_experimento_de_exemplo_aposentado_explica_e_nao_troca_de_pagina():
+    from laboratorio_ml.motor.dados import EXEMPLOS_APOSENTADOS
+
+    historico.salvar_experimento(
+        {
+            "dados": EXEMPLOS_APOSENTADOS[1],
+            "linhas": 442,
+            "colunas": ["bmi"],
+            "alvo": "alvo",
+            "tipo_problema": "Regressão",
+            "modelo": "Random Forest",
+            "parametros": {},
+            "tamanho_teste": 0.2,
+            "semente": 42,
+            "notas_treino": {"R²": 0.9},
+            "notas_teste": {"R²": 0.4},
+        }
+    )
+    pagina = abrir_pagina_historico()
+    pagina.button(key="repetir").click().run()
+    assert not pagina.exception
+    assert any("saíram dos exemplos" in e.value for e in pagina.error)

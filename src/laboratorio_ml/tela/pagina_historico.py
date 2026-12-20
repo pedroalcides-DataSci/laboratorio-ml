@@ -5,7 +5,7 @@ import json
 import pandas as pd
 import streamlit as st
 
-from laboratorio_ml.motor import historico, modelos, preparacao
+from laboratorio_ml.motor import dados, historico, modelos, preparacao
 from laboratorio_ml.tela import graficos, navegacao, pagina_treinar, repeticao
 
 ORIGEM_TESTE = "Teste"
@@ -401,5 +401,12 @@ def mostrar() -> None:
         experimento = por_numero[numero]
     _mostrar_detalhes(experimento)
     if st.button("Repetir este experimento", key="repetir", icon=":material/replay:"):
-        repeticao.pedir_repeticao(experimento)
-        st.switch_page(navegacao.criar_pagina_treinar())
+        if experimento["dados"] in dados.EXEMPLOS_APOSENTADOS:
+            st.error(
+                f'Os dados "{experimento["dados"]}" saíram dos exemplos do laboratório, '
+                "então este experimento não pode ser repetido. As notas continuam "
+                "valendo no histórico."
+            )
+        else:
+            repeticao.pedir_repeticao(experimento)
+            st.switch_page(navegacao.criar_pagina_treinar())

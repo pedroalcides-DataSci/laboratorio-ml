@@ -37,6 +37,7 @@ def _escolher_dados() -> tuple[str, str, pd.DataFrame] | None:
     fonte = st.radio("De onde vêm os dados?", [FONTE_EXEMPLO, FONTE_CSV], key="fonte")
     if fonte == FONTE_EXEMPLO:
         nome = st.selectbox("Conjunto de exemplo", list(dados.EXEMPLOS), key="exemplo")
+        st.caption(dados.DESCRICOES[nome])
         return nome, nome, dados.carregar_exemplo(nome)
 
     coluna_separador, coluna_decimal = st.columns(2)

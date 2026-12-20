@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from laboratorio_ml.motor import dados
+from laboratorio_ml.motor import dados, modelos, treino
 
 
 @pytest.mark.parametrize("nome", dados.EXEMPLOS)
@@ -9,7 +9,7 @@ def test_carregar_exemplo_tem_alvo_e_tipo_certo(nome):
     tabela = dados.carregar_exemplo(nome)
     esperado = (
         dados.REGRESSAO
-        if nome.startswith(("Diabetes", "Inventados"))
+        if nome.startswith(("Demanda de sorvete", "Inventados"))
         else dados.CLASSIFICACAO
     )
     assert len(tabela) > 100
@@ -86,3 +86,53 @@ def test_impressao_digital_muda_quando_um_valor_muda():
     assert len(codigo) == 8
     assert codigo != dados.calcular_impressao_digital(alterada)
     assert codigo != dados.calcular_impressao_digital(renomeada)
+
+
+@pytest.mark.parametrize("nome", dados.EXEMPLOS)
+def test_todo_exemplo_tem_descricao_e_alvo_na_ultima_coluna(nome):
+    tabela = dados.carregar_exemplo(nome)
+    assert dados.DESCRICOES[nome]
+    assert tabela.columns[-1] == "alvo"
+    assert tabela["alvo"].notna().all()
+    assert set(dados.DESCRICOES) == set(dados.EXEMPLOS)
+
+
+@pytest.mark.parametrize("nome", dados.EXEMPLOS)
+def test_exemplo_e_sempre_o_mesmo_para_o_historico_reconhecer(nome):
+    primeiro = dados.calcular_impressao_digital(dados.carregar_exemplo(nome))
+    assert dados.calcular_impressao_digital(dados.carregar_exemplo(nome)) == primeiro
+
+
+@pytest.mark.parametrize("nome", dados.EXEMPLOS)
+def test_exemplo_ensina_algo_modelos_ganham_do_chute(nome):
+    tabela = dados.carregar_exemplo(nome)
+    tipo = dados.sugerir_tipo_problema(tabela["alvo"])
+    nota = "Acurácia" if tipo == dados.CLASSIFICACAO else "R²"
+    colunas = dados.sugerir_colunas(tabela, "alvo")
+    for modelo in (modelos.XGBOOST, modelos.KNN):
+        resultado = treino.treinar_modelo(
+            tabela,
+            "alvo",
+            colunas,
+            tipo,
+            modelo,
+            modelos.parametros_padrao(modelo),
+            0.2,
+            42,
+        )
+        ganho = resultado["notas_teste"][nota] - resultado["notas_referencia"][nota]
+        assert ganho > 0.15, (nome, modelo, ganho)
+
+
+def test_exemplos_de_demanda_tem_texto_e_vazios_para_treinar_a_preparacao():
+    lojas = dados.carregar_exemplo("Demanda alta ou baixa (dias de uma loja)")
+    assert lojas["dia_da_semana"].nunique() == 7
+    assert 0 < lojas["clientes_mil"].isna().sum() < len(lojas) * 0.1
+    assert set(lojas["alvo"]) == {"alta", "baixa"}
+    sorvete = dados.carregar_exemplo("Demanda de sorvete (vendas por dia)")
+    assert (sorvete["alvo"] >= 0).all()
+    assert set(sorvete["estacao"]) == {"verão", "outono", "inverno", "primavera"}
+
+
+def test_exemplos_aposentados_nao_estao_mais_na_lista():
+    assert not set(dados.EXEMPLOS_APOSENTADOS) & set(dados.EXEMPLOS)

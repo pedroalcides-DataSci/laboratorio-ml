@@ -3,6 +3,7 @@
 import hashlib
 from io import StringIO
 
+import numpy as np
 import pandas as pd
 from pandas.api.types import is_bool_dtype, is_numeric_dtype
 from sklearn import datasets
@@ -36,14 +37,97 @@ def _carregar_vinhos() -> pd.DataFrame:
     return _montar_exemplo_classificacao(datasets.load_wine(as_frame=True))
 
 
-def _carregar_cancer_mama() -> pd.DataFrame:
-    return _montar_exemplo_classificacao(datasets.load_breast_cancer(as_frame=True))
+def _carregar_demanda_sorvete() -> pd.DataFrame:
+    """Vendas diárias de uma sorveteria em 2 anos (dados inventados, sempre os mesmos).
 
+    O calor, o fim de semana, o feriado e a promoção puxam a demanda. O "barulho" das
+    vendas cresce junto com a demanda: dias fortes variam mais que dias fracos.
+    """
+    gerador = np.random.default_rng(42)
+    dias = 730
+    dia_do_ano = np.arange(dias) % 365
+    # Ano no hemisfério sul: o calor máximo cai perto de 15 de janeiro.
+    temperatura = 24 + 6 * np.sin(2 * np.pi * (dia_do_ano + 76) / 365)
+    temperatura = temperatura + gerador.normal(0, 2, dias)
+    fim_de_semana = (np.arange(dias) % 7 >= 5).astype(int)
+    feriado = (gerador.random(dias) < 0.03).astype(int)
+    promocao = (gerador.random(dias) < 0.2).astype(int)
+    chuva_mm = gerador.exponential(8, dias) * (gerador.random(dias) < 0.3)
+    preco = 8 - 1.5 * promocao + gerador.normal(0, 0.3, dias)
 
-def _carregar_diabetes() -> pd.DataFrame:
-    return datasets.load_diabetes(as_frame=True).frame.rename(
-        columns={"target": COLUNA_ALVO_EXEMPLOS}
+    esperado = (
+        30
+        + 7 * np.maximum(temperatura - 18, 0)
+        + 45 * fim_de_semana
+        + 35 * feriado
+        + 40 * promocao
+        - 10 * (preco - 7)
+        - 1.2 * chuva_mm
     )
+    esperado = np.maximum(esperado, 5)
+    vendas = esperado + gerador.normal(0, 0.12 * esperado)
+
+    estacoes = np.select(
+        [dia_do_ano < 79, dia_do_ano < 171, dia_do_ano < 265, dia_do_ano < 355],
+        ["verão", "outono", "inverno", "primavera"],
+        default="verão",
+    )
+    return pd.DataFrame(
+        {
+            "temperatura": temperatura.round(1),
+            "chuva_mm": chuva_mm.round(1),
+            "fim_de_semana": fim_de_semana,
+            "feriado": feriado,
+            "promocao": promocao,
+            "preco": preco.round(2),
+            "estacao": estacoes,
+            COLUNA_ALVO_EXEMPLOS: np.maximum(vendas, 0).round().astype(int),
+        }
+    )
+
+
+def _carregar_demanda_lojas() -> pd.DataFrame:
+    """Dias de uma loja com demanda "alta" ou "baixa" (dados inventados).
+
+    Tem uma coluna de texto (dia da semana) e alguns números vazios, para treinar a
+    preparação dos dados.
+    """
+    gerador = np.random.default_rng(7)
+    linhas = 900
+    dias = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
+    dia_da_semana = gerador.choice(dias, linhas)
+    promocao = (gerador.random(linhas) < 0.25).astype(int)
+    preco_relativo = gerador.normal(1.0, 0.12, linhas)  # preço da loja ÷ do concorrente
+    clientes_mil = gerador.lognormal(2.0, 0.4, linhas)  # moradores por perto
+    concorrente_perto = (gerador.random(linhas) < 0.35).astype(int)
+    chuva_mm = gerador.exponential(6, linhas) * (gerador.random(linhas) < 0.3)
+
+    fim_de_semana = np.isin(dia_da_semana, ["sexta", "sábado", "domingo"])
+    forca = (
+        1.2 * promocao
+        - 4 * (preco_relativo - 1)
+        + 0.5 * (clientes_mil - clientes_mil.mean()) / clientes_mil.std()
+        + 0.9 * fim_de_semana
+        - 0.7 * concorrente_perto
+        - 0.03 * chuva_mm
+        + gerador.normal(0, 0.8, linhas)
+    )
+    alta = forca > np.quantile(forca, 0.6)  # cerca de 40% dos dias têm demanda alta
+
+    tabela = pd.DataFrame(
+        {
+            "dia_da_semana": dia_da_semana,
+            "promocao": promocao,
+            "preco_relativo": preco_relativo.round(2),
+            "clientes_mil": clientes_mil.round(1),
+            "concorrente_perto": concorrente_perto,
+            "chuva_mm": chuva_mm.round(1),
+            COLUNA_ALVO_EXEMPLOS: np.where(alta, "alta", "baixa"),
+        }
+    )
+    vazios = gerador.random(linhas) < 0.05  # sensor que às vezes falha
+    tabela.loc[vazios, "clientes_mil"] = np.nan
+    return tabela
 
 
 def _carregar_inventados() -> pd.DataFrame:
@@ -59,9 +143,40 @@ def _carregar_inventados() -> pd.DataFrame:
 EXEMPLOS = {
     "Iris (espécies de flores)": _carregar_iris,
     "Wine (tipos de vinho)": _carregar_vinhos,
-    "Breast cancer (tumor maligno ou benigno)": _carregar_cancer_mama,
-    "Diabetes (avanço da doença)": _carregar_diabetes,
+    "Demanda alta ou baixa (dias de uma loja)": _carregar_demanda_lojas,
+    "Demanda de sorvete (vendas por dia)": _carregar_demanda_sorvete,
     "Inventados (make_friedman1)": _carregar_inventados,
+}
+
+# Exemplos que já existiram: o histórico ainda pode citá-los, mas não dá mais para
+# recarregar os dados deles.
+EXEMPLOS_APOSENTADOS = (
+    "Breast cancer (tumor maligno ou benigno)",
+    "Diabetes (avanço da doença)",
+)
+
+DESCRICOES = {
+    "Iris (espécies de flores)": (
+        "Medidas de pétalas e sépalas de 150 flores. Prever a espécie: 3 classes "
+        "iguais, o exemplo clássico e fácil."
+    ),
+    "Wine (tipos de vinho)": (
+        "Análise química de 178 vinhos. Prever o tipo (3 classes). Os números têm "
+        "escalas bem diferentes: bom para ver o efeito de padronizar."
+    ),
+    "Demanda alta ou baixa (dias de uma loja)": (
+        "900 dias de uma loja (dados inventados). Prever se a demanda foi alta ou "
+        "baixa. Tem uma coluna de texto e alguns números vazios."
+    ),
+    "Demanda de sorvete (vendas por dia)": (
+        "730 dias de uma sorveteria (dados inventados). Prever as vendas do dia. "
+        "Calor, fim de semana e promoção puxam a demanda, e dias fortes variam mais "
+        "que dias fracos."
+    ),
+    "Inventados (make_friedman1)": (
+        "1000 linhas inventadas: só as 5 primeiras colunas influenciam o alvo. Bom "
+        "para ver o ranking de importância achar as colunas certas."
+    ),
 }
 
 

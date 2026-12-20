@@ -12,7 +12,7 @@ A tela abre no navegador. Para fechar, aperte `Ctrl+C` no terminal.
 
 ## O que dá para fazer
 
-- **Treinar:** escolha dados de exemplo ou envie um CSV, ajuste os parâmetros e veja as notas no treino e no teste.
+- **Treinar:** escolha dados de exemplo (Iris, Wine, duas bases inventadas de demanda e uma de dados sintéticos; cada uma vem com uma descrição curta) ou envie um CSV, ajuste os parâmetros e veja as notas no treino e no teste.
   - **Chute:** todo treino também treina um modelo "bobo" (a classe mais comum, ou a média) e mostra a diferença. Se o seu modelo não passa dele, ainda não aprendeu nada.
   - **Validação cruzada:** marque a caixa para treinar várias vezes com divisões diferentes e ver a nota como média ± variação. É mais lento, mas mais confiável com poucos dados.
   - **Explorar os dados:** antes de treinar, veja o resumo de cada coluna (tipo, vazios, mínimo e máximo), o gráfico de uma coluna e quais colunas andam juntas (correlação). Com classificação, o app avisa se as classes são muito desiguais (nesse caso a acurácia engana, olhe o F1).

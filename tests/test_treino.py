@@ -86,7 +86,7 @@ def test_classes_numericas_que_nao_comecam_em_zero(modelo):
 
 
 def test_mesma_semente_repete_o_resultado():
-    tabela = dados.carregar_exemplo("Diabetes (avanço da doença)")
+    tabela = dados.carregar_exemplo("Demanda de sorvete (vendas por dia)")
     primeiro, segundo = (treinar(tabela, REGRESSAO) for _ in range(2))
     assert primeiro["notas_teste"] == pytest.approx(segundo["notas_teste"])
 
@@ -142,7 +142,7 @@ def test_modelo_de_verdade_ganha_do_chute_e_guarda_as_notas_dele(modelo):
 
 
 def test_notas_do_chute_usam_o_mesmo_teste_do_modelo():
-    tabela = dados.carregar_exemplo("Diabetes (avanço da doença)")
+    tabela = dados.carregar_exemplo("Demanda de sorvete (vendas por dia)")
     modelo = treinar(tabela, REGRESSAO)
     so_chute = treinar(tabela, REGRESSAO, modelos.REFERENCIA)
     assert modelo["notas_referencia"] == pytest.approx(so_chute["notas_teste"])
@@ -165,10 +165,10 @@ def test_novos_modelos_acertam_o_iris_e_ganham_do_chute(modelo):
 
 @pytest.mark.parametrize("modelo", NOVOS_MODELOS)
 def test_novos_modelos_fazem_regressao(modelo):
-    tabela = dados.carregar_exemplo("Diabetes (avanço da doença)")
+    tabela = dados.carregar_exemplo("Demanda de sorvete (vendas por dia)")
     resultado = treinar(tabela, REGRESSAO, modelo)
     assert set(resultado["notas_teste"]) == {"MAE", "RMSE", "R²"}
-    assert len(resultado["previsoes"]) == 89
+    assert len(resultado["previsoes"]) == 146  # 20% de 730
 
 
 @pytest.mark.parametrize("modelo", NOVOS_MODELOS)
@@ -263,12 +263,12 @@ def test_importancia_por_permutacao_acha_a_coluna_que_importa_em_qualquer_modelo
 def test_importancia_diz_qual_nota_esta_caindo():
     tabela = dados.carregar_exemplo("Iris (espécies de flores)")
     assert treinar(tabela, CLASSIFICACAO)["medida_importancia"] == "acurácia"
-    tabela = dados.carregar_exemplo("Diabetes (avanço da doença)")
+    tabela = dados.carregar_exemplo("Demanda de sorvete (vendas por dia)")
     assert treinar(tabela, REGRESSAO)["medida_importancia"] == "R²"
 
 
 def test_importancia_repete_com_a_mesma_semente():
-    tabela = dados.carregar_exemplo("Diabetes (avanço da doença)")
+    tabela = dados.carregar_exemplo("Demanda de sorvete (vendas por dia)")
     primeiro, segundo = (treinar(tabela, REGRESSAO)["importancia"] for _ in range(2))
     pd.testing.assert_series_equal(primeiro, segundo)
 
@@ -286,10 +286,10 @@ def test_chute_nao_tem_ranking_de_colunas():
 
 
 def test_roc_com_duas_classes_tem_uma_curva_e_auc_alto():
-    tabela = dados.carregar_exemplo("Breast cancer (tumor maligno ou benigno)")
+    tabela = dados.carregar_exemplo("Demanda alta ou baixa (dias de uma loja)")
     curva = treinar(tabela, CLASSIFICACAO)["curva_roc"]
     assert curva["Classe"].nunique() == 1
-    assert curva["AUC"].iloc[0] > 0.95
+    assert curva["AUC"].iloc[0] > 0.8
     # A curva sai de (0, 0) e chega em (1, 1).
     assert curva.iloc[0][["Falsos positivos", "Verdadeiros positivos"]].tolist() == [
         0,
@@ -310,11 +310,11 @@ def test_roc_com_tres_classes_tem_uma_curva_por_classe(modelo):
 
 
 def test_roc_do_chute_fica_na_diagonal():
-    tabela = dados.carregar_exemplo("Breast cancer (tumor maligno ou benigno)")
+    tabela = dados.carregar_exemplo("Demanda alta ou baixa (dias de uma loja)")
     curva = treinar(tabela, CLASSIFICACAO, modelos.REFERENCIA)["curva_roc"]
     assert curva["AUC"].iloc[0] == pytest.approx(0.5)
 
 
 def test_regressao_nao_tem_curva_roc():
-    tabela = dados.carregar_exemplo("Diabetes (avanço da doença)")
+    tabela = dados.carregar_exemplo("Demanda de sorvete (vendas por dia)")
     assert "curva_roc" not in treinar(tabela, REGRESSAO)
