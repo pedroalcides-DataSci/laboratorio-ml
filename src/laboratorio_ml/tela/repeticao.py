@@ -127,7 +127,9 @@ def preencher_alvo_e_colunas(
     st.session_state[f"alvo_{identificacao}"] = alvo
     chave = f"{identificacao}_{alvo}"
     st.session_state[f"tipo_{chave}"] = experimento["tipo_problema"]
-    existentes = [c for c in experimento["colunas"] if c in tabela.columns]
+    existentes = [
+        c for c in experimento["colunas"] if c in tabela.columns and c != alvo
+    ]
     st.session_state[f"colunas_{chave}"] = existentes
     faltando = [c for c in experimento["colunas"] if c not in tabela.columns]
     if faltando:

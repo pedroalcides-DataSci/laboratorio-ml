@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -62,7 +63,7 @@ def test_sugerir_colunas_ignora_alvo_e_textos_quase_unicos():
     tabela = pd.DataFrame(
         {
             "nome": [f"pessoa {i}" for i in range(50)],
-            "cidade": ["A", "B"] * 25,
+            "cidade": ["A", "B", "C", "D", "E"] * 10,
             "idade": range(50),
             "alvo": [0, 1] * 25,
         }
@@ -136,3 +137,45 @@ def test_exemplos_de_demanda_tem_texto_e_vazios_para_treinar_a_preparacao():
 
 def test_exemplos_aposentados_nao_estao_mais_na_lista():
     assert not set(dados.EXEMPLOS_APOSENTADOS) & set(dados.EXEMPLOS)
+
+
+def _tabela_com_copia_do_alvo():
+    alvo = ["a", "b", "c"] * 20
+    ruido = np.random.default_rng(0).normal(size=60)
+    return pd.DataFrame(
+        {
+            "util": ruido,
+            "alvo": alvo,
+            "alvo_codigo": [{"a": 0, "b": 1, "c": 2}[v] for v in alvo],
+            "linha": range(60),
+        }
+    )
+
+
+def test_sugerir_colunas_deixa_de_fora_a_copia_do_alvo_em_outra_forma():
+    tabela = _tabela_com_copia_do_alvo()
+    assert dados.sugerir_colunas(tabela, "alvo") == ["util", "linha"]
+
+
+def test_copia_numerica_do_alvo_e_achada_mas_coluna_independente_nao():
+    ruido = np.random.default_rng(1).normal(size=100)
+    tabela = pd.DataFrame(
+        {"preco": ruido, "preco_em_mil": ruido / 1000 + 0.001, "outra": ruido[::-1]}
+    )
+    assert dados.achar_colunas_copia_do_alvo(
+        tabela, "preco", ["preco_em_mil", "outra"]
+    ) == ["preco_em_mil"]
+
+
+def test_alvo_nunca_e_considerado_copia_de_si_mesmo():
+    tabela = _tabela_com_copia_do_alvo()
+    assert "alvo" not in dados.achar_colunas_copia_do_alvo(
+        tabela, "alvo", ["alvo", "util"]
+    )
+
+
+@pytest.mark.parametrize("nome", list(dados.EXEMPLOS))
+def test_nenhum_exemplo_tem_coluna_que_pareca_copia_do_alvo(nome):
+    tabela = dados.carregar_exemplo(nome)
+    colunas = [c for c in tabela.columns if c != "alvo"]
+    assert dados.achar_colunas_copia_do_alvo(tabela, "alvo", colunas) == []

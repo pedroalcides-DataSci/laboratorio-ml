@@ -66,7 +66,9 @@ def test_treinar_sem_colunas_mostra_erro_e_nao_salva(tela):
 
 
 def test_enviar_csv_brasileiro_e_treinar(tela):
-    linhas = [f"{i},5;{'A' if i % 3 else 'B'};{i * 2},5" for i in range(40)]
+    linhas = [
+        f"{i},5;{'A' if i % 3 else 'B'};{i * 2 + (i * 7 % 11) * 5},5" for i in range(40)
+    ]
     conteudo = "\n".join(["tamanho;região;preço", *linhas]).encode("cp1252")
     tela.radio(key="fonte").set_value("Meu CSV").run()
     tela.file_uploader(key="arquivo").set_value(
@@ -198,7 +200,10 @@ def treinar_csv_de_casas(tela, linhas=40):
 
 
 def montar_csv_de_casas(linhas, mudar=0):
-    corpo = [f"{i},5;{'A' if i % 3 else 'B'};{i * 2 + mudar},5" for i in range(linhas)]
+    corpo = [
+        f"{i},5;{'A' if i % 3 else 'B'};{i * 2 + (i * 7 % 11) * 5 + mudar},5"
+        for i in range(linhas)
+    ]
     return "\n".join(["tamanho;região;preço", *corpo]).encode("cp1252")
 
 
@@ -708,3 +713,18 @@ def test_apagar_experimento_apaga_o_modelo_salvo_dele(tela):
     historico.apagar_experimento(experimento["id"])
     modelos_salvos.apagar_modelo(experimento["id"])
     assert modelos_salvos.numeros_salvos() == set()
+
+
+def test_coluna_que_copia_o_alvo_fica_de_fora_e_aviso_aparece_se_for_escolhida(tela):
+    linhas = [f"{i};{i % 5};{(i % 5) * 10}" for i in range(40)]
+    conteudo = "\n".join(["numero;nota;nota_x10", *linhas]).encode("utf-8")
+    tela.radio(key="fonte").set_value("Meu CSV").run()
+    tela.file_uploader(key="arquivo").set_value(("n.csv", conteudo, "text/csv")).run()
+    escolha = next(s for s in tela.selectbox if s.label.startswith("Alvo"))
+    escolha.select("nota").run()
+    colunas = next(m for m in tela.multiselect if m.label.startswith("Colunas"))
+    assert colunas.value == ["numero"]
+    assert any("Deixadas de fora" in c.value for c in tela.caption)
+    assert not any("parece(m) uma cópia" in w.value for w in tela.warning)
+    colunas.set_value(["numero", "nota_x10"]).run()
+    assert any("parece(m) uma cópia" in w.value for w in tela.warning)

@@ -419,6 +419,26 @@ def _mostrar_balanco_das_classes(valores: pd.Series) -> None:
         st.altair_chart(graficos.criar_grafico_classes(contagem))
 
 
+def _avisar_copias_do_alvo(tabela: pd.DataFrame, alvo: str, colunas: list[str]) -> None:
+    """Avisa sobre colunas que entregam a resposta (o alvo) ao modelo."""
+    todas = [nome for nome in tabela.columns if nome != alvo]
+    copias = dados.achar_colunas_copia_do_alvo(tabela, alvo, todas)
+    usadas = [nome for nome in copias if nome in colunas]
+    if usadas:
+        st.warning(
+            f'Cuidado: {", ".join(usadas)} parece(m) uma cópia do alvo "{alvo}". '
+            "Com ela(s), o modelo recebe a resposta pronta e as notas ficam boas "
+            "demais (isso se chama vazamento). Se não existiria na hora de prever, "
+            "tire do campo acima."
+        )
+    fora = [nome for nome in copias if nome not in colunas]
+    if fora:
+        st.caption(
+            f"Deixadas de fora por parecerem cópia do alvo (evita vazamento): "
+            f"{', '.join(fora)}."
+        )
+
+
 def _mostrar_escolhas() -> None:
     """Mostra os passos até o botão de treinar."""
     st.subheader("1. Dados")
@@ -456,6 +476,7 @@ def _mostrar_escolhas() -> None:
         default=dados.sugerir_colunas(tabela, alvo),
         key=f"colunas_{chave}",
     )
+    _avisar_copias_do_alvo(tabela, alvo, colunas)
 
     st.subheader("3. Modelo")
     modelo = st.selectbox("Modelo", list(modelos.PARAMETROS), key="modelo")

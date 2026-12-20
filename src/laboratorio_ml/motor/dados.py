@@ -15,6 +15,8 @@ TIPOS_PROBLEMA = [CLASSIFICACAO, REGRESSAO]
 COLUNA_ALVO_EXEMPLOS = "alvo"
 MAXIMO_VALORES_CLASSIFICACAO = 10
 MAXIMO_VALORES_COLUNA_TEXTO = 20
+CORRELACAO_COPIA_DO_ALVO = 0.98
+MINIMO_LINHAS_PARA_SUSPEITAR = 10
 
 
 class ErroLaboratorio(Exception):
@@ -228,9 +230,39 @@ def sugerir_tipo_problema(valores_alvo: pd.Series) -> str:
     return REGRESSAO
 
 
-def sugerir_colunas(tabela: pd.DataFrame, alvo: str) -> list[str]:
-    """Devolve as colunas úteis, sem o alvo e sem textos quase únicos (nomes, códigos)."""
+def _parece_copia_do_alvo(coluna: pd.Series, alvo: pd.Series) -> bool:
+    """Diz se a coluna entrega o alvo de bandeja (quase igual a ele, em outra forma)."""
+    par = pd.concat([coluna, alvo], axis=1, keys=["coluna", "alvo"]).dropna()
+    if len(par) < MINIMO_LINHAS_PARA_SUSPEITAR or par["alvo"].nunique() < 2:
+        return False
+    if is_numeric_dtype(par["coluna"]) and is_numeric_dtype(par["alvo"]):
+        correlacao = par["coluna"].corr(par["alvo"])
+        if abs(correlacao) >= CORRELACAO_COPIA_DO_ALVO:
+            return True
+    # Cada valor da coluna aponta para um único valor do alvo (ex.: "classe" e
+    # "classe_codigo"). Só vale para colunas de poucos valores: uma coluna com um valor
+    # diferente por linha (como um número de linha) sempre passaria neste teste.
+    if par["coluna"].nunique() > min(
+        par["alvo"].nunique(), MAXIMO_VALORES_COLUNA_TEXTO
+    ):
+        return False
+    return bool((par.groupby("coluna")["alvo"].nunique() == 1).all())
+
+
+def achar_colunas_copia_do_alvo(
+    tabela: pd.DataFrame, alvo: str, colunas: list[str]
+) -> list[str]:
+    """Devolve as colunas que parecem uma cópia do alvo (vazamento de informação)."""
     return [
+        coluna
+        for coluna in colunas
+        if coluna != alvo and _parece_copia_do_alvo(tabela[coluna], tabela[alvo])
+    ]
+
+
+def sugerir_colunas(tabela: pd.DataFrame, alvo: str) -> list[str]:
+    """Devolve as colunas úteis, sem o alvo, sem cópias dele e sem textos quase únicos."""
+    candidatas = [
         coluna
         for coluna in tabela.columns
         if coluna != alvo
@@ -239,6 +271,8 @@ def sugerir_colunas(tabela: pd.DataFrame, alvo: str) -> list[str]:
             or tabela[coluna].nunique() <= MAXIMO_VALORES_COLUNA_TEXTO
         )
     ]
+    copias = achar_colunas_copia_do_alvo(tabela, alvo, candidatas)
+    return [coluna for coluna in candidatas if coluna not in copias]
 
 
 def calcular_impressao_digital(tabela: pd.DataFrame) -> str:
