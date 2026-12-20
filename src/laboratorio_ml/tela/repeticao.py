@@ -5,7 +5,7 @@ import streamlit as st
 
 from laboratorio_ml import config
 from laboratorio_ml.motor import dados, modelos, preparacao
-from laboratorio_ml.tela.controles import MODO_UM_TREINO
+from laboratorio_ml.tela.controles import FONTE_CSV, FONTE_EXEMPLO, MODO_UM_TREINO
 
 NOVA = "repeticao_nova"  # pedido que a página Treinar ainda não viu
 PENDENTE = "repeticao_pendente"  # já visto, esperando os dados carregarem
@@ -99,7 +99,7 @@ def preencher_controles_fixos(experimento: dict) -> None:
 def preencher_fonte_dados(experimento: dict) -> bool:
     """Escolhe exemplo ou CSV. Devolve True se os dados são um exemplo."""
     eh_exemplo = experimento["dados"] in dados.EXEMPLOS
-    st.session_state["fonte"] = "Dados de exemplo" if eh_exemplo else "Meu CSV"
+    st.session_state["fonte"] = FONTE_EXEMPLO if eh_exemplo else FONTE_CSV
     if eh_exemplo:
         st.session_state["exemplo"] = experimento["dados"]
     return eh_exemplo

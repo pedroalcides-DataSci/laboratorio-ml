@@ -522,7 +522,7 @@ def mostrar() -> None:
     baixar, apagar_varios, _ = st.columns([1, 1, 2])
     baixar.download_button(
         "Baixar tabela (CSV)",
-        data=montar_csv(experimentos),
+        data=lambda: montar_csv(experimentos),  # só é montado quando clicar
         file_name="historico_experimentos.csv",
         mime="text/csv",
         icon=":material/download:",

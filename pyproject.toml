@@ -1,7 +1,7 @@
 [project]
 name = "laboratorio-ml"
-version = "0.5.11"
-description = "Add your description here"
+version = "0.5.12"
+description = "Laboratório para treinar, comparar e guardar experimentos de machine learning"
 readme = "README.md"
 authors = [
     { name = "Pedro Alcides", email = "343744659+pedroalcides-DataSci@users.noreply.github.com" }

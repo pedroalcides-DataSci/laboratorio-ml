@@ -4,6 +4,8 @@ import streamlit as st
 
 MODO_UM_TREINO = "Um treino"
 MODO_BUSCA = "Busca de parâmetros"
+FONTE_EXEMPLO = "Dados de exemplo"
+FONTE_CSV = "Meu CSV"
 
 
 def controle_do_parametro(modelo: str, nome: str, regra: dict):

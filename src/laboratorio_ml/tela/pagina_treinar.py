@@ -24,16 +24,18 @@ from laboratorio_ml.tela import (
     repeticao,
 )
 
-FONTE_EXEMPLO = "Dados de exemplo"
-FONTE_CSV = "Meu CSV"
 MAXIMO_CLASSES_PLAUSIVEL = 30
 
 
 def _escolher_dados() -> tuple[str, str, pd.DataFrame] | None:
     """Devolve a identificação, o nome e a tabela, ou None se faltar o CSV."""
     pendente = repeticao.buscar_pendente()
-    fonte = st.radio("De onde vêm os dados?", [FONTE_EXEMPLO, FONTE_CSV], key="fonte")
-    if fonte == FONTE_EXEMPLO:
+    fonte = st.radio(
+        "De onde vêm os dados?",
+        [controles.FONTE_EXEMPLO, controles.FONTE_CSV],
+        key="fonte",
+    )
+    if fonte == controles.FONTE_EXEMPLO:
         nome = st.selectbox("Conjunto de exemplo", list(dados.EXEMPLOS), key="exemplo")
         st.caption(dados.DESCRICOES[nome])
         return nome, nome, dados.carregar_exemplo(nome)
@@ -338,7 +340,7 @@ def _aplicar_repeticao_aos_dados(
     pendente = repeticao.buscar_pendente()
     if pendente is None:
         return
-    fonte_exemplo = st.session_state["fonte"] == FONTE_EXEMPLO
+    fonte_exemplo = st.session_state["fonte"] == controles.FONTE_EXEMPLO
     if not repeticao.combina_com_os_dados(pendente, fonte_exemplo, nome_dados):
         _mostrar_repeticao_esperando(
             pendente,
