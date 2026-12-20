@@ -122,3 +122,9 @@ def test_interpretacao_diz_se_a_validacao_ainda_sobe():
     assert "ainda sobe" in sobe[1]
     parou = interpretar_curva(curva_de([1.0, 1.0], [0.8, 0.8]))
     assert "parou de subir" in parou[1]
+
+
+def test_na_regressao_r2_de_0_6_nas_duas_linhas_nao_e_baixo():
+    curva = curva_de([0.62, 0.62], [0.6, 0.6])
+    assert "generaliza bem" in interpretar_curva(curva, REGRESSAO)[0]
+    assert "simples demais" in interpretar_curva(curva, CLASSIFICACAO)[0]

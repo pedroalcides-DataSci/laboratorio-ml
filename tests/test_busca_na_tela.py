@@ -66,3 +66,19 @@ def test_rotulos_de_busca_do_historico_ficam_em_ordem_numerica():
     ]
     assert pagina_historico.rotulo_busca({"grupo_busca": 0}) == "Treino único"
     assert pagina_historico.rotulo_busca({}) == "Treino único"
+
+
+def experimento_com_validacao(dobras, grupo=0):
+    return {"validacao": {"dobras": dobras}, "grupo_busca": grupo}
+
+
+def test_aviso_quando_as_validacoes_foram_feitas_de_jeitos_diferentes():
+    normal, da_busca = experimento_com_validacao(5), experimento_com_validacao(3, 1)
+    assert "jeitos diferentes" in pagina_historico.avisar_validacoes_diferentes(
+        [normal, da_busca]
+    )
+    assert pagina_historico.avisar_validacoes_diferentes([normal, normal]) is None
+    sem_validacao = {"validacao": {}, "grupo_busca": 0}
+    assert (
+        pagina_historico.avisar_validacoes_diferentes([normal, sem_validacao]) is None
+    )

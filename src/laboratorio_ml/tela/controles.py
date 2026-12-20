@@ -2,6 +2,9 @@
 
 import streamlit as st
 
+MODO_UM_TREINO = "Um treino"
+MODO_BUSCA = "Busca de parâmetros"
+
 
 def controle_do_parametro(modelo: str, nome: str, regra: dict):
     """Desenha o controle de um parâmetro (lista ou barra) e devolve o valor."""

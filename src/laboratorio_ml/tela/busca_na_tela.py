@@ -6,9 +6,6 @@ import streamlit as st
 from laboratorio_ml.motor import busca, historico, modelos
 from laboratorio_ml.tela import controles, graficos
 
-MODO_UM_TREINO = "Um treino"
-MODO_BUSCA = "Busca de parâmetros"
-
 
 def formatar_numero(valor: float) -> str:
     """Escreve o número com 3 casas e vírgula: 0,953."""
@@ -47,10 +44,11 @@ def escolher_busca(modelo: str) -> tuple[dict, dict]:
     fixos, faixas = {}, {}
     for nome, regra in modelos.PARAMETROS[modelo].items():
         chave = f"busca_{modelo}_{nome}"
-        if st.checkbox(f"Variar: {regra['rotulo']}", key=f"{chave}_variar"):
-            faixas[nome] = _escolher_faixa(regra, chave)
-        else:
-            fixos[nome] = controles.controle_do_parametro(modelo, nome, regra)
+        with st.container(border=True):
+            if st.checkbox(f"Variar: {regra['rotulo']}", key=f"{chave}_variar"):
+                faixas[nome] = _escolher_faixa(regra, chave)
+            else:
+                fixos[nome] = controles.controle_do_parametro(modelo, nome, regra)
     return fixos, faixas
 
 
@@ -129,7 +127,7 @@ def montar_ranking(resultado: dict) -> pd.DataFrame:
         linha[f"{nota} (validação)"] = (
             f"{formatar_numero(validado['media'])} ± {formatar_numero(validado['desvio'])}"
         )
-        linha[f"{nota} (teste)"] = round(tentativa["notas_teste"][nota], 3)
+        linha[f"{nota} (teste)"] = formatar_numero(tentativa["notas_teste"][nota])
         linhas.append(linha)
     return pd.DataFrame(linhas)
 

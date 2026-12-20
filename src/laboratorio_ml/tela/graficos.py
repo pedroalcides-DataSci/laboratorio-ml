@@ -203,7 +203,7 @@ def criar_grafico_busca(
     y = alt.Y("Nota:Q", title=nome_nota, scale=alt.Scale(zero=False, nice=True))
     pontos = (
         alt.Chart(tentativas)
-        .mark_circle(size=70, opacity=0.45, color=cores["forte"])
+        .mark_circle(size=80, opacity=0.7, color=cores["forte"])
         .encode(x=x, y=y, tooltip=["Valor", alt.Tooltip("Nota:Q", format=".3f")])
     )
     linha = (
@@ -237,10 +237,9 @@ def criar_grafico_curva_aprendizado(
         for serie in ("Treino", "Validação")
     ]
     tabela = pd.concat(partes, ignore_index=True)
+    escala = alt.Scale(domain=["Treino", "Validação"], range=paleta[:2])
     cor = alt.Color(
-        "Linha:N",
-        scale=alt.Scale(domain=["Treino", "Validação"], range=paleta[:2]),
-        legend=alt.Legend(title=None, orient="bottom"),
+        "Linha:N", scale=escala, legend=alt.Legend(title=None, orient="bottom")
     )
     x = alt.X("Exemplos:Q", title="Exemplos de treino")
     faixa = (
@@ -250,7 +249,7 @@ def criar_grafico_curva_aprendizado(
             x=x,
             y=alt.Y("Inicio:Q", title=nome_medida, scale=alt.Scale(zero=False)),
             y2="Fim:Q",
-            color=cor,
+            color=alt.Color("Linha:N", scale=escala, legend=None),
         )
     )
     linhas = (
@@ -267,7 +266,12 @@ def criar_grafico_curva_aprendizado(
             ],
         )
     )
-    return (faixa + linhas).properties(height=300)
+    # A legenda vem só das linhas (a da faixa sairia apagada pela transparência).
+    return (
+        alt.layer(faixa, linhas)
+        .resolve_legend(color="independent")
+        .properties(height=300)
+    )
 
 
 def criar_grafico_roc(curva: pd.DataFrame) -> alt.LayerChart:

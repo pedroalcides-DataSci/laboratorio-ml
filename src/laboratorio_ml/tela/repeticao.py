@@ -5,7 +5,7 @@ import streamlit as st
 
 from laboratorio_ml import config
 from laboratorio_ml.motor import dados, modelos, preparacao
-from laboratorio_ml.tela.busca_na_tela import MODO_UM_TREINO
+from laboratorio_ml.tela.controles import MODO_UM_TREINO
 
 NOVA = "repeticao_nova"  # pedido que a página Treinar ainda não viu
 PENDENTE = "repeticao_pendente"  # já visto, esperando os dados carregarem

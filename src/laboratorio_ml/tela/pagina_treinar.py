@@ -100,10 +100,10 @@ def _avisar_texto_em_ordem(modelo: str, escolhas: dict) -> None:
 def _escolher_modo(modelo: str) -> str:
     """Pergunta se é um treino ou uma busca (o chute não tem parâmetros para buscar)."""
     if not modelos.PARAMETROS[modelo]:
-        return busca_na_tela.MODO_UM_TREINO
+        return controles.MODO_UM_TREINO
     return st.radio(
         "O que fazer",
-        [busca_na_tela.MODO_UM_TREINO, busca_na_tela.MODO_BUSCA],
+        [controles.MODO_UM_TREINO, controles.MODO_BUSCA],
         horizontal=True,
         key="modo",
         help="A busca testa várias combinações de parâmetros e mostra qual é a melhor.",
@@ -305,7 +305,7 @@ def _mostrar_curva_de_aprendizado(tipo_problema: str) -> None:
         st.altair_chart(graficos.criar_grafico_curva_aprendizado(curva, medida))
     st.caption(
         f"Nota: {medida}. A faixa clara é o quanto a nota varia entre as dobras. "
-        + " ".join(validacao.interpretar_curva(curva))
+        + " ".join(validacao.interpretar_curva(curva, tipo_problema))
     )
 
 
@@ -440,7 +440,7 @@ def _mostrar_escolhas() -> None:
 
     st.subheader("3. Modelo")
     modelo = st.selectbox("Modelo", list(modelos.PARAMETROS), key="modelo")
-    modo_busca = _escolher_modo(modelo) == busca_na_tela.MODO_BUSCA
+    modo_busca = _escolher_modo(modelo) == controles.MODO_BUSCA
     esquerda, direita = st.columns(2)
     with esquerda:
         if modo_busca:

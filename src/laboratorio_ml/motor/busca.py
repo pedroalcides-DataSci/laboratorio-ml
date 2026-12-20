@@ -3,6 +3,7 @@
 import math
 import warnings
 from collections.abc import Callable
+from decimal import Decimal
 from itertools import product
 
 import numpy as np
@@ -41,7 +42,7 @@ def valores_da_faixa(
     if isinstance(passo, int):
         valores = [round(valor) for valor in brutos]
     else:
-        casas = max(0, -math.floor(math.log10(passo)))
+        casas = max(0, -Decimal(str(passo)).as_tuple().exponent)
         valores = [round(float(valor), casas) for valor in brutos]
     return list(dict.fromkeys(valores))
 
@@ -65,6 +66,19 @@ def gerar_combinacoes(faixas: dict[str, list]) -> list[dict]:
         )
     nomes = list(faixas)
     return [dict(zip(nomes, valores)) for valores in product(*faixas.values())]
+
+
+def _chave_do_ranking(tentativa: dict, nota: str, maior_e_melhor: bool) -> tuple:
+    """Ordena pela média da validação; empata pelo menor desvio. Nota vazia vai por último."""
+    validado = tentativa["validacao"]["notas_modelo"][nota]
+    media, desvio = validado["media"], validado["desvio"]
+    if math.isnan(media):
+        return (1, 0.0, 0.0)
+    return (
+        0,
+        -media if maior_e_melhor else media,
+        0.0 if math.isnan(desvio) else desvio,
+    )
 
 
 def _testar_combinacao(
@@ -153,10 +167,7 @@ def executar_busca(
     if progresso:
         progresso(len(combinacoes), len(combinacoes))
 
-    tentativas.sort(
-        key=lambda t: t["validacao"]["notas_modelo"][nota_principal]["media"],
-        reverse=maior_e_melhor,
-    )
+    tentativas.sort(key=lambda t: _chave_do_ranking(t, nota_principal, maior_e_melhor))
     return {
         "tentativas": tentativas,
         "nota_principal": nota_principal,

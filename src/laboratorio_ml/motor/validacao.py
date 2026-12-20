@@ -12,7 +12,7 @@ from sklearn.model_selection import (
     learning_curve,
 )
 
-from laboratorio_ml.motor.dados import CLASSIFICACAO, ErroLaboratorio
+from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
 from laboratorio_ml.motor.modelos import REFERENCIA, validar_parametros
 from laboratorio_ml.motor.treino import (
     MEDIDA_DA_IMPORTANCIA,
@@ -25,6 +25,8 @@ from laboratorio_ml.motor.treino import (
 DOBRAS_PADRAO = 5
 MINIMO_DOBRAS = 2
 TAMANHOS_DA_CURVA = np.linspace(0.2, 1.0, 5)  # fração dos dados de treino usada
+# Abaixo disto a nota de validação é "baixa" (acurácia e R² não têm a mesma régua).
+NOTA_BAIXA = {CLASSIFICACAO: 0.7, REGRESSAO: 0.5}
 
 
 def _escolher_dobras(
@@ -192,7 +194,9 @@ def calcular_curva_aprendizado(
     return curva
 
 
-def interpretar_curva(curva: pd.DataFrame) -> list[str]:
+def interpretar_curva(
+    curva: pd.DataFrame, tipo_problema: str = CLASSIFICACAO
+) -> list[str]:
     """Frases simples sobre o que a curva mostra (distância entre as linhas e tendência)."""
     ultima = curva.iloc[-1]
     distancia = ultima["Treino"] - ultima["Validação"]
@@ -203,7 +207,7 @@ def interpretar_curva(curva: pd.DataFrame) -> list[str]:
             "validação, sinal de que decorou os exemplos (sobreajuste). Mais dados, ou "
             "um modelo mais simples, costumam ajudar."
         )
-    elif ultima["Validação"] < 0.7:
+    elif ultima["Validação"] < NOTA_BAIXA[tipo_problema]:
         frases.append(
             "As linhas estão juntas, mas baixas: o modelo talvez seja simples demais "
             "para estes dados. Um modelo mais forte ou mais colunas podem ajudar."

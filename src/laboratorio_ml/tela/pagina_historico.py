@@ -222,6 +222,26 @@ def avisar_diferencas_de_base(experimentos: list[dict]) -> list[str]:
     return avisos
 
 
+def avisar_validacoes_diferentes(experimentos: list[dict]) -> str | None:
+    """Avisa se as validações cruzadas foram feitas de jeitos diferentes.
+
+    As tentativas da busca usam 3 dobras só nos dados de treino; a validação normal usa
+    5 dobras nos dados todos. As notas não são diretamente comparáveis.
+    """
+    jeitos = {
+        (e["validacao"].get("dobras"), bool(e.get("grupo_busca")))
+        for e in experimentos
+        if e["validacao"]
+    }
+    if len(jeitos) > 1:
+        return (
+            "As validações cruzadas foram feitas de jeitos diferentes (as tentativas "
+            "de uma busca usam só os dados de treino, em 3 dobras). Não compare essas "
+            "notas diretamente."
+        )
+    return None
+
+
 def encontrar_notas_em_comum(experimentos: list[dict]) -> list[str]:
     """Devolve os nomes das notas que todos os experimentos têm."""
     comuns = set(experimentos[0]["notas_teste"])
@@ -300,6 +320,9 @@ def _mostrar_comparacao(experimentos: list[dict]) -> None:
             key="origem_comparacao",
         )
         usar_validacao = origem == ORIGEM_VALIDACAO
+        aviso_validacao = avisar_validacoes_diferentes(experimentos)
+        if usar_validacao and aviso_validacao:
+            st.warning(aviso_validacao)
         if usar_validacao and len(com_validacao) < len(experimentos):
             st.caption(
                 f"{len(experimentos) - len(com_validacao)} experimento(s) sem validação "

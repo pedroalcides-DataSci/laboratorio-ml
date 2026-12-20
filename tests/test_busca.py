@@ -123,3 +123,41 @@ def test_busca_com_knn_pedindo_mais_vizinhos_que_o_treino_gera_erro():
             tabela.sample(30, random_state=0), escolhas, {"peso": "igual"}, {"vizinhos": [5, 50]},
             "Acurácia",
         )  # fmt: skip
+
+
+def tentativa_falsa(media, desvio):
+    return {
+        "validacao": {"notas_modelo": {"Acurácia": {"media": media, "desvio": desvio}}}
+    }
+
+
+def test_empate_na_validacao_fica_com_o_menor_desvio_e_nan_vai_por_ultimo():
+    tentativas = [
+        tentativa_falsa(float("nan"), 0.0),
+        tentativa_falsa(0.9, 0.05),
+        tentativa_falsa(0.9, 0.01),
+        tentativa_falsa(0.95, 0.2),
+    ]
+    ordem = sorted(
+        tentativas, key=lambda t: busca._chave_do_ranking(t, "Acurácia", True)
+    )
+    desvios = [t["validacao"]["notas_modelo"]["Acurácia"]["desvio"] for t in ordem]
+    assert desvios == [0.2, 0.01, 0.05, 0.0]
+
+
+def test_ordem_de_erro_menor_e_melhor_tambem_empata_pelo_desvio():
+    tentativas = [
+        tentativa_falsa(2.0, 0.5),
+        tentativa_falsa(2.0, 0.1),
+        tentativa_falsa(1.0, 9),
+    ]
+    ordem = sorted(
+        tentativas, key=lambda t: busca._chave_do_ranking(t, "Acurácia", False)
+    )
+    medias = [t["validacao"]["notas_modelo"]["Acurácia"]["media"] for t in ordem]
+    assert medias == [1.0, 2.0, 2.0]
+
+
+def test_faixa_com_passo_de_quarto_nao_arredonda_para_decimos():
+    regra = {"passo": 0.25}
+    assert busca.valores_da_faixa(regra, 0.25, 0.75, 3) == [0.25, 0.5, 0.75]
