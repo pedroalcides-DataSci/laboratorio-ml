@@ -4,12 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from laboratorio_ml.motor import busca, historico, modelos
-from laboratorio_ml.tela import controles, graficos
-
-
-def formatar_numero(valor: float) -> str:
-    """Escreve o número com 3 casas e vírgula: 0,953."""
-    return f"{valor:.3f}".replace(".", ",")
+from laboratorio_ml.tela import controles, formato, graficos
 
 
 def _escolher_faixa(regra: dict, chave: str) -> list:
@@ -124,10 +119,10 @@ def montar_ranking(resultado: dict) -> pd.DataFrame:
         linha = {"Posição": posicao, "Nº": tentativa.get("numero")}
         for nome in resultado["variados"]:
             linha[regras[nome]["rotulo"]] = tentativa["parametros"][nome]
-        linha[f"{nota} (validação)"] = (
-            f"{formatar_numero(validado['media'])} ± {formatar_numero(validado['desvio'])}"
+        linha[f"{nota} (validação)"] = formato.formatar_media_e_desvio(validado)
+        linha[f"{nota} (teste)"] = formato.formatar_numero(
+            tentativa["notas_teste"][nota]
         )
-        linha[f"{nota} (teste)"] = formatar_numero(tentativa["notas_teste"][nota])
         linhas.append(linha)
     return pd.DataFrame(linhas)
 
@@ -172,7 +167,7 @@ def mostrar_resultado(resultado: dict) -> None:
     )
     st.success(
         f"Melhor combinação pela {nota} na validação cruzada: {escolhidos}. "
-        f"No teste ela tirou {formatar_numero(melhor['notas_teste'][nota])}."
+        f"No teste ela tirou {formato.formatar_numero(melhor['notas_teste'][nota])}."
     )
     st.dataframe(montar_ranking(resultado), hide_index=True)
     _mostrar_graficos(resultado)

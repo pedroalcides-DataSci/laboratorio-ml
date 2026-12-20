@@ -9,9 +9,9 @@ import streamlit as st
 from laboratorio_ml.motor import dados, historico, modelos, modelos_salvos, preparacao
 from laboratorio_ml.tela import (
     exportacao,
+    formato,
     graficos,
     navegacao,
-    pagina_treinar,
     repeticao,
 )
 
@@ -98,7 +98,7 @@ def formatar_validacao(experimento: dict) -> str:
     """Resume a validação cruzada em texto: "Acurácia 0,912 ± 0,031; F1 ..."."""
     notas = experimento["validacao"].get("notas_modelo", {})
     return "; ".join(
-        f"{nome} {pagina_treinar.formatar_media_e_desvio(nota)}"
+        f"{nome} {formato.formatar_media_e_desvio(nota)}"
         for nome, nota in notas.items()
     )
 
@@ -502,7 +502,7 @@ def mostrar() -> None:
             "Não compare as notas desses experimentos."
         )
     selecao = st.dataframe(
-        _montar_tabela(experimentos),
+        formato.estilizar_tabela_de_notas(_montar_tabela(experimentos)),
         hide_index=True,
         on_select="rerun",
         selection_mode="multi-row",

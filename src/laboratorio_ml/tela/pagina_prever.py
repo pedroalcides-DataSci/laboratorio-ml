@@ -3,7 +3,7 @@
 import streamlit as st
 
 from laboratorio_ml.motor import dados, historico, modelos_salvos
-from laboratorio_ml.tela import escolha_dados, exportacao
+from laboratorio_ml.tela import escolha_dados, exportacao, formato
 
 LINHAS_NA_TELA = 200
 
@@ -50,7 +50,10 @@ def _prever_e_mostrar(pacote: dict, numero: int, tabela, nome_arquivo: str) -> N
     previsoes = guardado[1]
     st.subheader("Previsões")
     st.caption(f"{len(previsoes)} linhas previstas.")
-    st.dataframe(previsoes.head(LINHAS_NA_TELA), hide_index=True)
+    st.dataframe(
+        formato.estilizar_tabela_livre(previsoes.head(LINHAS_NA_TELA)),
+        hide_index=True,
+    )
     if len(previsoes) > LINHAS_NA_TELA:
         st.caption(
             f"A tela mostra só as primeiras {LINHAS_NA_TELA}; o arquivo tem todas."

@@ -19,6 +19,7 @@ from laboratorio_ml.tela import (
     busca_na_tela,
     controles,
     escolha_dados,
+    formato,
     graficos,
     repeticao,
 )
@@ -26,11 +27,6 @@ from laboratorio_ml.tela import (
 FONTE_EXEMPLO = "Dados de exemplo"
 FONTE_CSV = "Meu CSV"
 MAXIMO_CLASSES_PLAUSIVEL = 30
-
-
-def formatar_numero(valor: float) -> str:
-    """Escreve o número com 3 casas e vírgula: 0,953."""
-    return f"{valor:.3f}".replace(".", ",")
 
 
 def _escolher_dados() -> tuple[str, str, pd.DataFrame] | None:
@@ -156,11 +152,6 @@ def _treinar_e_salvar(
     )
 
 
-def _formatar_diferenca(diferenca: float) -> str:
-    """Escreve a diferença com sinal e vírgula: +0,123."""
-    return f"{diferenca:+.3f}".replace(".", ",")
-
-
 def _mostrar_notas(resultado: dict) -> None:
     """Mostra cada nota no teste, a do treino e a diferença para o chute."""
     notas = resultado["notas_teste"]
@@ -170,23 +161,20 @@ def _mostrar_notas(resultado: dict) -> None:
         maior_e_melhor = metricas[nome][2]
         coluna.metric(
             f"{nome} no teste",
-            formatar_numero(nota),
-            delta=f"{_formatar_diferenca(diferenca)} contra o chute",
+            formato.formatar_numero(nota),
+            delta=f"{formato.formatar_diferenca(diferenca)} contra o chute",
             # Em MAE e RMSE, cair é bom: a cor precisa inverter.
             delta_color="normal" if maior_e_melhor else "inverse",
             delta_arrow="off",
         )
-        coluna.caption(f"No treino: {formatar_numero(resultado['notas_treino'][nome])}")
+        coluna.caption(
+            f"No treino: {formato.formatar_numero(resultado['notas_treino'][nome])}"
+        )
     if resultado["notas_teste"] != resultado["notas_referencia"]:
         st.caption(
             "O chute é um modelo bobo (a classe mais comum, ou a média). "
             "Se o seu modelo não passa dele, ainda não aprendeu nada."
         )
-
-
-def formatar_media_e_desvio(nota: dict) -> str:
-    """Escreve a nota da validação como 0,912 ± 0,031."""
-    return f"{formatar_numero(nota['media'])} ± {formatar_numero(nota['desvio'])}"
 
 
 def _mostrar_validacao(resultado: dict) -> None:
@@ -205,8 +193,8 @@ def _mostrar_validacao(resultado: dict) -> None:
         diferenca = nota["media"] - validado["notas_referencia"][nome]["media"]
         coluna.metric(
             f"{nome} (média)",
-            formatar_media_e_desvio(nota),
-            delta=f"{_formatar_diferenca(diferenca)} contra o chute",
+            formato.formatar_media_e_desvio(nota),
+            delta=f"{formato.formatar_diferenca(diferenca)} contra o chute",
             delta_color="normal" if metricas[nome][2] else "inverse",
             delta_arrow="off",
         )
