@@ -7,6 +7,8 @@ CAMINHO_HISTORICO = RAIZ_PROJETO / "dados" / "processados" / "historico.db"
 # Os modelos salvos ficam numa pasta "modelos" ao lado do arquivo do histórico.
 NOME_PASTA_MODELOS = "modelos"
 CAMINHO_TELA = Path(__file__).resolve().parent / "tela" / "app.py"
+# Os textos da página Documentação (um arquivo .md por aba).
+CAMINHO_DOCS = RAIZ_PROJETO / "docs"
 
 SEMENTE_PADRAO = 42
 TAMANHO_TESTE_PADRAO = 0.2

@@ -1,0 +1,115 @@
+import re
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from laboratorio_ml import config
+from laboratorio_ml.motor import busca, dados, modelos, preparacao, treino, validacao
+from laboratorio_ml.tela import pagina_documentacao
+
+
+@pytest.fixture(scope="module")
+def texto_dos_docs() -> str:
+    return "\n".join(texto for _, texto in pagina_documentacao.listar_secoes())
+
+
+def test_ha_oito_secoes_em_ordem_e_cada_uma_tem_titulo():
+    secoes = pagina_documentacao.listar_secoes()
+    arquivos = sorted(p.name for p in config.CAMINHO_DOCS.glob("*.md"))
+    assert len(secoes) == 8
+    assert arquivos == sorted(arquivos) and arquivos[0].startswith("01_")
+    assert all(texto.startswith("# ") for _, texto in secoes)
+    assert [titulo for titulo, _ in secoes][:2] == ["Comece aqui", "Treinar"]
+
+
+def test_pagina_abre_sem_erro_e_mostra_uma_aba_por_secao():
+    def pagina():
+        from laboratorio_ml.tela import pagina_documentacao
+
+        pagina_documentacao.mostrar()
+
+    app = AppTest.from_function(pagina, default_timeout=30).run()
+    assert not app.exception
+    assert len(app.tabs) == 8
+
+
+def test_documentacao_e_a_ultima_pagina_do_menu():
+    def pagina():
+        import streamlit as st
+
+        from laboratorio_ml.tela import navegacao
+
+        st.session_state["caminhos"] = [p.url_path for p in navegacao.criar_paginas()]
+
+    app = AppTest.from_function(pagina, default_timeout=30).run()
+    assert app.session_state["caminhos"][-1] == "documentacao"
+
+
+def test_todo_parametro_de_modelo_esta_documentado(texto_dos_docs):
+    for modelo, parametros in modelos.PARAMETROS.items():
+        assert modelo in texto_dos_docs, modelo
+        for regra in parametros.values():
+            rotulo = regra["rotulo"].split(" (")[0]
+            assert rotulo in texto_dos_docs, (modelo, rotulo)
+            for opcao in regra.get("opcoes", []):
+                if isinstance(opcao, str):
+                    assert opcao in texto_dos_docs, (modelo, opcao)
+
+
+def test_toda_opcao_de_preparacao_esta_documentada(texto_dos_docs):
+    for campo, regra in preparacao.OPCOES.items():
+        assert regra["rotulo"] in texto_dos_docs, campo
+        for texto in regra["valores"].values():
+            assert texto in texto_dos_docs, texto
+
+
+def test_toda_nota_e_todo_exemplo_estao_documentados(texto_dos_docs):
+    for notas in treino.METRICAS.values():
+        for nota in notas:
+            assert nota in texto_dos_docs, nota
+    for exemplo in dados.EXEMPLOS:
+        assert exemplo in texto_dos_docs, exemplo
+
+
+def test_numeros_citados_na_documentacao_batem_com_o_codigo(texto_dos_docs):
+    assert f"limite é de **{busca.LIMITE_COMBINACOES} combinações**" in texto_dos_docs
+    assert f"validação cruzada de {busca.DOBRAS_BUSCA} dobras" in texto_dos_docs
+    assert f"Divide os dados em {validacao.DOBRAS_PADRAO} partes" in texto_dos_docs
+    faixa = (config.TAMANHO_TESTE_MINIMO, config.TAMANHO_TESTE_MAXIMO)
+    esperado = "0,10 a 0,40"
+    assert faixa == (0.1, 0.4) and esperado in texto_dos_docs
+    assert (
+        f"mais de {dados.MAXIMO_VALORES_COLUNA_TEXTO} valores diferentes"
+        in texto_dos_docs
+    )
+    assert f"{treino.MINIMO_LINHAS} linhas com alvo" in texto_dos_docs
+    assert f"{treino.MAXIMO_LINHAS_IMPORTANCIA:,}".replace(",", ".") in texto_dos_docs
+    assert (
+        f"até **{preparacao.MAXIMO_CATEGORIAS_POR_COLUNA} categorias**"
+        in texto_dos_docs
+    )
+
+
+def test_os_arquivos_nao_deixam_marcas_de_trabalho_pendente():
+    for _, texto in pagina_documentacao.listar_secoes():
+        assert not re.search(r"\b(TODO|FIXME|XXX)\b", texto)
+
+
+def test_pasta_sem_documentacao_mostra_erro_claro(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "CAMINHO_DOCS", tmp_path / "nao_existe")
+
+    def pagina():
+        from laboratorio_ml.tela import pagina_documentacao
+
+        pagina_documentacao.mostrar()
+
+    app = AppTest.from_function(pagina, default_timeout=30).run()
+    assert not app.exception
+    assert "Não encontrei" in app.error[0].value
+
+
+def test_subtitulos_descem_um_nivel_e_o_titulo_sai():
+    texto = "# Título\n\nIntro\n\n## Parte\n\n### Sub\n"
+    saida = pagina_documentacao._preparar_para_a_aba(texto)
+    assert "# Título" not in saida
+    assert "### Parte" in saida and "#### Sub" in saida

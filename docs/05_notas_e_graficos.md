@@ -1,0 +1,90 @@
+# Notas e gráficos
+
+Como ler cada nota e cada gráfico. Todas as notas do teste vêm com a diferença para o **chute**: quanto o seu modelo ganhou de um modelo que não aprende.
+
+## Classificação
+
+A nota é calculada nos dados de teste. Em todas, **maior é melhor** (0 a 1).
+
+| Nota | O que mede | Quando olhar |
+|---|---|---|
+| **Acurácia** | A fração de respostas certas. | Classes equilibradas. |
+| **Precisão** | Das vezes que o modelo disse "é desta classe", quantas estavam certas. | Quando errar um "sim" custa caro (alarme falso). |
+| **Recall** | De todos os casos reais da classe, quantos o modelo achou. | Quando deixar passar um caso custa caro. |
+| **F1** | Um equilíbrio entre Precisão e Recall. | Classes desiguais. É a nota mais honesta nesses casos. |
+
+Precisão, Recall e F1 são a **média simples entre as classes** (macro): cada classe pesa igual, mesmo a rara.
+
+**Acurácia engana quando as classes são desiguais.** Se 90% dos dias são "baixa", chutar sempre "baixa" já dá 90%. O app avisa quando a classe mais comum tem 3 vezes ou mais exemplos que a mais rara.
+
+## Regressão
+
+| Nota | O que mede | Melhor |
+|---|---|---|
+| **MAE** | O erro médio, na mesma unidade do alvo. (MAE de 12 em `vendas`: erra 12 vendas, em média.) | **Menor** |
+| **RMSE** | Como o MAE, mas erros grandes pesam mais. | **Menor** |
+| **R²** | Quanto da variação do alvo o modelo explica. 1 = perfeito, 0 = igual ao chute (a média). Pode ser negativo se for pior que o chute. | **Maior** |
+
+Se RMSE é bem maior que MAE, existem poucos erros muito grandes.
+
+## Treino × teste
+
+O app mostra a nota do treino e a do teste.
+
+- **Parecidas:** o modelo generaliza bem.
+- **Treino muito maior que o teste:** overfitting (decorou). Veja **Modelos e parâmetros**.
+- **As duas baixas:** underfitting.
+
+Só a nota do **teste** diz como o modelo vai se sair em dados novos.
+
+## Validação cruzada: média ± desvio
+
+Aparece como `0,91 ± 0,03`. É a média das notas em várias divisões e o quanto elas variam.
+
+- Desvio pequeno em relação à diferença entre modelos: a diferença é real.
+- Desvio do tamanho da diferença: não dá para dizer qual modelo é melhor.
+
+## Colunas mais importantes
+
+Mede quanto a nota cai quando os valores de uma coluna são embaralhados nos dados de teste. Se a nota cai muito, o modelo dependia da coluna.
+
+- A medida é a **acurácia** (classificação) ou o **R²** (regressão).
+- **Valor perto de 0:** a coluna não ajuda.
+- **Valor negativo:** a coluna só atrapalha. Tente tirá-la.
+- Cada coluna é embaralhada 5 vezes. Com mais de 2.000 linhas no teste, usa uma amostra de 2.000 para não demorar.
+- Colunas **correlacionadas** dividem a importância entre si. Uma delas pode parecer pouco importante por causa da outra.
+- Uma coluna com importância enorme e suspeita pode ser vazamento.
+- O chute não tem ranking de colunas.
+
+## Curva ROC (classificação)
+
+Mostra o quanto o modelo separa as classes, em todos os limites de decisão.
+
+- A linha **tracejada** é o chute (AUC = 0,5).
+- **AUC** é a área sob a curva: 0,5 = chute, 1,0 = perfeito. Aparece na legenda.
+- Com 2 classes, há uma curva. Com mais, uma curva por classe (uma contra todas).
+- Quanto mais a curva se aproxima do canto superior esquerdo, melhor.
+
+## Curva de aprendizado
+
+Treina o modelo com 20%, 40%, 60%, 80% e 100% dos dados de treino e mede a nota de **treino** e de **validação** (validação cruzada).
+
+| O que você vê | O que significa | O que fazer |
+|---|---|---|
+| Linhas distantes (treino muito acima da validação) | Overfitting. | Modelo mais simples, ou mais dados. |
+| Linhas juntas e baixas | Modelo simples demais. | Modelo mais forte, ou mais colunas. |
+| Linhas juntas e altas | O modelo generaliza bem. | Pode parar. |
+| Validação ainda sobe no fim | Mais dados melhorariam a nota. | Junte mais dados. |
+| Validação já parou de subir | Mais dados parecidos ajudam pouco. | Mexa no modelo ou nas colunas. |
+
+O app escreve essas frases sozinho abaixo do gráfico. As regras: "distantes" é uma diferença maior que 0,1. "Baixas" é abaixo de 0,7 na classificação e de 0,5 na regressão.
+
+## Gráficos da busca de parâmetros
+
+- **Ranking:** as combinações em ordem. A coluna principal é a média da validação cruzada (3 dobras). A coluna do teste é só para conferir.
+- **Nota em cada valor testado:** cada ponto é uma combinação, a linha liga a melhor nota de cada valor e o traço tracejado é o chute. Procure um "morro" (valor ideal) ou uma linha que só sobe (tente valores ainda maiores).
+- **Poucas diferenças:** se todas as combinações têm notas parecidas, os parâmetros importam pouco para estes dados.
+
+## Comparar experimentos
+
+No Histórico, marque 2 ou mais linhas. O app mostra um gráfico de barras da nota escolhida (com um traço escuro para a variação da validação cruzada, quando houve, e uma marca laranja para o chute) e uma tabela de configurações lado a lado com as diferenças destacadas. Só compare experimentos com **os mesmos dados e o mesmo alvo**: o app avisa quando não são.

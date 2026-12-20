@@ -1,0 +1,90 @@
+# Treinar
+
+A página **Treinar** tem três passos (Dados, O que prever, Modelo), o botão de treinar e o resultado.
+
+## 1. Dados
+
+**De onde vêm os dados?**
+
+- **Dados de exemplo:** conjuntos prontos. Cada um tem uma descrição abaixo do seletor.
+- **Meu CSV:** seu arquivo. Escolha o **Separador** (`;`, `,` ou tabulação) e o **Símbolo decimal** (vírgula ou ponto) antes de enviar. Se a tabela sair com uma coluna só, o separador está errado. Veja o formato em **Formato dos dados**.
+
+### Exemplos disponíveis
+
+| Exemplo | Tipo | Para que serve |
+|---|---|---|
+| Iris (espécies de flores) | Classificação | O exemplo clássico e fácil: 3 classes iguais. |
+| Wine (tipos de vinho) | Classificação | Números em escalas muito diferentes. Bom para ver o efeito de padronizar. |
+| Demanda alta ou baixa (dias de uma loja) | Classificação | Tem uma coluna de texto e números vazios. Bom para treinar a preparação dos dados. |
+| Demanda de sorvete (vendas por dia) | Regressão | Dias fortes variam mais que dias fracos. |
+| Inventados (make_friedman1) | Regressão | Só as 5 primeiras colunas importam. Bom para ver o ranking de importância achá-las. |
+
+### Explorar os dados
+
+Abra **Explorar os dados** antes de treinar.
+
+- **Resumo das colunas:** tipo, % de vazios, valores diferentes, mínimo, média e máximo.
+- **Distribuição:** histograma da coluna que você escolher.
+- **Correlação:** mostra quais colunas de números sobem juntas (perto de 1) ou em sentidos opostos (perto de -1). Precisa de pelo menos 2 colunas de números e mostra até 25.
+
+## 2. O que prever
+
+- **Alvo:** a coluna a prever. Por padrão é a última.
+- **Tipo de problema:** o app sugere. Texto, verdadeiro/falso ou até 10 números inteiros diferentes viram **Classificação**. O resto vira **Regressão**. Você pode trocar.
+- **Colunas que o modelo pode usar:** o alvo nunca entra. O app deixa de fora por padrão:
+  - colunas de texto com mais de 20 valores diferentes (nomes, códigos);
+  - colunas que parecem cópia do alvo (vazamento). O app mostra quais ficaram de fora e avisa se você incluir uma.
+- **Balanço das classes** (só na classificação): se a classe mais comum tem 3 vezes ou mais exemplos que a mais rara, aparece um aviso. Nesse caso olhe o F1, não a acurácia.
+
+## 3. Modelo
+
+**Modelo:** escolha entre Random Forest, XGBoost, Árvore de decisão, Linear, KNN ou Referência (chute). Os parâmetros de cada um estão na aba **Modelos e parâmetros**.
+
+**O que fazer:**
+
+- **Um treino:** treina uma vez com os parâmetros que você escolheu.
+- **Busca de parâmetros:** testa várias combinações e mostra a melhor (veja abaixo). O chute não tem parâmetros, então não tem busca.
+
+### Controles comuns
+
+| Controle | Faixa | Padrão | Se aumentar |
+|---|---|---|---|
+| **Parte dos dados usada no teste** | 0,10 a 0,40 | 0,20 | A nota do teste fica mais confiável, mas sobra menos dado para o modelo aprender. |
+| **Semente** | 0 a 1.000.000 | 42 | Só muda o sorteio. Com o mesmo número, o resultado se repete. |
+| **Validação cruzada** | marcada ou não | desmarcada | Treina várias vezes e mostra média ± desvio. Fica mais lento. |
+| **Repetir o sorteio quantas vezes** | 1 a 5 | 1 | Mais repetições dão uma média mais estável, e levam mais tempo. |
+
+### Validação cruzada
+
+Divide os dados em 5 partes (menos, se a classe mais rara não tiver exemplos para tanto). Treina 5 vezes, cada vez testando em uma parte diferente. O resultado é a **média ± desvio** de cada nota.
+
+- Desvio pequeno: o modelo é estável.
+- Desvio grande: o resultado depende muito do sorteio. Não confie em uma nota só.
+
+### Busca de parâmetros
+
+1. Marque **Variar: ...** nos parâmetros que quer testar.
+2. Para cada um, escolha a faixa e **Quantos valores testar nessa faixa**.
+3. Escolha **a melhor combinação pela nota** (por exemplo, F1 ou R²).
+4. Clique em **Buscar os melhores parâmetros**.
+
+Regras:
+
+- O limite é de **30 combinações**. O app mostra o total antes de começar. O total é o produto dos valores de cada parâmetro (3 valores × 4 valores = 12).
+- Cada combinação é avaliada com **validação cruzada de 3 dobras, só nos dados de treino**. O teste não entra na escolha. Se entrasse, você acabaria "viciando" o modelo no teste e a nota final seria otimista demais.
+- O ranking ordena pela média da validação. Em empate, vence quem tem menor desvio.
+- O app mostra a nota do teste de cada tentativa só para conferir.
+- Cada tentativa vira um experimento no Histórico, ligado à mesma busca (coluna **Busca**).
+
+## Resultado de um treino
+
+- **Notas:** a nota no teste, a nota no treino e a diferença para o chute. Veja **Notas e gráficos**.
+- **Colunas mais importantes:** quais colunas mais ajudam.
+- **Curva ROC** (classificação): qualidade da separação entre as classes.
+- **Previsões:** valores reais contra previstos.
+- **Calcular curva de aprendizado:** mede a nota com 20%, 40%, 60%, 80% e 100% dos dados de treino. É lenta, por isso só roda quando você clica. Mostra se mais dados ajudariam.
+- **Salvar este modelo:** guarda o modelo para a página **Prever**.
+
+## Linhas removidas
+
+Linhas sem o alvo preenchido são removidas, e o app mostra quantas. São necessárias pelo menos 10 linhas com alvo.

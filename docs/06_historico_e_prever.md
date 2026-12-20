@@ -1,0 +1,93 @@
+# Histórico, backup e Prever
+
+O **Histórico** guarda todo treino. **Prever** usa um modelo salvo em dados novos.
+
+## Histórico
+
+Todo treino e toda tentativa de busca ficam salvos em `dados/processados/historico.db`, no seu computador. Fechar o app não apaga nada.
+
+### Tabela
+
+Cada linha é um experimento: número, favorito, data, dados, impressão, alvo, modelo, busca, etiquetas e as notas. O botão **Baixar tabela (CSV)** exporta a tabela, com a anotação, para abrir no Excel.
+
+**Filtros:** Dados, Tipo de problema, Modelo, Busca, Etiquetas e **Só favoritos**.
+
+### Impressão digital dos dados
+
+É um código de 8 letras calculado a partir dos nomes das colunas e dos valores. O mesmo arquivo dá sempre o mesmo código, mesmo com separadores diferentes.
+
+Se o mesmo nome de dados aparece com códigos diferentes, o app avisa "dados alterados". Significa que o arquivo mudou entre um experimento e outro. **Não compare** as notas deles.
+
+### Comparar experimentos
+
+1. Marque a caixa à esquerda de 2 ou mais linhas.
+2. A seção **Comparar** mostra um gráfico da nota escolhida e uma tabela de configurações lado a lado, com as diferenças destacadas.
+
+O app avisa se os dados, o alvo ou a impressão digital forem diferentes. Compare só experimentos com os mesmos dados e o mesmo alvo.
+
+### Detalhes de um experimento
+
+Escolha o **Número do experimento** para ver a configuração completa, as colunas usadas e as notas.
+
+- **Suas anotações:** escreva o que aprendeu, adicione **etiquetas** (digite para criar uma nova) e marque **Favorito**. Clique em **Salvar anotações**.
+- **Repetir este experimento:** volta à página Treinar com tudo preenchido. Com um exemplo, o treino é igual. Com um CSV, o app pede que você envie o mesmo arquivo de novo (ele não guarda seus arquivos) e avisa se a impressão digital for diferente.
+- **Apagar:** pede confirmação e diz o que será perdido: notas, parâmetros, anotação e etiquetas. **Não dá para desfazer.** Apaga também o modelo salvo desse experimento.
+
+Experimentos que usam exemplos que já saíram do laboratório (Breast cancer e Diabetes) continuam na lista, mas não podem ser repetidos.
+
+### Backup do histórico
+
+Abra **Backup do histórico**.
+
+- **Baixar backup (.db):** baixa o histórico inteiro em um arquivo.
+- **Juntar ao histórico:** envie um backup. O app **junta** os experimentos novos e pula os que já existem. Nunca apaga nem troca o que você tem.
+  - Os números dos experimentos são refeitos para não bater com os atuais.
+  - Dois experimentos são "o mesmo" quando têm a mesma data e hora, dados, modelo, parâmetros, semente e nota do teste.
+  - Linhas com dados quebrados são ignoradas, e o app diz quantas.
+  - Aceita backups de versões antigas do app.
+
+**O backup não inclui os modelos salvos** (a pasta `dados/processados/modelos/`). Para guardar os modelos, copie a pasta.
+
+Dica: faça um backup depois de uma sessão longa de testes e antes de atualizar o projeto.
+
+## Prever
+
+Usa um modelo salvo em um arquivo novo, sem o alvo.
+
+### Salvar o modelo
+
+Na página **Treinar**, depois de um treino, clique em **Salvar este modelo**. O modelo fica em `dados/processados/modelos/`, ligado ao número do experimento.
+
+O app só abre modelos que ele mesmo salvou. Não aceita arquivos de modelo enviados, porque esses arquivos podem executar código ao abrir.
+
+### Usar o modelo
+
+1. Abra **Prever** e escolha o **Modelo**. A página mostra o que ele prevê e as **colunas que o arquivo novo precisa ter**.
+2. Escolha o separador e o símbolo decimal, e envie o CSV.
+3. Clique em **Prever**.
+4. A tela mostra as primeiras 200 linhas. **Baixar previsões (CSV)** traz todas.
+
+O arquivo baixado tem todas as suas colunas mais:
+
+| Coluna nova | Quando | O que tem |
+|---|---|---|
+| `previsao` | Sempre | A categoria (classificação) ou o número (regressão). |
+| `probabilidade` | Só na classificação | A confiança do modelo na classe escolhida (0 a 1). |
+
+Se o seu arquivo já tem uma coluna `previsao`, a nova se chama `previsao_modelo`.
+
+### O que o arquivo novo pode e não pode ter
+
+| Situação | O que acontece |
+|---|---|
+| Colunas a mais | Ignoradas, e voltam no arquivo de saída. |
+| Ordem das colunas diferente | Sem problema. |
+| Falta uma coluna do treino | Erro que lista as colunas que faltam. |
+| Uma coluna de números chega como texto | Erro. Confira o símbolo decimal. |
+| Valores vazios | Preenchidos como no treino. |
+| Categoria nova em uma coluna de texto | Aceita, mas o modelo nunca viu: a previsão fica menos confiável. |
+| Arquivo sem linhas | Erro. |
+
+### Aviso de versão
+
+Se o modelo foi salvo com outra versão do scikit-learn, aparece um aviso. Se algo parecer estranho, treine e salve de novo.
