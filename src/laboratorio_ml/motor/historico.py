@@ -18,6 +18,7 @@ COLUNAS_JSON = [
     "notas_referencia",
     "validacao",
     "preparacao",
+    "etiquetas",
 ]
 
 # Colunas adicionadas depois da primeira versão: nome → definição no SQLite.
@@ -33,6 +34,10 @@ COLUNAS_NOVAS: dict[str, str] = {
     "preparacao": "TEXT NOT NULL DEFAULT '{}'",
     # Número da busca de parâmetros a que o experimento pertence (0 = treino único).
     "grupo_busca": "INTEGER NOT NULL DEFAULT 0",
+    # Anotação livre, etiquetas (lista em JSON) e favorito (0 ou 1) feitos pela pessoa.
+    "anotacao": "TEXT NOT NULL DEFAULT ''",
+    "etiquetas": "TEXT NOT NULL DEFAULT '[]'",
+    "favorito": "INTEGER NOT NULL DEFAULT 0",
 }
 
 COLUNAS_BASE = [
@@ -137,3 +142,30 @@ def proximo_grupo_busca() -> int:
             0
         ]
     return (maior or 0) + 1
+
+
+def atualizar_anotacoes(
+    numero: int, anotacao: str, etiquetas: list[str], favorito: bool
+) -> None:
+    """Guarda a anotação, as etiquetas e o favorito de um experimento."""
+    etiquetas_limpas = list(dict.fromkeys(e.strip() for e in etiquetas if e.strip()))
+    with closing(_abrir_banco()) as conexao, conexao:
+        conexao.execute(
+            "UPDATE experimentos SET anotacao = ?, etiquetas = ?, favorito = ? "
+            "WHERE id = ?",
+            (
+                anotacao.strip(),
+                json.dumps(etiquetas_limpas, ensure_ascii=False),
+                int(favorito),
+                numero,
+            ),
+        )
+
+
+def apagar_experimento(numero: int) -> bool:
+    """Apaga um experimento do histórico. Devolve False se o número não existe."""
+    with closing(_abrir_banco()) as conexao, conexao:
+        return (
+            conexao.execute("DELETE FROM experimentos WHERE id = ?", (numero,)).rowcount
+            > 0
+        )

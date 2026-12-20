@@ -49,6 +49,30 @@ def _filtrar_experimentos(experimentos: list[dict]) -> list[dict]:
         )
         if escolhidos:
             experimentos = [e for e in experimentos if e[campo] in escolhidos]
+    return _filtrar_por_etiqueta_e_favorito(experimentos)
+
+
+def listar_etiquetas(experimentos: list[dict]) -> list[str]:
+    """Todas as etiquetas já usadas, em ordem alfabética."""
+    return sorted({etiqueta for e in experimentos for etiqueta in e["etiquetas"]})
+
+
+def _filtrar_por_etiqueta_e_favorito(experimentos: list[dict]) -> list[dict]:
+    """Filtros de etiqueta (qualquer uma das escolhidas) e "só favoritos"."""
+    area_etiquetas, area_favoritos = st.columns([3, 1], vertical_alignment="bottom")
+    escolhidas = area_etiquetas.multiselect(
+        "Etiquetas",
+        listar_etiquetas(experimentos),
+        placeholder="Todas",
+        key="filtro_etiquetas",
+    )
+    so_favoritos = area_favoritos.toggle("Só favoritos", key="filtro_favoritos")
+    if escolhidas:
+        experimentos = [
+            e for e in experimentos if set(e["etiquetas"]) & set(escolhidas)
+        ]
+    if so_favoritos:
+        experimentos = [e for e in experimentos if e["favorito"]]
     return experimentos
 
 
@@ -98,6 +122,7 @@ def _montar_tabela(experimentos: list[dict]) -> pd.DataFrame:
     for experimento in experimentos:
         linha = {
             "Nº": experimento["id"],
+            "Favorito": "★" if experimento["favorito"] else "",
             "Data": experimento["data_hora"],
             "Dados": experimento["dados"],
             "Impressão": experimento["impressao_digital"],
@@ -106,6 +131,7 @@ def _montar_tabela(experimentos: list[dict]) -> pd.DataFrame:
             "Busca": f"Nº {experimento['grupo_busca']}"
             if experimento.get("grupo_busca")
             else "—",
+            "Etiquetas": ", ".join(experimento["etiquetas"]),
         }
         for nome, nota in experimento["notas_teste"].items():
             linha[f"{nome} (teste)"] = round(nota, 3)
@@ -124,6 +150,7 @@ def montar_csv(experimentos: list[dict]) -> bytes:
     Usa ";" e vírgula decimal, que o Excel em português abre direto.
     """
     tabela = _montar_tabela(experimentos)
+    tabela["Anotação"] = [e["anotacao"] for e in experimentos]
     tabela["Tipo de problema"] = [e["tipo_problema"] for e in experimentos]
     tabela["Validação cruzada"] = [formatar_validacao(e) for e in experimentos]
     tabela["Colunas usadas"] = [", ".join(e["colunas"]) for e in experimentos]
@@ -171,6 +198,53 @@ def _mostrar_detalhes(experimento: dict) -> None:
     )
     st.markdown("**Colunas usadas**")
     st.text(", ".join(experimento["colunas"]))
+
+
+def _mostrar_anotacoes(experimento: dict, etiquetas_existentes: list[str]) -> None:
+    """Anotação, etiquetas, favorito e o botão de apagar do experimento."""
+    numero = experimento["id"]
+    st.markdown("**Suas anotações**")
+    anotacao = st.text_area(
+        "Anotação",
+        value=experimento["anotacao"],
+        placeholder="O que você aprendeu com este experimento?",
+        key=f"anotacao_{numero}",
+    )
+    etiquetas = st.multiselect(
+        "Etiquetas (digite para criar uma nova)",
+        sorted(set(etiquetas_existentes) | set(experimento["etiquetas"])),
+        default=experimento["etiquetas"],
+        accept_new_options=True,
+        key=f"etiquetas_{numero}",
+    )
+    favorito = st.toggle(
+        "Favorito ★", value=bool(experimento["favorito"]), key=f"favorito_{numero}"
+    )
+    esquerda, direita, _ = st.columns([1, 1, 3])
+    if esquerda.button("Salvar anotações", key="salvar_anotacoes"):
+        historico.atualizar_anotacoes(numero, anotacao, etiquetas, favorito)
+        st.rerun()
+    if direita.button("Apagar", key="apagar", icon=":material/delete:"):
+        _confirmar_apagar(experimento)
+
+
+@st.dialog("Apagar este experimento?")
+def _confirmar_apagar(experimento: dict) -> None:
+    """Pede a confirmação e diz o que será perdido. Não dá para desfazer."""
+    st.write(
+        f"Vai apagar o experimento Nº {experimento['id']} "
+        f"({experimento['modelo']} em {experimento['dados']}, "
+        f"{experimento['data_hora']}). Você perde as notas, os parâmetros, a "
+        "anotação e as etiquetas dele. Não dá para desfazer."
+    )
+    if experimento.get("grupo_busca"):
+        st.caption("As outras tentativas dessa busca continuam no histórico.")
+    esquerda, direita = st.columns(2)
+    if esquerda.button("Apagar de vez", type="primary", key="confirmar_apagar"):
+        historico.apagar_experimento(experimento["id"])
+        st.rerun()
+    if direita.button("Cancelar", key="cancelar_apagar"):
+        st.rerun()
 
 
 def montar_tabela_comparacao(experimentos: list[dict]) -> pd.DataFrame:
@@ -348,12 +422,12 @@ def _mostrar_comparacao(experimentos: list[dict]) -> None:
 def mostrar() -> None:
     """Desenha a página inteira."""
     st.title("Histórico de experimentos")
-    experimentos = historico.listar_experimentos()
-    if not experimentos:
+    todos = historico.listar_experimentos()
+    if not todos:
         st.info("Nenhum experimento ainda. Treine um modelo na página Treinar.")
         return
 
-    experimentos = _filtrar_experimentos(experimentos)
+    experimentos = _filtrar_experimentos(todos)
     if not experimentos:
         st.info("Nenhum experimento combina com esses filtros.")
         return
@@ -400,6 +474,7 @@ def mostrar() -> None:
         numero = st.selectbox("Número do experimento", list(por_numero), key="detalhe")
         experimento = por_numero[numero]
     _mostrar_detalhes(experimento)
+    _mostrar_anotacoes(experimento, listar_etiquetas(todos))
     if st.button("Repetir este experimento", key="repetir", icon=":material/replay:"):
         if experimento["dados"] in dados.EXEMPLOS_APOSENTADOS:
             st.error(

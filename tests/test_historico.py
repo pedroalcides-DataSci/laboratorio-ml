@@ -53,7 +53,7 @@ def test_csv_do_historico_tem_notas_e_detalhes():
     )
     cabecalho, linha = csv.strip().splitlines()
     assert cabecalho.startswith(
-        "Nº;Data;Dados;Impressão;Alvo;Modelo;Busca;Acurácia (teste)"
+        "Nº;Favorito;Data;Dados;Impressão;Alvo;Modelo;Busca;Etiquetas;Acurácia (teste)"
     )
     assert "preço, cidade" in linha
     assert "0,9" in linha
@@ -161,3 +161,34 @@ def test_treino_unico_fica_sem_busca_e_cada_busca_ganha_um_numero():
     assert historico.proximo_grupo_busca() == 2
     grupos = [e["grupo_busca"] for e in historico.listar_experimentos()]
     assert grupos == [1, 1, 0]
+
+
+def test_experimento_novo_nao_tem_anotacao_etiqueta_nem_favorito():
+    historico.salvar_experimento(EXPERIMENTO)
+    (salvo,) = historico.listar_experimentos()
+    assert (salvo["anotacao"], salvo["etiquetas"], salvo["favorito"]) == ("", [], 0)
+
+
+def test_atualizar_anotacoes_guarda_texto_etiquetas_sem_repetir_e_favorito():
+    numero = historico.salvar_experimento(EXPERIMENTO)
+    outro = historico.salvar_experimento(EXPERIMENTO)
+    historico.atualizar_anotacoes(
+        numero, "  melhor até agora  ", ["bom", " bom ", "vinho", ""], True
+    )
+    por_id = {e["id"]: e for e in historico.listar_experimentos()}
+    assert por_id[numero]["anotacao"] == "melhor até agora"
+    assert por_id[numero]["etiquetas"] == ["bom", "vinho"]
+    assert por_id[numero]["favorito"] == 1
+    assert por_id[outro]["favorito"] == 0  # os outros não mudam
+    historico.atualizar_anotacoes(numero, "", [], False)
+    assert historico.listar_experimentos()[1]["favorito"] == 0
+
+
+def test_apagar_experimento_remove_so_ele_e_avisa_se_nao_existe():
+    primeiro = historico.salvar_experimento(EXPERIMENTO)
+    segundo = historico.salvar_experimento(EXPERIMENTO)
+    assert historico.apagar_experimento(primeiro) is True
+    assert [e["id"] for e in historico.listar_experimentos()] == [segundo]
+    assert historico.apagar_experimento(primeiro) is False
+    # O número de um experimento apagado não é reaproveitado.
+    assert historico.salvar_experimento(EXPERIMENTO) == segundo + 1

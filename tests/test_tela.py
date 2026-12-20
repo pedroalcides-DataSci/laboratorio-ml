@@ -600,3 +600,46 @@ def test_repetir_experimento_de_exemplo_aposentado_explica_e_nao_troca_de_pagina
     pagina.button(key="repetir").click().run()
     assert not pagina.exception
     assert any("saíram dos exemplos" in e.value for e in pagina.error)
+
+
+def treinar_dois_experimentos(tela):
+    tela.button(key="treinar").click().run()
+    tela.button(key="treinar").click().run()
+    return [e["id"] for e in historico.listar_experimentos()]
+
+
+def test_salvar_anotacao_etiqueta_e_favorito_pela_tela(tela):
+    treinar_dois_experimentos(tela)
+    pagina = abrir_pagina_historico()
+    numero = pagina.selectbox(key="detalhe").value
+    pagina.text_area(key=f"anotacao_{numero}").set_value("ficou bom").run()
+    pagina.multiselect(key=f"etiquetas_{numero}").set_value(["promissor"]).run()
+    pagina.toggle(key=f"favorito_{numero}").set_value(True).run()
+    pagina.button(key="salvar_anotacoes").click().run()
+    assert not pagina.exception
+    salvo = {e["id"]: e for e in historico.listar_experimentos()}[numero]
+    assert salvo["anotacao"] == "ficou bom"
+    assert salvo["etiquetas"] == ["promissor"]
+    assert salvo["favorito"] == 1
+
+
+def test_filtros_de_favorito_e_etiqueta_no_historico(tela):
+    primeiro, segundo = sorted(treinar_dois_experimentos(tela))
+    historico.atualizar_anotacoes(primeiro, "", ["vinho"], True)
+    pagina = abrir_pagina_historico()
+    assert len(pagina.dataframe[0].value) == 2
+    pagina.toggle(key="filtro_favoritos").set_value(True).run()
+    assert list(pagina.dataframe[0].value["Nº"]) == [primeiro]
+    assert list(pagina.dataframe[0].value["Favorito"]) == ["★"]
+    pagina.toggle(key="filtro_favoritos").set_value(False).run()
+    pagina.multiselect(key="filtro_etiquetas").select("vinho").run()
+    assert list(pagina.dataframe[0].value["Nº"]) == [primeiro]
+    assert segundo not in list(pagina.dataframe[0].value["Nº"])
+
+
+def test_botao_apagar_abre_a_confirmacao_e_nao_apaga_sozinho(tela):
+    treinar_dois_experimentos(tela)
+    pagina = abrir_pagina_historico()
+    pagina.button(key="apagar").click().run()
+    assert not pagina.exception
+    assert len(historico.listar_experimentos()) == 2
