@@ -182,13 +182,20 @@ def atualizar_anotacoes(
         )
 
 
+def apagar_experimentos(numeros: list[int]) -> int:
+    """Apaga vários experimentos de uma vez (tudo ou nada). Devolve quantos existiam."""
+    with closing(_abrir_banco()) as conexao, conexao:
+        apagados = 0
+        for numero in dict.fromkeys(numeros):
+            apagados += conexao.execute(
+                "DELETE FROM experimentos WHERE id = ?", (numero,)
+            ).rowcount
+    return apagados
+
+
 def apagar_experimento(numero: int) -> bool:
     """Apaga um experimento do histórico. Devolve False se o número não existe."""
-    with closing(_abrir_banco()) as conexao, conexao:
-        return (
-            conexao.execute("DELETE FROM experimentos WHERE id = ?", (numero,)).rowcount
-            > 0
-        )
+    return apagar_experimentos([numero]) > 0
 
 
 CABECALHO_SQLITE = b"SQLite format 3\x00"

@@ -195,6 +195,16 @@ def test_apagar_experimento_remove_so_ele_e_avisa_se_nao_existe():
     assert historico.salvar_experimento(EXPERIMENTO) == segundo + 1
 
 
+def test_apagar_experimentos_apaga_varios_fora_de_ordem_e_conta_so_os_que_existiam():
+    primeiro = historico.salvar_experimento(EXPERIMENTO)
+    segundo = historico.salvar_experimento(EXPERIMENTO)
+    terceiro = historico.salvar_experimento(EXPERIMENTO)
+    # Fora de ordem, com número repetido e um número que não existe.
+    assert historico.apagar_experimentos([terceiro, primeiro, primeiro, 999]) == 2
+    assert [e["id"] for e in historico.listar_experimentos()] == [segundo]
+    assert historico.apagar_experimentos([]) == 0
+
+
 @pytest.fixture
 def backup_com_tres_experimentos(monkeypatch, tmp_path):
     """Cria um histórico com 3 experimentos (um deles de uma busca) e devolve o .db."""

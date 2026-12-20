@@ -651,6 +651,51 @@ def test_botao_apagar_abre_a_confirmacao_e_nao_apaga_sozinho(tela):
     assert len(historico.listar_experimentos()) == 2
 
 
+def test_montar_aviso_apagar_lista_todos_e_avisa_modelo_salvo(tela):
+    from laboratorio_ml.tela import pagina_historico
+
+    tela.button(key="treinar").click().run()
+    tela.button(key="salvar_modelo").click().run()
+    tela.button(key="treinar").click().run()
+    experimentos = historico.listar_experimentos()  # do mais novo para o mais antigo
+    linhas = pagina_historico.montar_aviso_apagar(experimentos)
+    assert len(linhas) == 2
+    assert linhas[0].startswith(f"Nº {experimentos[0]['id']} ·")
+    assert "modelo salvo" not in linhas[0]
+    assert "tem modelo salvo" in linhas[1]
+
+
+def test_botao_apagar_marcados_so_aparece_com_linha_marcada(tela):
+    treinar_dois_experimentos(tela)
+    pagina = abrir_pagina_historico()
+    assert not pagina.exception
+    assert "apagar_marcados" not in [b.key for b in pagina.button]
+
+
+def test_botao_apagar_marcados_aparece_com_linhas_marcadas_e_nao_apaga_sozinho(tela):
+    treinar_dois_experimentos(tela)
+
+    # O AppTest não marca linhas da tabela; as marcações são simuladas aqui.
+    def pagina():
+        from types import SimpleNamespace
+
+        import streamlit as st
+
+        from laboratorio_ml.tela import pagina_historico
+
+        selecao = SimpleNamespace(selection=SimpleNamespace(rows=[0, 1]))
+        st.dataframe = lambda *args, **kwargs: selecao
+        pagina_historico.mostrar()
+
+    app = AppTest.from_function(pagina, default_timeout=ESPERA_MAXIMA).run()
+    assert not app.exception
+    botao = app.button(key="apagar_marcados")
+    assert "(2)" in botao.label
+    botao.click().run()
+    assert not app.exception
+    assert len(historico.listar_experimentos()) == 2
+
+
 def test_historico_com_backup_abre_sem_erro_e_exporta_um_banco_sqlite(tela):
     tela.button(key="treinar").click().run()
     conteudo = historico.exportar_banco()

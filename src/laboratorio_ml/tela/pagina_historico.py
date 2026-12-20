@@ -220,26 +220,41 @@ def _mostrar_anotacoes(experimento: dict, etiquetas_existentes: list[str]) -> No
         historico.atualizar_anotacoes(numero, anotacao, etiquetas, favorito)
         st.rerun()
     if direita.button("Apagar", key="apagar", icon=":material/delete:"):
-        _confirmar_apagar(experimento)
+        _confirmar_apagar([experimento])
 
 
-@st.dialog("Apagar este experimento?")
-def _confirmar_apagar(experimento: dict) -> None:
+def montar_aviso_apagar(experimentos: list[dict]) -> list[str]:
+    """Uma linha por experimento que será apagado, avisando quem tem modelo salvo."""
+    linhas = []
+    for experimento in experimentos:
+        linha = (
+            f"Nº {experimento['id']} · {experimento['modelo']} em "
+            f"{experimento['dados']} ({experimento['data_hora']})"
+        )
+        if modelos_salvos.existe_modelo(experimento["id"]):
+            linha += " — tem modelo salvo, que também será apagado"
+        linhas.append(linha)
+    return linhas
+
+
+@st.dialog("Apagar experimento(s)?")
+def _confirmar_apagar(experimentos: list[dict]) -> None:
     """Pede a confirmação e diz o que será perdido. Não dá para desfazer."""
     st.write(
-        f"Vai apagar o experimento Nº {experimento['id']} "
-        f"({experimento['modelo']} em {experimento['dados']}, "
-        f"{experimento['data_hora']}). Você perde as notas, os parâmetros, a "
-        "anotação e as etiquetas dele. Não dá para desfazer."
+        f"Vai apagar {len(experimentos)} experimento(s). Você perde as notas, os "
+        "parâmetros, a anotação e as etiquetas deles. Não dá para desfazer."
     )
-    if modelos_salvos.existe_modelo(experimento["id"]):
-        st.write("O modelo salvo dele (da página Prever) também será apagado.")
-    if experimento.get("grupo_busca"):
-        st.caption("As outras tentativas dessa busca continuam no histórico.")
+    st.markdown("\n".join(f"- {linha}" for linha in montar_aviso_apagar(experimentos)))
+    if any(e.get("grupo_busca") for e in experimentos):
+        st.caption("As outras tentativas dessas buscas continuam no histórico.")
     esquerda, direita = st.columns(2)
     if esquerda.button("Apagar de vez", type="primary", key="confirmar_apagar"):
-        historico.apagar_experimento(experimento["id"])
-        modelos_salvos.apagar_modelo(experimento["id"])
+        historico.apagar_experimentos([e["id"] for e in experimentos])
+        for experimento in experimentos:
+            modelos_salvos.apagar_modelo(experimento["id"])
+        st.session_state["mensagem_apagar"] = (
+            f"{len(experimentos)} experimento(s) apagado(s)."
+        )
         st.rerun()
     if direita.button("Cancelar", key="cancelar_apagar"):
         st.rerun()
@@ -468,6 +483,9 @@ def _mostrar_backup() -> None:
 def mostrar() -> None:
     """Desenha a página inteira."""
     st.title("Histórico de experimentos")
+    mensagem_apagar = st.session_state.pop("mensagem_apagar", None)
+    if mensagem_apagar:
+        st.success(mensagem_apagar)
     _mostrar_backup()
     todos = historico.listar_experimentos()
     if not todos:
@@ -498,9 +516,11 @@ def mostrar() -> None:
     ]
     st.caption(
         "Só compare notas de experimentos com os mesmos dados e o mesmo alvo. "
-        "Marque 2 ou mais linhas (caixinha à esquerda) para comparar."
+        "Marque 2 ou mais linhas (caixinha à esquerda) para comparar, ou marque as "
+        "que quer apagar."
     )
-    st.download_button(
+    baixar, apagar_varios, _ = st.columns([1, 1, 2])
+    baixar.download_button(
         "Baixar tabela (CSV)",
         data=montar_csv(experimentos),
         file_name="historico_experimentos.csv",
@@ -508,6 +528,12 @@ def mostrar() -> None:
         icon=":material/download:",
         key="baixar_historico",
     )
+    if marcados and apagar_varios.button(
+        f"Apagar marcados ({len(marcados)})",
+        key="apagar_marcados",
+        icon=":material/delete:",
+    ):
+        _confirmar_apagar(marcados)
 
     if len(marcados) >= 2:
         _mostrar_comparacao(marcados)
