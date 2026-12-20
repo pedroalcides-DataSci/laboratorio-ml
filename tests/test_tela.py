@@ -2,7 +2,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from laboratorio_ml import config
-from laboratorio_ml.motor import historico, preparacao
+from laboratorio_ml.motor import historico, modelos_salvos, preparacao
 
 ESPERA_MAXIMA = 60
 
@@ -668,3 +668,43 @@ def test_formatar_resultado_da_importacao_conta_o_que_aconteceu():
         {"novos": 1, "repetidos": 0, "ignorados": 0}
     )
     assert "existia" not in sem_extras
+
+
+def abrir_pagina_prever():
+    def pagina():
+        from laboratorio_ml.tela import pagina_prever
+
+        pagina_prever.mostrar()
+
+    return AppTest.from_function(pagina, default_timeout=ESPERA_MAXIMA).run()
+
+
+def test_prever_sem_modelo_salvo_explica_como_salvar():
+    pagina = abrir_pagina_prever()
+    assert not pagina.exception
+    assert any("Salvar este modelo" in i.value for i in pagina.info)
+
+
+def test_salvar_modelo_pela_tela_e_abrir_na_pagina_prever(tela):
+    tela.button(key="treinar").click().run()
+    tela.button(key="salvar_modelo").click().run()
+    assert not tela.exception
+    assert any("salvo" in s.value for s in tela.success)
+    (experimento,) = historico.listar_experimentos()
+    assert modelos_salvos.existe_modelo(experimento["id"])
+
+    pagina = abrir_pagina_prever()
+    assert not pagina.exception
+    assert pagina.selectbox(key="modelo_salvo").value == experimento["id"]
+    assert any(
+        "Colunas que o arquivo novo precisa ter" in c.value for c in pagina.caption
+    )
+
+
+def test_apagar_experimento_apaga_o_modelo_salvo_dele(tela):
+    tela.button(key="treinar").click().run()
+    tela.button(key="salvar_modelo").click().run()
+    (experimento,) = historico.listar_experimentos()
+    historico.apagar_experimento(experimento["id"])
+    modelos_salvos.apagar_modelo(experimento["id"])
+    assert modelos_salvos.numeros_salvos() == set()

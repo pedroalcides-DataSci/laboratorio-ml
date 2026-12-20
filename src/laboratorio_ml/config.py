@@ -4,6 +4,8 @@ from pathlib import Path
 
 RAIZ_PROJETO = Path(__file__).resolve().parents[2]
 CAMINHO_HISTORICO = RAIZ_PROJETO / "dados" / "processados" / "historico.db"
+# Os modelos salvos ficam numa pasta "modelos" ao lado do arquivo do histórico.
+NOME_PASTA_MODELOS = "modelos"
 CAMINHO_TELA = Path(__file__).resolve().parent / "tela" / "app.py"
 
 SEMENTE_PADRAO = 42

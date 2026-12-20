@@ -1,0 +1,148 @@
+import numpy as np
+import pytest
+
+from laboratorio_ml import config
+from laboratorio_ml.motor import dados, modelos, modelos_salvos, treino
+from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
+
+IRIS = "Iris (espécies de flores)"
+LOJAS = "Demanda alta ou baixa (dias de uma loja)"
+SORVETE = "Demanda de sorvete (vendas por dia)"
+
+
+@pytest.fixture(autouse=True)
+def usar_pasta_temporaria(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "CAMINHO_HISTORICO", tmp_path / "teste.db")
+
+
+def treinar_e_salvar(nome_exemplo, tipo, modelo=modelos.ARVORE_DECISAO, numero=1):
+    tabela = dados.carregar_exemplo(nome_exemplo)
+    colunas = [c for c in tabela.columns if c != "alvo"]
+    escolhas = {
+        "alvo": "alvo",
+        "colunas": colunas,
+        "tipo_problema": tipo,
+        "modelo": modelo,
+    }
+    resultado = treino.treinar_modelo(
+        tabela,
+        "alvo",
+        colunas,
+        tipo,
+        modelo,
+        modelos.parametros_padrao(modelo),
+        0.2,
+        42,
+    )
+    pacote = modelos_salvos.criar_pacote(resultado, escolhas, tabela, nome_exemplo)
+    modelos_salvos.salvar_modelo(numero, pacote)
+    return tabela, pacote
+
+
+def test_salvar_e_carregar_devolve_um_modelo_que_preve_igual():
+    tabela, pacote = treinar_e_salvar(IRIS, CLASSIFICACAO)
+    assert modelos_salvos.existe_modelo(1)
+    assert modelos_salvos.numeros_salvos() == {1}
+    carregado = modelos_salvos.carregar_modelo(1)
+    assert carregado["versao_diferente"] is False
+    novas = tabela.drop(columns="alvo").head(20)
+    esperado = modelos_salvos.prever(pacote, novas)
+    assert modelos_salvos.prever(carregado, novas).equals(esperado)
+
+
+def test_classificacao_devolve_nome_da_classe_e_probabilidade():
+    tabela, pacote = treinar_e_salvar(IRIS, CLASSIFICACAO)
+    previsoes = modelos_salvos.prever(pacote, tabela.drop(columns="alvo"))
+    assert set(previsoes["previsao"]) <= {"setosa", "versicolor", "virginica"}
+    assert previsoes["probabilidade"].between(0, 1).all()
+    assert (previsoes["previsao"] == tabela["alvo"]).mean() > 0.9
+    assert list(previsoes.columns[-2:]) == ["previsao", "probabilidade"]
+
+
+def test_regressao_devolve_numeros():
+    tabela, pacote = treinar_e_salvar(SORVETE, REGRESSAO, modelos.LINEAR)
+    previsoes = modelos_salvos.prever(pacote, tabela.drop(columns="alvo"))
+    assert "probabilidade" not in previsoes
+    assert np.corrcoef(previsoes["previsao"], tabela["alvo"])[0, 1] > 0.9
+
+
+def test_arquivo_com_colunas_a_mais_vazios_e_categoria_nova_funciona():
+    tabela, pacote = treinar_e_salvar(LOJAS, CLASSIFICACAO, modelos.KNN)
+    novas = tabela.drop(columns="alvo").head(10).assign(coluna_extra="x")
+    novas.loc[0, "dia_da_semana"] = "feriado"  # categoria que o treino nunca viu
+    novas.loc[1, "clientes_mil"] = np.nan
+    novas.loc[2, "dia_da_semana"] = None
+    previsoes = modelos_salvos.prever(pacote, novas)
+    assert len(previsoes) == 10
+    assert "coluna_extra" in previsoes
+    assert previsoes["previsao"].isin(["alta", "baixa"]).all()
+
+
+def test_coluna_que_ja_se_chama_previsao_nao_e_sobrescrita():
+    tabela, pacote = treinar_e_salvar(IRIS, CLASSIFICACAO)
+    novas = tabela.drop(columns="alvo").head(5).assign(previsao="minha")
+    previsoes = modelos_salvos.prever(pacote, novas)
+    assert list(previsoes["previsao"]) == ["minha"] * 5
+    assert "previsao_modelo" in previsoes
+
+
+def test_faltando_coluna_gera_erro_que_lista_as_colunas():
+    tabela, pacote = treinar_e_salvar(IRIS, CLASSIFICACAO)
+    novas = tabela.drop(columns=["alvo", "petal width (cm)"])
+    with pytest.raises(ErroLaboratorio, match="petal width"):
+        modelos_salvos.prever(pacote, novas)
+
+
+def test_texto_em_coluna_que_era_numero_sugere_conferir_o_decimal():
+    tabela, pacote = treinar_e_salvar(IRIS, CLASSIFICACAO)
+    novas = tabela.drop(columns="alvo").head(3).astype({"sepal length (cm)": str})
+    with pytest.raises(ErroLaboratorio, match="símbolo decimal"):
+        modelos_salvos.prever(pacote, novas)
+
+
+def test_arquivo_sem_linhas_gera_erro():
+    tabela, pacote = treinar_e_salvar(IRIS, CLASSIFICACAO)
+    with pytest.raises(ErroLaboratorio, match="nenhuma linha"):
+        modelos_salvos.prever(pacote, tabela.drop(columns="alvo").head(0))
+
+
+def test_modelo_inexistente_ou_estragado_gera_mensagem_clara():
+    with pytest.raises(ErroLaboratorio, match="não tem modelo salvo"):
+        modelos_salvos.carregar_modelo(99)
+    treinar_e_salvar(IRIS, CLASSIFICACAO)
+    modelos_salvos._caminho(1).write_bytes(b"lixo")
+    with pytest.raises(ErroLaboratorio, match="Não consegui abrir"):
+        modelos_salvos.carregar_modelo(1)
+
+
+def test_apagar_modelo_e_idempotente_e_ignora_arquivos_estranhos():
+    treinar_e_salvar(IRIS, CLASSIFICACAO, numero=3)
+    (modelos_salvos._pasta() / "modelo_abc.pkl").write_bytes(b"x")
+    (modelos_salvos._pasta() / "outro.txt").write_text("x")
+    assert modelos_salvos.numeros_salvos() == {3}
+    modelos_salvos.apagar_modelo(3)
+    modelos_salvos.apagar_modelo(3)
+    assert modelos_salvos.numeros_salvos() == set()
+
+
+def test_versao_diferente_do_scikit_learn_e_avisada():
+    _, pacote = treinar_e_salvar(IRIS, CLASSIFICACAO)
+    pacote["versao_sklearn"] = "0.0.1"
+    modelos_salvos.salvar_modelo(1, pacote)
+    assert modelos_salvos.carregar_modelo(1)["versao_diferente"] is True
+
+
+def test_pasta_de_modelos_fica_ao_lado_do_historico(tmp_path):
+    treinar_e_salvar(IRIS, CLASSIFICACAO)
+    assert (tmp_path / config.NOME_PASTA_MODELOS / "modelo_1.pkl").exists()
+
+
+def test_a_ordem_das_colunas_do_arquivo_novo_nao_importa():
+    tabela, pacote = treinar_e_salvar(IRIS, CLASSIFICACAO)
+    embaralhada = tabela.drop(columns="alvo").head(5)
+    embaralhada = embaralhada[list(reversed(embaralhada.columns))]
+    normal = modelos_salvos.prever(pacote, tabela.drop(columns="alvo").head(5))
+    assert (
+        modelos_salvos.prever(pacote, embaralhada)["previsao"].tolist()
+        == normal["previsao"].tolist()
+    )

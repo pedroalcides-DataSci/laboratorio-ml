@@ -10,20 +10,22 @@ from laboratorio_ml.motor import (
     exploracao,
     historico,
     modelos,
+    modelos_salvos,
     preparacao,
     treino,
     validacao,
 )
-from laboratorio_ml.tela import busca_na_tela, controles, graficos, repeticao
+from laboratorio_ml.tela import (
+    busca_na_tela,
+    controles,
+    escolha_dados,
+    graficos,
+    repeticao,
+)
 
 FONTE_EXEMPLO = "Dados de exemplo"
 FONTE_CSV = "Meu CSV"
-SEPARADORES = {"Ponto e vírgula (;)": ";", "Vírgula (,)": ",", "Tabulação": "\t"}
-DECIMAIS = {"Vírgula (1,5)": ",", "Ponto (1.5)": "."}
 MAXIMO_CLASSES_PLAUSIVEL = 30
-
-# Guarda a leitura na memória, para não ler o CSV de novo a cada clique.
-ler_csv_guardado = st.cache_data(dados.ler_csv, show_spinner="Lendo o CSV...")
 
 
 def formatar_numero(valor: float) -> str:
@@ -40,23 +42,14 @@ def _escolher_dados() -> tuple[str, str, pd.DataFrame] | None:
         st.caption(dados.DESCRICOES[nome])
         return nome, nome, dados.carregar_exemplo(nome)
 
-    coluna_separador, coluna_decimal = st.columns(2)
-    separador = coluna_separador.selectbox("Separador", SEPARADORES, key="separador")
-    decimal = coluna_decimal.selectbox("Símbolo decimal", DECIMAIS, key="decimal")
-    arquivo = st.file_uploader("Arquivo CSV", type="csv", key="arquivo")
-    if arquivo is None:
-        if pendente:
-            st.info(
-                f"Para repetir o experimento Nº {pendente['id']}, envie de novo o arquivo "
-                f'"{pendente["dados"]}" (impressão {pendente["impressao_digital"] or "—"}).'
-            )
-        else:
-            st.info("Envie um arquivo CSV para continuar.")
-        return None
-    tabela = ler_csv_guardado(
-        arquivo.getvalue(), SEPARADORES[separador], DECIMAIS[decimal]
-    )
-    return arquivo.file_id, arquivo.name, tabela
+    if pendente:
+        mensagem = (
+            f"Para repetir o experimento Nº {pendente['id']}, envie de novo o arquivo "
+            f'"{pendente["dados"]}" (impressão {pendente["impressao_digital"] or "—"}).'
+        )
+    else:
+        mensagem = "Envie um arquivo CSV para continuar."
+    return escolha_dados.escolher_csv("", mensagem)
 
 
 def _escolher_parametros(modelo: str) -> dict:
@@ -155,6 +148,8 @@ def _treinar_e_salvar(
     st.session_state["resultado"] = resultado
     # Guarda o que a curva de aprendizado precisa e esquece a curva do treino anterior.
     st.session_state["base_curva"] = (tabela, escolhas)
+    resultado["numero"] = numero
+    resultado["nome_dados"] = nome_dados
     st.session_state.pop("curva_aprendizado", None)
     st.session_state["titulo_resultado"] = (
         f"Experimento {numero}: {escolhas['modelo']} em {nome_dados}"
@@ -276,7 +271,30 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
         st.dataframe(detalhes)
         if not resultado["importancia"].empty:
             st.dataframe(resultado["importancia"].rename("Importância"))
+    _mostrar_salvar_modelo(resultado)
     _mostrar_curva_de_aprendizado(resultado["tipo_problema"])
+
+
+def _mostrar_salvar_modelo(resultado: dict) -> None:
+    """Botão para guardar o modelo treinado e usá-lo depois na página Prever."""
+    numero = resultado["numero"]
+    st.markdown("**Usar este modelo depois**")
+    if modelos_salvos.existe_modelo(numero):
+        st.caption(
+            f"O modelo do experimento Nº {numero} está salvo. Use-o na página Prever."
+        )
+        return
+    st.caption(
+        "Guarda o modelo treinado (com a parte de treino dos dados) para fazer "
+        "previsões com um CSV novo na página Prever."
+    )
+    if st.button("Salvar este modelo", key="salvar_modelo"):
+        tabela, escolhas = st.session_state["base_curva"]
+        pacote = modelos_salvos.criar_pacote(
+            resultado, escolhas, tabela, resultado["nome_dados"]
+        )
+        modelos_salvos.salvar_modelo(numero, pacote)
+        st.success(f"Modelo do experimento Nº {numero} salvo. Use-o na página Prever.")
 
 
 def _mostrar_curva_de_aprendizado(tipo_problema: str) -> None:

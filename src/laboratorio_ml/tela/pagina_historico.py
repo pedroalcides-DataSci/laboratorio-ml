@@ -6,8 +6,14 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
-from laboratorio_ml.motor import dados, historico, modelos, preparacao
-from laboratorio_ml.tela import graficos, navegacao, pagina_treinar, repeticao
+from laboratorio_ml.motor import dados, historico, modelos, modelos_salvos, preparacao
+from laboratorio_ml.tela import (
+    exportacao,
+    graficos,
+    navegacao,
+    pagina_treinar,
+    repeticao,
+)
 
 ORIGEM_TESTE = "Teste"
 ORIGEM_VALIDACAO = "Validação cruzada"
@@ -106,17 +112,6 @@ def chave_da_tabela(experimentos: list[dict]) -> str:
     return f"tabela_historico_{hash(tuple(e['id'] for e in experimentos))}"
 
 
-def _neutralizar_formulas(tabela: pd.DataFrame) -> pd.DataFrame:
-    """Põe um apóstrofo antes de textos que o Excel leria como fórmula (=, +, -, @)."""
-
-    def proteger(valor):
-        if isinstance(valor, str) and valor.startswith(("=", "+", "-", "@")):
-            return "'" + valor
-        return valor
-
-    return tabela.map(proteger)
-
-
 def _montar_tabela(experimentos: list[dict]) -> pd.DataFrame:
     """Uma linha por experimento, com as notas do teste e do treino."""
     linhas = []
@@ -161,8 +156,7 @@ def montar_csv(experimentos: list[dict]) -> bytes:
     tabela["Parte usada no teste"] = [e["tamanho_teste"] for e in experimentos]
     tabela["Semente"] = [e["semente"] for e in experimentos]
     tabela["Linhas usadas"] = [e["linhas"] for e in experimentos]
-    texto = _neutralizar_formulas(tabela).to_csv(index=False, sep=";", decimal=",")
-    return texto.encode("utf-8-sig")
+    return exportacao.montar_csv_para_excel(tabela)
 
 
 def montar_configuracao(experimento: dict) -> dict[str, str]:
@@ -238,11 +232,14 @@ def _confirmar_apagar(experimento: dict) -> None:
         f"{experimento['data_hora']}). Você perde as notas, os parâmetros, a "
         "anotação e as etiquetas dele. Não dá para desfazer."
     )
+    if modelos_salvos.existe_modelo(experimento["id"]):
+        st.write("O modelo salvo dele (da página Prever) também será apagado.")
     if experimento.get("grupo_busca"):
         st.caption("As outras tentativas dessa busca continuam no histórico.")
     esquerda, direita = st.columns(2)
     if esquerda.button("Apagar de vez", type="primary", key="confirmar_apagar"):
         historico.apagar_experimento(experimento["id"])
+        modelos_salvos.apagar_modelo(experimento["id"])
         st.rerun()
     if direita.button("Cancelar", key="cancelar_apagar"):
         st.rerun()
@@ -439,7 +436,7 @@ def _mostrar_backup() -> None:
         st.success(mensagem)
     with st.expander("Backup do histórico"):
         st.caption(
-            "Baixe o histórico inteiro para guardar. Ao enviar um backup, os "
+            "Baixe o histórico inteiro para guardar (os modelos salvos não vão junto). Ao enviar um backup, os "
             "experimentos dele são juntados aos atuais: nada é apagado nem trocado, e "
             "os que já existem são pulados."
         )

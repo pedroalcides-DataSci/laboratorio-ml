@@ -55,7 +55,7 @@ MINIMO_LINHAS = 10
 TEXTO_VAZIO = "(vazio)"
 
 
-def _preparar_colunas(tabela: pd.DataFrame) -> pd.DataFrame:
+def preparar_colunas(tabela: pd.DataFrame) -> pd.DataFrame:
     """Deixa números como estão e transforma o resto em texto, sem vazios."""
     preparada = tabela.copy()
     for coluna in preparada.columns:
@@ -177,7 +177,7 @@ def preparar_dados(
         raise ErroLaboratorio(
             f"São necessárias pelo menos {MINIMO_LINHAS} linhas com o alvo preenchido."
         )
-    entradas = _preparar_colunas(com_alvo[colunas])
+    entradas = preparar_colunas(com_alvo[colunas])
     saidas, classes = _preparar_alvo(com_alvo[alvo], tipo_problema)
     return entradas, saidas, classes, len(tabela) - len(com_alvo)
 
@@ -290,6 +290,8 @@ def treinar_modelo(
             fluxo, entradas_teste, real_teste, tipo_problema, semente
         ),
         "medida_importancia": MEDIDA_DA_IMPORTANCIA[tipo_problema][1],
+        "fluxo": fluxo,
+        "classes": classes,
         "linhas_usadas": len(entradas),
         "linhas_removidas": linhas_removidas,
         "avisos": traduzir_avisos(avisos_do_ajuste),
