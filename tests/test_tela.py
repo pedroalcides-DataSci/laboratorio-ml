@@ -108,7 +108,8 @@ def test_historico_tem_botao_de_baixar_csv(tela):
     tela.button(key="treinar").click().run()
     pagina = abrir_pagina_historico()
     assert not pagina.exception
-    assert len(pagina.get("download_button")) == 1
+    chaves = {botao.key for botao in pagina.get("download_button")}
+    assert chaves == {"baixar_historico", "baixar_backup"}
 
 
 def test_notas_mostram_a_diferenca_contra_o_chute(tela):
@@ -643,3 +644,27 @@ def test_botao_apagar_abre_a_confirmacao_e_nao_apaga_sozinho(tela):
     pagina.button(key="apagar").click().run()
     assert not pagina.exception
     assert len(historico.listar_experimentos()) == 2
+
+
+def test_historico_com_backup_abre_sem_erro_e_exporta_um_banco_sqlite(tela):
+    tela.button(key="treinar").click().run()
+    conteudo = historico.exportar_banco()
+    assert conteudo.startswith(b"SQLite format 3")
+
+    pagina = abrir_pagina_historico()
+    assert not pagina.exception
+
+
+def test_formatar_resultado_da_importacao_conta_o_que_aconteceu():
+    from laboratorio_ml.tela import pagina_historico
+
+    texto = pagina_historico.formatar_resultado_da_importacao(
+        {"novos": 3, "repetidos": 2, "ignorados": 1}
+    )
+    assert "3 experimento(s) novo(s)" in texto
+    assert "2 já existia" in texto
+    assert "1 ignorado" in texto
+    sem_extras = pagina_historico.formatar_resultado_da_importacao(
+        {"novos": 1, "repetidos": 0, "ignorados": 0}
+    )
+    assert "existia" not in sem_extras

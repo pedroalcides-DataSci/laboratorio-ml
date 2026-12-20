@@ -6,6 +6,7 @@ from contextlib import closing
 from datetime import datetime
 
 from laboratorio_ml import config
+from laboratorio_ml.motor.dados import ErroLaboratorio
 from laboratorio_ml.motor.preparacao import PADRAO_ANTIGO
 
 # Estas colunas guardam listas e dicionários, por isso são salvas como texto JSON.
@@ -169,3 +170,107 @@ def apagar_experimento(numero: int) -> bool:
             conexao.execute("DELETE FROM experimentos WHERE id = ?", (numero,)).rowcount
             > 0
         )
+
+
+CABECALHO_SQLITE = b"SQLite format 3\x00"
+MENSAGEM_BACKUP_INVALIDO = (
+    "Este arquivo não parece um backup do histórico do laboratório (.db com a tabela "
+    "de experimentos)."
+)
+
+
+def exportar_banco() -> bytes:
+    """Devolve o arquivo inteiro do histórico, para guardar como backup."""
+    with closing(_abrir_banco()) as conexao:
+        return conexao.serialize()
+
+
+def _abrir_backup(conteudo: bytes) -> sqlite3.Connection:
+    """Abre um backup na memória (sem gravar nada em disco) e confere a tabela."""
+    if not conteudo.startswith(CABECALHO_SQLITE):
+        raise ErroLaboratorio(MENSAGEM_BACKUP_INVALIDO)
+    origem = sqlite3.connect(":memory:")
+    origem.row_factory = sqlite3.Row
+    try:
+        origem.deserialize(conteudo)
+        colunas = {
+            linha["name"] for linha in origem.execute("PRAGMA table_info(experimentos)")
+        }
+    except sqlite3.DatabaseError as erro:
+        origem.close()
+        raise ErroLaboratorio(MENSAGEM_BACKUP_INVALIDO) from erro
+    if not set(COLUNAS_BASE) <= colunas:
+        origem.close()
+        raise ErroLaboratorio(MENSAGEM_BACKUP_INVALIDO)
+    return origem
+
+
+def _chave_de_duplicata(linha: dict) -> tuple:
+    """O que identifica um experimento: quando, onde, com o quê e que nota tirou."""
+    return tuple(
+        linha[campo]
+        for campo in (
+            "data_hora",
+            "dados",
+            "modelo",
+            "parametros",
+            "semente",
+            "notas_teste",
+        )
+    )
+
+
+def _json_valido(linha: dict) -> bool:
+    """Confere se as colunas de lista e dicionário do backup são JSON de verdade."""
+    try:
+        for coluna in COLUNAS_JSON:
+            if coluna in linha:
+                json.loads(linha[coluna])
+    except TypeError, ValueError:
+        return False
+    return True
+
+
+def importar_banco(conteudo: bytes) -> dict[str, int]:
+    """Junta os experimentos de um backup ao histórico, pulando os que já existem.
+
+    Nunca apaga nem troca nada do histórico atual. Os números dos experimentos (e das
+    buscas) são refeitos, para não bater com os que já existem. Devolve quantos foram
+    "novos", quantos eram "repetidos" e quantos foram "ignorados" (dados quebrados).
+    """
+    origem = _abrir_backup(conteudo)
+    conhecidas = [*COLUNAS_BASE, *COLUNAS_NOVAS]
+    resultado = {"novos": 0, "repetidos": 0, "ignorados": 0}
+    with closing(origem), closing(_abrir_banco()) as destino, destino:
+        existentes = {
+            _chave_de_duplicata(dict(linha))
+            for linha in destino.execute("SELECT * FROM experimentos")
+        }
+        proxima_busca = (
+            destino.execute("SELECT MAX(grupo_busca) FROM experimentos").fetchone()[0]
+            or 0
+        ) + 1
+        novas_buscas: dict[int, int] = {}
+        for linha_bruta in origem.execute("SELECT * FROM experimentos ORDER BY id"):
+            bruta = dict(linha_bruta)
+            linha = {c: bruta[c] for c in conhecidas if c in bruta}
+            if not _json_valido(linha):
+                resultado["ignorados"] += 1
+                continue
+            if _chave_de_duplicata(linha) in existentes:
+                resultado["repetidos"] += 1
+                continue
+            grupo = linha.get("grupo_busca") or 0
+            if grupo:
+                if grupo not in novas_buscas:
+                    novas_buscas[grupo] = proxima_busca
+                    proxima_busca += 1
+                linha["grupo_busca"] = novas_buscas[grupo]
+            try:
+                destino.execute(_montar_insercao(list(linha)), linha)
+            except sqlite3.DatabaseError:  # valor que o banco não aceita (campo nulo)
+                resultado["ignorados"] += 1
+                continue
+            existentes.add(_chave_de_duplicata(linha))
+            resultado["novos"] += 1
+    return resultado

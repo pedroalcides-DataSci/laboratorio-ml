@@ -1,6 +1,7 @@
 """Página com todos os experimentos já feitos."""
 
 import json
+from datetime import date
 
 import pandas as pd
 import streamlit as st
@@ -419,9 +420,58 @@ def _mostrar_comparacao(experimentos: list[dict]) -> None:
     )
 
 
+def formatar_resultado_da_importacao(resultado: dict[str, int]) -> str:
+    """Resume o que a importação fez: "3 novos, 2 já existiam"."""
+    texto = f"{resultado['novos']} experimento(s) novo(s) juntado(s) ao histórico"
+    if resultado["repetidos"]:
+        texto += f", {resultado['repetidos']} já existia(m) e foi(ram) pulado(s)"
+    if resultado["ignorados"]:
+        texto += (
+            f", {resultado['ignorados']} ignorado(s) por estar(em) com dados quebrados"
+        )
+    return texto + "."
+
+
+def _mostrar_backup() -> None:
+    """Baixar o histórico inteiro e juntar um backup ao histórico atual."""
+    mensagem = st.session_state.pop("mensagem_backup", None)
+    if mensagem:
+        st.success(mensagem)
+    with st.expander("Backup do histórico"):
+        st.caption(
+            "Baixe o histórico inteiro para guardar. Ao enviar um backup, os "
+            "experimentos dele são juntados aos atuais: nada é apagado nem trocado, e "
+            "os que já existem são pulados."
+        )
+        st.download_button(
+            "Baixar backup (.db)",
+            data=historico.exportar_banco,
+            file_name=f"historico_{date.today():%Y-%m-%d}.db",
+            mime="application/octet-stream",
+            icon=":material/download:",
+            key="baixar_backup",
+        )
+        contador = st.session_state.get("contador_backup", 0)
+        arquivo = st.file_uploader(
+            "Enviar um backup (.db)", type="db", key=f"arquivo_backup_{contador}"
+        )
+        if arquivo and st.button("Juntar ao histórico", key="juntar_backup"):
+            try:
+                resultado = historico.importar_banco(arquivo.getvalue())
+            except dados.ErroLaboratorio as erro:
+                st.error(str(erro))
+                return
+            st.session_state["mensagem_backup"] = formatar_resultado_da_importacao(
+                resultado
+            )
+            st.session_state["contador_backup"] = contador + 1  # esvazia o envio
+            st.rerun()
+
+
 def mostrar() -> None:
     """Desenha a página inteira."""
     st.title("Histórico de experimentos")
+    _mostrar_backup()
     todos = historico.listar_experimentos()
     if not todos:
         st.info("Nenhum experimento ainda. Treine um modelo na página Treinar.")

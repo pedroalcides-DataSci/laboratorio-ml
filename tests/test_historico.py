@@ -5,6 +5,7 @@ import pytest
 
 from laboratorio_ml import config
 from laboratorio_ml.motor import historico, preparacao
+from laboratorio_ml.motor.dados import ErroLaboratorio
 from laboratorio_ml.tela import pagina_historico
 
 EXPERIMENTO = {
@@ -192,3 +193,107 @@ def test_apagar_experimento_remove_so_ele_e_avisa_se_nao_existe():
     assert historico.apagar_experimento(primeiro) is False
     # O número de um experimento apagado não é reaproveitado.
     assert historico.salvar_experimento(EXPERIMENTO) == segundo + 1
+
+
+@pytest.fixture
+def backup_com_tres_experimentos(monkeypatch, tmp_path):
+    """Cria um histórico com 3 experimentos (um deles de uma busca) e devolve o .db."""
+    historico.salvar_experimento(EXPERIMENTO | {"dados": "a"})
+    historico.salvar_experimento(EXPERIMENTO | {"dados": "b", "grupo_busca": 1})
+    historico.salvar_experimento(EXPERIMENTO | {"dados": "c", "grupo_busca": 1})
+    historico.atualizar_anotacoes(1, "nota do a", ["x"], True)
+    conteudo = historico.exportar_banco()
+    # Volta para um histórico vazio (outro arquivo).
+    monkeypatch.setattr(config, "CAMINHO_HISTORICO", tmp_path / "outro" / "novo.db")
+    return conteudo
+
+
+def test_backup_exportado_e_importado_traz_tudo_de_volta(backup_com_tres_experimentos):
+    resultado = historico.importar_banco(backup_com_tres_experimentos)
+    assert resultado == {"novos": 3, "repetidos": 0, "ignorados": 0}
+    por_dados = {e["dados"]: e for e in historico.listar_experimentos()}
+    assert por_dados["a"]["anotacao"] == "nota do a"
+    assert por_dados["a"]["etiquetas"] == ["x"]
+    assert por_dados["a"]["favorito"] == 1
+    assert por_dados["b"]["grupo_busca"] == por_dados["c"]["grupo_busca"] == 1
+
+
+def test_importar_duas_vezes_nao_duplica(backup_com_tres_experimentos):
+    historico.importar_banco(backup_com_tres_experimentos)
+    segundo = historico.importar_banco(backup_com_tres_experimentos)
+    assert segundo == {"novos": 0, "repetidos": 3, "ignorados": 0}
+    assert len(historico.listar_experimentos()) == 3
+
+
+def test_importar_nunca_apaga_o_que_ja_existe_e_refaz_numeros_de_busca(
+    backup_com_tres_experimentos,
+):
+    historico.salvar_experimento(EXPERIMENTO | {"dados": "meu", "grupo_busca": 1})
+    historico.importar_banco(backup_com_tres_experimentos)
+    experimentos = {e["dados"]: e for e in historico.listar_experimentos()}
+    assert set(experimentos) == {"meu", "a", "b", "c"}
+    # A busca 1 do backup não se mistura com a busca 1 que já existia.
+    assert experimentos["meu"]["grupo_busca"] == 1
+    assert experimentos["b"]["grupo_busca"] == experimentos["c"]["grupo_busca"] == 2
+    assert len({e["id"] for e in experimentos.values()}) == 4
+
+
+@pytest.mark.parametrize(
+    "conteudo", [b"", b"isto nao e um banco", b"SQLite format 3\x00lixo" * 10]
+)
+def test_arquivo_que_nao_e_backup_gera_mensagem_clara(conteudo):
+    with pytest.raises(ErroLaboratorio, match="não parece um backup"):
+        historico.importar_banco(conteudo)
+
+
+def test_banco_sqlite_de_outra_coisa_gera_mensagem_clara(tmp_path):
+    caminho = tmp_path / "outro.db"
+    with closing(sqlite3.connect(caminho)) as conexao, conexao:
+        conexao.execute("CREATE TABLE clientes (nome TEXT)")
+    with pytest.raises(ErroLaboratorio, match="não parece um backup"):
+        historico.importar_banco(caminho.read_bytes())
+
+
+def test_backup_no_formato_antigo_entra_com_valores_padrao(tmp_path):
+    caminho = tmp_path / "antigo.db"
+    with closing(sqlite3.connect(caminho)) as conexao, conexao:
+        conexao.execute(historico.CRIAR_TABELA)
+        conexao.execute(
+            historico._montar_insercao(historico.COLUNAS_BASE),
+            {
+                **EXPERIMENTO,
+                "data_hora": "2026-01-01 10:00:00",
+                "colunas": '["a"]',
+                "parametros": "{}",
+                "notas_treino": "{}",
+                "notas_teste": "{}",
+            },
+        )
+    resultado = historico.importar_banco(caminho.read_bytes())
+    assert resultado["novos"] == 1
+    (importado,) = historico.listar_experimentos()
+    assert importado["favorito"] == 0
+    assert importado["preparacao"] == preparacao.PADRAO_ANTIGO
+
+
+def test_linha_com_json_quebrado_e_ignorada_e_as_outras_entram(tmp_path):
+    caminho = tmp_path / "quebrado.db"
+    with closing(sqlite3.connect(caminho)) as conexao, conexao:
+        conexao.execute(historico.CRIAR_TABELA)
+        base = {
+            **EXPERIMENTO,
+            "colunas": '["a"]',
+            "parametros": "{}",
+            "notas_treino": "{}",
+            "notas_teste": "{}",
+        }
+        for data, parametros in [
+            ("2026-01-01 10:00:00", "{"),
+            ("2026-01-02 10:00:00", "{}"),
+        ]:
+            conexao.execute(
+                historico._montar_insercao(historico.COLUNAS_BASE),
+                base | {"data_hora": data, "parametros": parametros},
+            )
+    resultado = historico.importar_banco(caminho.read_bytes())
+    assert resultado == {"novos": 1, "repetidos": 0, "ignorados": 1}

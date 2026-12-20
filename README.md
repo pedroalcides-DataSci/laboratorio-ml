@@ -26,6 +26,7 @@ A tela abre no navegador. Para fechar, aperte `Ctrl+C` no terminal.
   - **Comparar:** marque 2 ou mais linhas da tabela para ver um gráfico das notas e as escolhas lado a lado (o que difere fica em laranja).
   - **Repetir:** o botão "Repetir este experimento" volta para a tela de Treinar com tudo preenchido. Se os dados eram um CSV, é preciso enviar o arquivo de novo.
   - **Anotações:** em cada experimento, escreva uma anotação, crie etiquetas, marque como favorito e filtre por elas. Para apagar um experimento há uma confirmação que diz o que será perdido.
+  - **Backup:** em "Backup do histórico" você baixa o histórico inteiro (arquivo `.db`) e pode enviar um backup depois. O envio só junta: não apaga nem troca nada, e pula o que já existe.
   - **Baixar:** exporta a tabela em CSV (abre direto no Excel em português).
 
 O CSV enviado é usado só na memória. O histórico guarda apenas o nome do arquivo, uma "impressão digital" dele (um código curto que muda se o conteúdo mudar), os nomes das colunas e as notas.
