@@ -281,6 +281,16 @@ def test_importancia_usa_amostra_quando_o_teste_e_grande(monkeypatch):
     assert len(importancia) == 10
 
 
+@pytest.mark.parametrize("modelo", MODELOS)
+@pytest.mark.parametrize("limite", [0, 10**9], ids=["varios_nucleos", "um_nucleo"])
+def test_importancia_devolve_o_modelo_com_todos_os_nucleos(monkeypatch, modelo, limite):
+    # O modelo é salvo depois: ele não pode ficar preso em 1 núcleo pelo cálculo.
+    monkeypatch.setattr(treino, "CELULAS_PARA_USAR_VARIOS_NUCLEOS", limite)
+    tabela = exemplo_com_alvo("Iris (espécies de flores)")
+    fluxo = treinar(tabela, CLASSIFICACAO, modelo)["fluxo"]
+    assert fluxo.get_params()["modelo__n_jobs"] == -1
+
+
 def test_chute_nao_tem_ranking_de_colunas():
     tabela = exemplo_com_alvo("Iris (espécies de flores)")
     assert treinar(tabela, CLASSIFICACAO, modelos.REFERENCIA)["importancia"].empty

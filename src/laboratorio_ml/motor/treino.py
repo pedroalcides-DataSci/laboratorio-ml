@@ -50,6 +50,8 @@ MEDIDA_DA_IMPORTANCIA = {
 }
 MAXIMO_LINHAS_IMPORTANCIA = 2000  # com mais linhas, usa uma amostra para não demorar
 REPETICOES_IMPORTANCIA = 5
+# Acima de (linhas × colunas) isto, usar todos os núcleos compensa (medido no cálculo).
+CELULAS_PARA_USAR_VARIOS_NUCLEOS = 20_000
 
 MINIMO_LINHAS = 10
 TEXTO_VAZIO = "(vazio)"
@@ -123,17 +125,26 @@ def _calcular_importancia(
         )
         entradas, real = entradas.iloc[sorteadas], real[sorteadas]
     medida, _ = MEDIDA_DA_IMPORTANCIA[tipo_problema]
-    # São dezenas de previsões pequenas: criar threads a cada uma custa mais que ajuda.
-    if "modelo__n_jobs" in fluxo.get_params():
-        fluxo.set_params(modelo__n_jobs=1)
-    resultado = permutation_importance(
-        fluxo,
-        entradas,
-        real,
-        scoring=medida,
-        n_repeats=REPETICOES_IMPORTANCIA,
-        random_state=semente,
+    # Com poucos dados, criar threads a cada previsão custa mais do que ajuda: o modelo
+    # usa 1 núcleo só durante este cálculo e volta ao que era depois (ele é salvo).
+    nucleos_originais = fluxo.get_params().get("modelo__n_jobs")
+    usar_um_nucleo = nucleos_originais is not None and (
+        entradas.size < CELULAS_PARA_USAR_VARIOS_NUCLEOS
     )
+    if usar_um_nucleo:
+        fluxo.set_params(modelo__n_jobs=1)
+    try:
+        resultado = permutation_importance(
+            fluxo,
+            entradas,
+            real,
+            scoring=medida,
+            n_repeats=REPETICOES_IMPORTANCIA,
+            random_state=semente,
+        )
+    finally:
+        if usar_um_nucleo:
+            fluxo.set_params(modelo__n_jobs=nucleos_originais)
     importancia = pd.Series(resultado.importances_mean, index=entradas.columns)
     return importancia.sort_values(ascending=False)
 
