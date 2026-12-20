@@ -85,11 +85,30 @@ def _atualizar_tabela(conexao: sqlite3.Connection) -> None:
             conexao.execute(f"ALTER TABLE experimentos ADD COLUMN {nome} {definicao}")
 
 
+def _tabela_existe(conexao: sqlite3.Connection) -> bool:
+    achado = conexao.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'experimentos'"
+    ).fetchone()
+    return achado is not None
+
+
+def _apagar_modelos_orfaos() -> None:
+    """Banco novo: modelos de um histórico antigo não pertencem a ninguém.
+
+    Sem isto, o experimento Nº 1 novo "herdaria" o modelo salvo do Nº 1 antigo.
+    """
+    pasta = config.CAMINHO_HISTORICO.parent / config.NOME_PASTA_MODELOS
+    for arquivo in pasta.glob("modelo_*.pkl"):
+        arquivo.unlink(missing_ok=True)
+
+
 def _abrir_banco() -> sqlite3.Connection:
     """Abre o banco e cria ou atualiza a pasta e a tabela quando preciso."""
     config.CAMINHO_HISTORICO.parent.mkdir(parents=True, exist_ok=True)
     conexao = sqlite3.connect(config.CAMINHO_HISTORICO)
     conexao.row_factory = sqlite3.Row
+    if not _tabela_existe(conexao):
+        _apagar_modelos_orfaos()
     conexao.execute(CRIAR_TABELA)
     _atualizar_tabela(conexao)
     return conexao
@@ -220,15 +239,30 @@ def _chave_de_duplicata(linha: dict) -> tuple:
     )
 
 
+# O formato que cada coluna JSON precisa ter depois de aberta (as outras são dicionários).
+FORMATO_JSON = {"colunas": list, "etiquetas": list}
+COLUNAS_NUMERICAS = ["linhas", "tamanho_teste", "semente", "grupo_busca", "favorito"]
+
+
+def _eh_numero(valor: object) -> bool:
+    return isinstance(valor, int | float) and not isinstance(valor, bool)
+
+
 def _json_valido(linha: dict) -> bool:
-    """Confere se as colunas de lista e dicionário do backup são JSON de verdade."""
+    """Confere se uma linha do backup tem o formato certo (JSON do tipo esperado)."""
     try:
         for coluna in COLUNAS_JSON:
-            if coluna in linha:
-                json.loads(linha[coluna])
+            if coluna not in linha:
+                continue
+            conteudo = json.loads(linha[coluna])
+            if not isinstance(conteudo, FORMATO_JSON.get(coluna, dict)):
+                return False
+            if coluna in FORMATO_JSON and not all(isinstance(i, str) for i in conteudo):
+                return False
     except TypeError, ValueError:
         return False
-    return True
+    # Um número fora do lugar também quebraria a página do histórico.
+    return all(_eh_numero(linha[c]) for c in COLUNAS_NUMERICAS if c in linha)
 
 
 def importar_banco(conteudo: bytes) -> dict[str, int]:

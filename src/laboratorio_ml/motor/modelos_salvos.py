@@ -114,13 +114,27 @@ def _conferir_colunas(pacote: dict, tabela: pd.DataFrame) -> pd.DataFrame:
     return entradas
 
 
+def _calcular_previsao(pacote: dict, entradas: pd.DataFrame) -> tuple:
+    """Devolve a previsão e as probabilidades (None na regressão)."""
+    fluxo = pacote["fluxo"]
+    previsto = fluxo.predict(entradas)
+    if pacote["tipo_problema"] == CLASSIFICACAO:
+        return previsto, fluxo.predict_proba(entradas)
+    return previsto, None
+
+
 def prever(pacote: dict, tabela: pd.DataFrame) -> pd.DataFrame:
     """Devolve a tabela com a coluna "previsao" (e "probabilidade", na classificação)."""
     if tabela.empty:
         raise ErroLaboratorio("O arquivo não tem nenhuma linha.")
     entradas = preparar_colunas(_conferir_colunas(pacote, tabela))
-    fluxo = pacote["fluxo"]
-    previsto = fluxo.predict(entradas)
+    try:
+        previsto, probabilidades = _calcular_previsao(pacote, entradas)
+    except Exception as erro:  # dado estranho ou modelo de outra versão do scikit-learn
+        raise ErroLaboratorio(
+            "Não consegui fazer a previsão com este arquivo. Confira se as colunas "
+            "têm o mesmo tipo de valores do treino (ou treine e salve o modelo de novo)."
+        ) from erro
     resultado = tabela.copy()
     # Se o arquivo já tem uma coluna com este nome, a nossa não pode sobrescrevê-la.
     nome = COLUNA_PREVISAO
@@ -129,7 +143,6 @@ def prever(pacote: dict, tabela: pd.DataFrame) -> pd.DataFrame:
     if pacote["tipo_problema"] == CLASSIFICACAO:
         classes = np.array(pacote["classes"], dtype=object)
         resultado[nome] = classes[np.asarray(previsto, dtype=int)]
-        probabilidades = fluxo.predict_proba(entradas)
         nome_probabilidade = COLUNA_PROBABILIDADE
         while nome_probabilidade in resultado.columns:
             nome_probabilidade += "_modelo"

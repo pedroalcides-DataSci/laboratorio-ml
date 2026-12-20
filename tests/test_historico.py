@@ -297,3 +297,60 @@ def test_linha_com_json_quebrado_e_ignorada_e_as_outras_entram(tmp_path):
             )
     resultado = historico.importar_banco(caminho.read_bytes())
     assert resultado == {"novos": 1, "repetidos": 0, "ignorados": 1}
+
+
+@pytest.mark.parametrize(
+    "campo, valor",
+    [
+        ("etiquetas", "5"),
+        ("etiquetas", "[1, 2]"),
+        ("notas_teste", "null"),
+        ("notas_teste", "[1]"),
+        ("colunas", '"a"'),
+        ("favorito", "sim"),
+    ],
+)
+def test_backup_com_formato_errado_e_ignorado_e_o_historico_continua_abrindo(
+    tmp_path, campo, valor
+):
+    caminho = tmp_path / "formato_errado.db"
+    with closing(sqlite3.connect(caminho)) as conexao, conexao:
+        conexao.row_factory = sqlite3.Row
+        conexao.execute(historico.CRIAR_TABELA)
+        historico._atualizar_tabela(conexao)
+        base = {
+            **EXPERIMENTO,
+            "colunas": '["a"]',
+            "parametros": "{}",
+            "notas_treino": "{}",
+            "notas_teste": "{}",
+        }
+        for data, extra in [
+            ("2026-01-01 10:00:00", {campo: valor}),
+            ("2026-01-02 10:00:00", {}),
+        ]:
+            linha = base | {"data_hora": data} | extra
+            conexao.execute(historico._montar_insercao(list(linha)), linha)
+    resultado = historico.importar_banco(caminho.read_bytes())
+    assert resultado == {"novos": 1, "repetidos": 0, "ignorados": 1}
+    assert len(historico.listar_experimentos()) == 1
+    assert pagina_historico.listar_etiquetas(historico.listar_experimentos()) == []
+
+
+def test_banco_novo_apaga_modelos_de_um_historico_antigo(tmp_path):
+    pasta = tmp_path / "nova" / config.NOME_PASTA_MODELOS
+    pasta.mkdir(parents=True)
+    (pasta / "modelo_1.pkl").write_bytes(b"x")
+    (pasta / "leia-me.txt").write_text("fica")
+    historico.listar_experimentos()  # cria o banco novo
+    assert not (pasta / "modelo_1.pkl").exists()
+    assert (pasta / "leia-me.txt").exists()
+
+
+def test_banco_ja_existente_mantem_os_modelos_salvos(tmp_path):
+    historico.listar_experimentos()  # cria o banco
+    pasta = tmp_path / "nova" / config.NOME_PASTA_MODELOS
+    pasta.mkdir()
+    (pasta / "modelo_1.pkl").write_bytes(b"x")
+    historico.listar_experimentos()
+    assert (pasta / "modelo_1.pkl").exists()

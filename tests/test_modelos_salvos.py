@@ -146,3 +146,15 @@ def test_a_ordem_das_colunas_do_arquivo_novo_nao_importa():
         modelos_salvos.prever(pacote, embaralhada)["previsao"].tolist()
         == normal["previsao"].tolist()
     )
+
+
+def test_erro_inesperado_na_previsao_vira_mensagem_clara():
+    tabela, pacote = treinar_e_salvar(IRIS, CLASSIFICACAO)
+
+    class FluxoQuebrado:
+        def predict(self, entradas):
+            raise ValueError("coisa estranha por dentro do scikit-learn")
+
+    pacote["fluxo"] = FluxoQuebrado()
+    with pytest.raises(ErroLaboratorio, match="Não consegui fazer a previsão"):
+        modelos_salvos.prever(pacote, tabela.drop(columns="alvo").head(3))
