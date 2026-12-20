@@ -541,3 +541,32 @@ def test_repetir_uma_tentativa_da_busca_volta_ao_treino_unico_sem_validacao(tela
         nova.slider(key="Árvore de decisão_profundidade_maxima").value
         == (melhor["parametros"]["profundidade_maxima"])
     )
+
+
+def test_curva_de_aprendizado_so_aparece_quando_pedida(tela):
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    antes = contar_graficos(tela)
+    tela.button(key="curva").click().run()
+    assert not tela.exception
+    assert not tela.error
+    assert contar_graficos(tela) == antes + 1
+    assert any("Nota: acurácia" in c.value for c in tela.caption)
+
+
+def test_curva_some_quando_treina_de_novo(tela):
+    tela.button(key="treinar").click().run()
+    tela.button(key="curva").click().run()
+    assert "curva_aprendizado" in tela.session_state
+    tela.button(key="treinar").click().run()
+    assert "curva_aprendizado" not in tela.session_state
+
+
+def test_curva_com_erro_mostra_mensagem_e_nao_quebra(tela):
+    tela.selectbox(key="modelo").select("KNN (vizinhos mais próximos)").run()
+    tela.slider(key="KNN (vizinhos mais próximos)_vizinhos").set_value(50).run()
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    tela.button(key="curva").click().run()
+    assert not tela.exception
+    assert any("vizinhos" in e.value for e in tela.error)

@@ -219,6 +219,57 @@ def criar_grafico_busca(
     return (referencia + pontos + linha).properties(height=240)
 
 
+def criar_grafico_curva_aprendizado(
+    curva: pd.DataFrame, nome_medida: str
+) -> alt.LayerChart:
+    """Nota no treino e na validação por quantidade de exemplos, com faixa de variação."""
+    paleta = CATEGORIAS_ESCURO if st.context.theme.type == "dark" else CATEGORIAS_CLARO
+    partes = [
+        pd.DataFrame(
+            {
+                "Exemplos": curva["Exemplos de treino"],
+                "Linha": serie,
+                "Nota": curva[serie],
+                "Inicio": curva[serie] - curva[f"{serie} (desvio)"],
+                "Fim": curva[serie] + curva[f"{serie} (desvio)"],
+            }
+        )
+        for serie in ("Treino", "Validação")
+    ]
+    tabela = pd.concat(partes, ignore_index=True)
+    cor = alt.Color(
+        "Linha:N",
+        scale=alt.Scale(domain=["Treino", "Validação"], range=paleta[:2]),
+        legend=alt.Legend(title=None, orient="bottom"),
+    )
+    x = alt.X("Exemplos:Q", title="Exemplos de treino")
+    faixa = (
+        alt.Chart(tabela)
+        .mark_area(opacity=0.18)
+        .encode(
+            x=x,
+            y=alt.Y("Inicio:Q", title=nome_medida, scale=alt.Scale(zero=False)),
+            y2="Fim:Q",
+            color=cor,
+        )
+    )
+    linhas = (
+        alt.Chart(tabela)
+        .mark_line(point=True, strokeWidth=2.5)
+        .encode(
+            x=x,
+            y=alt.Y("Nota:Q", scale=alt.Scale(zero=False)),
+            color=cor,
+            tooltip=[
+                "Linha:N",
+                "Exemplos:Q",
+                alt.Tooltip("Nota:Q", format=".3f"),
+            ],
+        )
+    )
+    return (faixa + linhas).properties(height=300)
+
+
 def criar_grafico_roc(curva: pd.DataFrame) -> alt.LayerChart:
     """Uma linha por classe. Quanto mais perto do canto de cima à esquerda, melhor."""
     cores = _escolher_cores()

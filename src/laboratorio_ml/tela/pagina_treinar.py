@@ -152,6 +152,9 @@ def _treinar_e_salvar(
         }
     )
     st.session_state["resultado"] = resultado
+    # Guarda o que a curva de aprendizado precisa e esquece a curva do treino anterior.
+    st.session_state["base_curva"] = (tabela, escolhas)
+    st.session_state.pop("curva_aprendizado", None)
     st.session_state["titulo_resultado"] = (
         f"Experimento {numero}: {escolhas['modelo']} em {nome_dados}"
     )
@@ -272,6 +275,38 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
         st.dataframe(detalhes)
         if not resultado["importancia"].empty:
             st.dataframe(resultado["importancia"].rename("Importância"))
+    _mostrar_curva_de_aprendizado(resultado["tipo_problema"])
+
+
+def _mostrar_curva_de_aprendizado(tipo_problema: str) -> None:
+    """Botão e gráfico da curva de aprendizado (só calcula quando a pessoa pede)."""
+    tabela, escolhas = st.session_state["base_curva"]
+    st.markdown("**Curva de aprendizado**")
+    st.caption(
+        "Mostra se mais dados ajudariam. É lenta (treina o modelo 25 vezes), por isso "
+        "só calcula quando você pedir."
+    )
+    if st.button("Calcular curva de aprendizado", key="curva"):
+        sem_teste = {k: v for k, v in escolhas.items() if k != "tamanho_teste"}
+        try:
+            with st.spinner("Calculando a curva..."):
+                st.session_state["curva_aprendizado"] = (
+                    validacao.calcular_curva_aprendizado(tabela, **sem_teste)
+                )
+        except dados.ErroLaboratorio as erro:
+            st.session_state.pop("curva_aprendizado", None)
+            st.error(str(erro))
+    curva = st.session_state.get("curva_aprendizado")
+    if curva is None:
+        return
+    medida = treino.MEDIDA_DA_IMPORTANCIA[tipo_problema][1]
+    esquerda, _ = st.columns(2)
+    with esquerda:
+        st.altair_chart(graficos.criar_grafico_curva_aprendizado(curva, medida))
+    st.caption(
+        f"Nota: {medida}. A faixa clara é o quanto a nota varia entre as dobras. "
+        + " ".join(validacao.interpretar_curva(curva))
+    )
 
 
 def _mostrar_repeticao_esperando(pendente: dict, mensagem: str) -> None:
@@ -462,6 +497,7 @@ def _mostrar_escolhas() -> None:
         ):
             repeticao.cancelar_repeticao()
             st.session_state.pop("resultado", None)
+            st.session_state.pop("curva_aprendizado", None)
             busca_na_tela.buscar_e_salvar(
                 nome_dados,
                 dados.calcular_impressao_digital(tabela),
@@ -485,8 +521,8 @@ def mostrar() -> None:
         _mostrar_escolhas()
     except dados.ErroLaboratorio as erro:
         # Sem isto, o resultado do treino anterior pareceria ser deste.
-        st.session_state.pop("resultado", None)
-        st.session_state.pop("busca", None)
+        for chave in ("resultado", "busca", "curva_aprendizado"):
+            st.session_state.pop(chave, None)
         st.error(str(erro))
     if "busca" in st.session_state:
         busca_na_tela.mostrar_resultado(st.session_state["busca"])

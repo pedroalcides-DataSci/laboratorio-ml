@@ -1,12 +1,21 @@
 """Validação cruzada: treina várias vezes com divisões diferentes dos dados."""
 
+import warnings
+
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import RepeatedKFold, RepeatedStratifiedKFold
+from sklearn.model_selection import (
+    KFold,
+    RepeatedKFold,
+    RepeatedStratifiedKFold,
+    StratifiedKFold,
+    learning_curve,
+)
 
 from laboratorio_ml.motor.dados import CLASSIFICACAO, ErroLaboratorio
 from laboratorio_ml.motor.modelos import REFERENCIA, validar_parametros
 from laboratorio_ml.motor.treino import (
+    MEDIDA_DA_IMPORTANCIA,
     calcular_notas,
     criar_fluxo,
     preparar_dados,
@@ -15,6 +24,7 @@ from laboratorio_ml.motor.treino import (
 
 DOBRAS_PADRAO = 5
 MINIMO_DOBRAS = 2
+TAMANHOS_DA_CURVA = np.linspace(0.2, 1.0, 5)  # fração dos dados de treino usada
 
 
 def _escolher_dobras(
@@ -119,3 +129,97 @@ def validar_em_dobras(
         "notas_modelo": _resumir(notas_modelo),
         "notas_referencia": _resumir(notas_chute),
     }
+
+
+def calcular_curva_aprendizado(
+    tabela: pd.DataFrame,
+    alvo: str,
+    colunas: list[str],
+    tipo_problema: str,
+    modelo: str,
+    parametros: dict,
+    semente: int,
+    preparacao: dict | None = None,
+) -> pd.DataFrame:
+    """Mede a nota do modelo com 20%, 40%... 100% dos dados de treino.
+
+    Devolve uma linha por tamanho, com a nota no treino e na validação (média e
+    desvio entre as dobras). A nota é a acurácia (classificação) ou o R² (regressão).
+    """
+    entradas, saidas, classes, _ = preparar_dados(tabela, alvo, colunas, tipo_problema)
+    if tipo_problema == CLASSIFICACAO:
+        validar_classes(saidas, classes)
+    dobras = _escolher_dobras(saidas, tipo_problema)
+    if dobras < MINIMO_DOBRAS:
+        raise ErroLaboratorio("Poucos exemplos para calcular a curva de aprendizado.")
+    # O menor treino da curva precisa dar para o modelo (ex.: vizinhos do KNN).
+    menor_treino = int(TAMANHOS_DA_CURVA[0] * len(saidas) * (dobras - 1) / dobras)
+    validar_parametros(modelo, parametros, menor_treino)
+
+    divisor_classe = StratifiedKFold if tipo_problema == CLASSIFICACAO else KFold
+    medida = MEDIDA_DA_IMPORTANCIA[tipo_problema][0]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # fitting com poucos dados avisa à toa
+        tamanhos, notas_treino, notas_validacao = learning_curve(
+            criar_fluxo(
+                entradas, modelo, tipo_problema, parametros, semente, preparacao
+            ),
+            entradas,
+            saidas,
+            train_sizes=TAMANHOS_DA_CURVA,
+            cv=divisor_classe(n_splits=dobras, shuffle=True, random_state=semente),
+            scoring=medida,
+            shuffle=True,
+            random_state=semente,
+            error_score=np.nan,
+        )
+    curva = pd.DataFrame(
+        {
+            "Exemplos de treino": tamanhos,
+            "Treino": notas_treino.mean(axis=1),
+            "Treino (desvio)": notas_treino.std(axis=1),
+            "Validação": notas_validacao.mean(axis=1),
+            "Validação (desvio)": notas_validacao.std(axis=1),
+        }
+    )
+    # Com poucos exemplos, um tamanho pequeno pode perder uma classe e falhar.
+    curva = curva.dropna().reset_index(drop=True)
+    if len(curva) < MINIMO_DOBRAS:
+        raise ErroLaboratorio(
+            "Não deu para calcular a curva: poucos dados para treinar com "
+            "tamanhos diferentes."
+        )
+    return curva
+
+
+def interpretar_curva(curva: pd.DataFrame) -> list[str]:
+    """Frases simples sobre o que a curva mostra (distância entre as linhas e tendência)."""
+    ultima = curva.iloc[-1]
+    distancia = ultima["Treino"] - ultima["Validação"]
+    frases = []
+    if distancia > 0.1:
+        frases.append(
+            "As linhas estão distantes: o modelo vai muito melhor no treino do que na "
+            "validação, sinal de que decorou os exemplos (sobreajuste). Mais dados, ou "
+            "um modelo mais simples, costumam ajudar."
+        )
+    elif ultima["Validação"] < 0.7:
+        frases.append(
+            "As linhas estão juntas, mas baixas: o modelo talvez seja simples demais "
+            "para estes dados. Um modelo mais forte ou mais colunas podem ajudar."
+        )
+    else:
+        frases.append("As linhas estão juntas e altas: o modelo generaliza bem.")
+    if len(curva) >= 2:
+        ganho = ultima["Validação"] - curva.iloc[-2]["Validação"]
+        if ganho > 0.01:
+            frases.append(
+                "A linha de validação ainda sobe no fim: com mais dados, a nota "
+                "provavelmente melhoraria."
+            )
+        else:
+            frases.append(
+                "A linha de validação já parou de subir: juntar mais dados parecidos "
+                "deve ajudar pouco."
+            )
+    return frases

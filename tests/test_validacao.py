@@ -3,7 +3,11 @@ import pytest
 
 from laboratorio_ml.motor import dados, modelos
 from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
-from laboratorio_ml.motor.validacao import validar_cruzado
+from laboratorio_ml.motor.validacao import (
+    calcular_curva_aprendizado,
+    interpretar_curva,
+    validar_cruzado,
+)
 
 
 def validar(tabela, tipo, modelo=modelos.RANDOM_FOREST, repeticoes=1):
@@ -60,3 +64,61 @@ def test_classe_impossivel_de_dividir_gera_mensagem_clara(alvo, trecho):
     tabela = pd.DataFrame({"x": range(20), "alvo": alvo})
     with pytest.raises(ErroLaboratorio, match=trecho):
         validar(tabela, CLASSIFICACAO)
+
+
+def calcular_curva(tabela, tipo, modelo=modelos.ARVORE_DECISAO, **mudancas):
+    colunas = [c for c in tabela.columns if c != "alvo"]
+    parametros = modelos.parametros_padrao(modelo) | mudancas
+    return calcular_curva_aprendizado(
+        tabela, "alvo", colunas, tipo, modelo, parametros, 42
+    )
+
+
+def test_curva_de_aprendizado_tem_cinco_tamanhos_crescentes_e_notas():
+    # O Iris vem ordenado por espécie: sem embaralhar, os primeiros treinos teriam 1 classe.
+    tabela = dados.carregar_exemplo("Iris (espécies de flores)")
+    curva = calcular_curva(tabela, CLASSIFICACAO)
+    assert len(curva) == 5
+    assert curva["Exemplos de treino"].is_monotonic_increasing
+    assert curva["Exemplos de treino"].iloc[-1] == 120  # 4/5 de 150 (5 dobras)
+    assert curva["Treino"].iloc[-1] == pytest.approx(1.0)
+    assert curva["Validação"].iloc[-1] > 0.85
+    assert curva["Validação"].iloc[0] <= curva["Validação"].iloc[-1]
+
+
+def test_curva_de_regressao_usa_r2():
+    tabela = dados.carregar_exemplo("Inventados (make_friedman1)").head(200)
+    curva = calcular_curva(tabela, REGRESSAO, modelos.KNN, vizinhos=5)
+    assert curva["Validação"].iloc[-1] > 0.3
+
+
+def test_curva_com_knn_pedindo_mais_vizinhos_que_o_menor_treino_gera_erro():
+    tabela = dados.carregar_exemplo("Iris (espécies de flores)")
+    with pytest.raises(ErroLaboratorio, match="vizinhos"):
+        calcular_curva(tabela, CLASSIFICACAO, modelos.KNN, vizinhos=50)
+
+
+def test_curva_com_poucos_dados_ou_classe_impossivel_gera_erro_claro():
+    tabela = pd.DataFrame({"x": range(20), "alvo": ["a"] * 19 + ["b"]})
+    with pytest.raises(ErroLaboratorio, match="só aparece 1 vez"):
+        calcular_curva(tabela, CLASSIFICACAO)
+
+
+def curva_de(treino, validacao):
+    return pd.DataFrame({"Treino": treino, "Validação": validacao})
+
+
+def test_interpretacao_sobreajuste_simples_demais_e_boa():
+    sobreajuste = curva_de([1.0, 1.0], [0.7, 0.72])
+    assert "decorou" in interpretar_curva(sobreajuste)[0]
+    simples = curva_de([0.6, 0.6], [0.55, 0.56])
+    assert "simples demais" in interpretar_curva(simples)[0]
+    boa = curva_de([0.95, 0.95], [0.9, 0.92])
+    assert "generaliza bem" in interpretar_curva(boa)[0]
+
+
+def test_interpretacao_diz_se_a_validacao_ainda_sobe():
+    sobe = interpretar_curva(curva_de([1.0, 1.0], [0.6, 0.8]))
+    assert "ainda sobe" in sobe[1]
+    parou = interpretar_curva(curva_de([1.0, 1.0], [0.8, 0.8]))
+    assert "parou de subir" in parou[1]

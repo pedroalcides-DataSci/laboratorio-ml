@@ -20,6 +20,7 @@ A tela abre no navegador. Para fechar, aperte `Ctrl+C` no terminal.
   - **Modelos:** Random Forest, XGBoost, árvore de decisão, linear (logística ou Ridge) e KNN (vizinhos mais próximos), além do chute.
   - **Gráficos:** matriz de confusão, importância das colunas (por embaralhamento: quanto a nota cai quando uma coluna é embaralhada, igual para todos os modelos) e curva ROC na classificação. Se o modelo não terminar de se ajustar, aparece um aviso.
   - **Busca de parâmetros:** escolha "Busca de parâmetros", marque quais parâmetros variar e a faixa de cada um. O app testa todas as combinações (no máximo 30) e mostra um ranking e um gráfico. A escolha usa validação cruzada só nos dados de treino; a nota do teste fica guardada só para conferir (escolher olhando o teste faria o teste "viciar"). Cada tentativa vira um experimento no histórico, com o número da busca.
+  - **Curva de aprendizado:** depois de um treino, o botão "Calcular curva de aprendizado" mostra a nota com 20%, 40%... 100% dos dados. Serve para saber se o modelo decorou os exemplos ou se mais dados ajudariam. É lenta, por isso só calcula quando você pedir.
 - **Histórico:** veja todos os treinos já feitos, com notas e parâmetros. Eles ficam em `dados/processados/historico.db`, só no seu computador.
   - **Filtro "Busca":** mostra só os treinos únicos ou só as tentativas de uma busca.
   - **Comparar:** marque 2 ou mais linhas da tabela para ver um gráfico das notas e as escolhas lado a lado (o que difere fica em laranja).
