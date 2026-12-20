@@ -14,7 +14,7 @@ def test_carregar_exemplo_tem_alvo_e_tipo_certo(nome):
         else dados.CLASSIFICACAO
     )
     assert len(tabela) > 100
-    assert dados.sugerir_tipo_problema(tabela["alvo"]) == esperado
+    assert dados.sugerir_tipo_problema(tabela.iloc[:, -1]) == esperado
 
 
 def test_ler_csv_brasileiro():
@@ -93,8 +93,8 @@ def test_impressao_digital_muda_quando_um_valor_muda():
 def test_todo_exemplo_tem_descricao_e_alvo_na_ultima_coluna(nome):
     tabela = dados.carregar_exemplo(nome)
     assert dados.DESCRICOES[nome]
-    assert tabela.columns[-1] == "alvo"
-    assert tabela["alvo"].notna().all()
+    assert tabela.columns[-1] not in {"alvo", "target"}  # nome que diz o que é
+    assert tabela.iloc[:, -1].notna().all()
     assert set(dados.DESCRICOES) == set(dados.EXEMPLOS)
 
 
@@ -107,13 +107,14 @@ def test_exemplo_e_sempre_o_mesmo_para_o_historico_reconhecer(nome):
 @pytest.mark.parametrize("nome", dados.EXEMPLOS)
 def test_exemplo_ensina_algo_modelos_ganham_do_chute(nome):
     tabela = dados.carregar_exemplo(nome)
-    tipo = dados.sugerir_tipo_problema(tabela["alvo"])
+    alvo = tabela.columns[-1]
+    tipo = dados.sugerir_tipo_problema(tabela[alvo])
     nota = "Acurácia" if tipo == dados.CLASSIFICACAO else "R²"
-    colunas = dados.sugerir_colunas(tabela, "alvo")
+    colunas = dados.sugerir_colunas(tabela, alvo)
     for modelo in (modelos.XGBOOST, modelos.KNN):
         resultado = treino.treinar_modelo(
             tabela,
-            "alvo",
+            alvo,
             colunas,
             tipo,
             modelo,
@@ -129,9 +130,9 @@ def test_exemplos_de_demanda_tem_texto_e_vazios_para_treinar_a_preparacao():
     lojas = dados.carregar_exemplo("Demanda alta ou baixa (dias de uma loja)")
     assert lojas["dia_da_semana"].nunique() == 7
     assert 0 < lojas["clientes_mil"].isna().sum() < len(lojas) * 0.1
-    assert set(lojas["alvo"]) == {"alta", "baixa"}
+    assert set(lojas["demanda"]) == {"alta", "baixa"}
     sorvete = dados.carregar_exemplo("Demanda de sorvete (vendas por dia)")
-    assert (sorvete["alvo"] >= 0).all()
+    assert (sorvete["vendas"] >= 0).all()
     assert set(sorvete["estacao"]) == {"verão", "outono", "inverno", "primavera"}
 
 
@@ -177,5 +178,29 @@ def test_alvo_nunca_e_considerado_copia_de_si_mesmo():
 @pytest.mark.parametrize("nome", list(dados.EXEMPLOS))
 def test_nenhum_exemplo_tem_coluna_que_pareca_copia_do_alvo(nome):
     tabela = dados.carregar_exemplo(nome)
-    colunas = [c for c in tabela.columns if c != "alvo"]
-    assert dados.achar_colunas_copia_do_alvo(tabela, "alvo", colunas) == []
+    alvo = tabela.columns[-1]
+    colunas = [c for c in tabela.columns if c != alvo]
+    assert dados.achar_colunas_copia_do_alvo(tabela, alvo, colunas) == []
+
+
+def test_exemplos_nao_tem_coluna_chamada_alvo_e_os_nomes_sao_diferentes():
+    ultimas = [dados.carregar_exemplo(nome).columns[-1] for nome in dados.EXEMPLOS]
+    assert "alvo" not in ultimas
+    assert len(set(ultimas)) == len(ultimas)
+
+
+def test_experimento_antigo_de_exemplo_troca_o_nome_alvo_pelo_novo():
+    tabela = dados.carregar_exemplo("Wine (tipos de vinho)")
+    antigo = {"dados": "Wine (tipos de vinho)", "alvo": "alvo", "colunas": ["ash"]}
+    assert dados.traduzir_nome_antigo_do_alvo(antigo, tabela)["alvo"] == "tipo_de_vinho"
+    outro = {
+        "dados": "Wine (tipos de vinho)",
+        "alvo": "ash",
+        "colunas": ["alvo", "hue"],
+    }
+    assert dados.traduzir_nome_antigo_do_alvo(outro, tabela)["colunas"] == [
+        "tipo_de_vinho",
+        "hue",
+    ]
+    csv = {"dados": "casas.csv", "alvo": "alvo", "colunas": []}
+    assert dados.traduzir_nome_antigo_do_alvo(csv, tabela) == csv

@@ -2,9 +2,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from laboratorio_ml.motor import dados, modelos, preparacao
+from laboratorio_ml.motor import modelos, preparacao
 from laboratorio_ml.motor.dados import CLASSIFICACAO
 from laboratorio_ml.motor.treino import treinar_modelo
+from tests.apoio import exemplo_com_alvo
 
 COMBINACOES = [
     {"numeros_vazios": vazios, "escala": escala, "textos": textos}
@@ -96,7 +97,7 @@ def test_todas_as_combinacoes_treinam_uma_tabela_baguncada(escolha):
 
 
 def test_sem_escolher_a_preparacao_usa_o_padrao_novo():
-    tabela = dados.carregar_exemplo("Iris (espécies de flores)")
+    tabela = exemplo_com_alvo("Iris (espécies de flores)")
     colunas = [c for c in tabela.columns if c != "alvo"]
     parametros = modelos.parametros_padrao(modelos.RANDOM_FOREST) | {
         "numero_arvores": 10

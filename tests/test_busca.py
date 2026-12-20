@@ -1,13 +1,14 @@
 import pytest
 
-from laboratorio_ml.motor import busca, dados, modelos
+from laboratorio_ml.motor import busca, modelos
 from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
+from tests.apoio import exemplo_com_alvo
 
 IRIS = "Iris (espécies de flores)"
 
 
 def escolhas_do_iris(modelo=modelos.ARVORE_DECISAO):
-    tabela = dados.carregar_exemplo(IRIS)
+    tabela = exemplo_com_alvo(IRIS)
     return tabela, {
         "alvo": "alvo",
         "colunas": [c for c in tabela.columns if c != "alvo"],
@@ -87,7 +88,7 @@ def test_a_validacao_da_busca_nao_olha_o_teste():
 
 
 def test_busca_em_regressao_ordena_pelo_menor_erro():
-    tabela = dados.carregar_exemplo("Inventados (make_friedman1)").head(150)
+    tabela = exemplo_com_alvo("Inventados (make_friedman1)").head(150)
     escolhas = {
         "alvo": "alvo",
         "colunas": [c for c in tabela.columns if c != "alvo"],

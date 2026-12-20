@@ -2,9 +2,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from laboratorio_ml.motor import dados, modelos, preparacao, treino
+from laboratorio_ml.motor import modelos, preparacao, treino
 from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
 from laboratorio_ml.motor.treino import treinar_modelo
+from tests.apoio import exemplo_com_alvo
 
 MODELOS = [modelos.RANDOM_FOREST, modelos.XGBOOST]
 
@@ -35,7 +36,7 @@ def criar_tabela_baguncada(linhas=60):
 
 @pytest.mark.parametrize("modelo", MODELOS)
 def test_classificacao_acerta_o_iris(modelo):
-    tabela = dados.carregar_exemplo("Iris (espécies de flores)")
+    tabela = exemplo_com_alvo("Iris (espécies de flores)")
     resultado = treinar(tabela, CLASSIFICACAO, modelo)
     assert resultado["notas_teste"]["Acurácia"] > 0.85
     assert resultado["matriz_confusao"].to_numpy().sum() == 30
@@ -48,7 +49,7 @@ def test_classificacao_acerta_o_iris(modelo):
 
 @pytest.mark.parametrize("modelo", MODELOS)
 def test_regressao_aprende_os_dados_inventados(modelo):
-    tabela = dados.carregar_exemplo("Inventados (make_friedman1)")
+    tabela = exemplo_com_alvo("Inventados (make_friedman1)")
     resultado = treinar(tabela, REGRESSAO, modelo)
     assert resultado["notas_teste"]["R²"] > 0.6
     assert len(resultado["previsoes"]) == 200
@@ -86,7 +87,7 @@ def test_classes_numericas_que_nao_comecam_em_zero(modelo):
 
 
 def test_mesma_semente_repete_o_resultado():
-    tabela = dados.carregar_exemplo("Demanda de sorvete (vendas por dia)")
+    tabela = exemplo_com_alvo("Demanda de sorvete (vendas por dia)")
     primeiro, segundo = (treinar(tabela, REGRESSAO) for _ in range(2))
     assert primeiro["notas_teste"] == pytest.approx(segundo["notas_teste"])
 
@@ -125,7 +126,7 @@ def test_chute_de_classificacao_acerta_so_a_classe_mais_comum():
 
 
 def test_chute_de_regressao_preve_a_media_e_tem_r2_proximo_de_zero():
-    tabela = dados.carregar_exemplo("Inventados (make_friedman1)")
+    tabela = exemplo_com_alvo("Inventados (make_friedman1)")
     resultado = treinar(tabela, REGRESSAO, modelos.REFERENCIA)
     assert abs(resultado["notas_teste"]["R²"]) < 0.05
     assert resultado["previsoes"]["Previsto"].nunique() == 1
@@ -133,7 +134,7 @@ def test_chute_de_regressao_preve_a_media_e_tem_r2_proximo_de_zero():
 
 @pytest.mark.parametrize("modelo", MODELOS)
 def test_modelo_de_verdade_ganha_do_chute_e_guarda_as_notas_dele(modelo):
-    tabela = dados.carregar_exemplo("Iris (espécies de flores)")
+    tabela = exemplo_com_alvo("Iris (espécies de flores)")
     resultado = treinar(tabela, CLASSIFICACAO, modelo)
     assert resultado["notas_referencia"]["Acurácia"] == pytest.approx(1 / 3)
     assert (
@@ -142,7 +143,7 @@ def test_modelo_de_verdade_ganha_do_chute_e_guarda_as_notas_dele(modelo):
 
 
 def test_notas_do_chute_usam_o_mesmo_teste_do_modelo():
-    tabela = dados.carregar_exemplo("Demanda de sorvete (vendas por dia)")
+    tabela = exemplo_com_alvo("Demanda de sorvete (vendas por dia)")
     modelo = treinar(tabela, REGRESSAO)
     so_chute = treinar(tabela, REGRESSAO, modelos.REFERENCIA)
     assert modelo["notas_referencia"] == pytest.approx(so_chute["notas_teste"])
@@ -154,7 +155,7 @@ NOVOS_MODELOS = [modelos.ARVORE_DECISAO, modelos.LINEAR, modelos.KNN]
 
 @pytest.mark.parametrize("modelo", NOVOS_MODELOS)
 def test_novos_modelos_acertam_o_iris_e_ganham_do_chute(modelo):
-    tabela = dados.carregar_exemplo("Iris (espécies de flores)")
+    tabela = exemplo_com_alvo("Iris (espécies de flores)")
     resultado = treinar(tabela, CLASSIFICACAO, modelo)
     assert resultado["notas_teste"]["Acurácia"] > 0.85
     assert (
@@ -165,7 +166,7 @@ def test_novos_modelos_acertam_o_iris_e_ganham_do_chute(modelo):
 
 @pytest.mark.parametrize("modelo", NOVOS_MODELOS)
 def test_novos_modelos_fazem_regressao(modelo):
-    tabela = dados.carregar_exemplo("Demanda de sorvete (vendas por dia)")
+    tabela = exemplo_com_alvo("Demanda de sorvete (vendas por dia)")
     resultado = treinar(tabela, REGRESSAO, modelo)
     assert set(resultado["notas_teste"]) == {"MAE", "RMSE", "R²"}
     assert len(resultado["previsoes"]) == 146  # 20% de 730
@@ -178,7 +179,7 @@ def test_novos_modelos_aceitam_tabela_baguncada(modelo):
 
 
 def test_escala_dos_numeros_melhora_muito_o_knn_no_vinho():
-    tabela = dados.carregar_exemplo("Wine (tipos de vinho)")
+    tabela = exemplo_com_alvo("Wine (tipos de vinho)")
     colunas = [c for c in tabela.columns if c != "alvo"]
     parametros = modelos.parametros_padrao(modelos.KNN)
 
@@ -210,7 +211,7 @@ def test_knn_com_mais_vizinhos_do_que_linhas_de_treino_gera_mensagem_clara():
 
 
 def test_modelo_linear_que_nao_converge_avisa_em_vez_de_calar():
-    tabela = dados.carregar_exemplo("Wine (tipos de vinho)")
+    tabela = exemplo_com_alvo("Wine (tipos de vinho)")
     colunas = [c for c in tabela.columns if c != "alvo"]
     parametros = modelos.parametros_padrao(modelos.LINEAR)
     sem_escala = preparacao.PADRAO_NOVO | {"escala": "nenhuma"}
@@ -261,32 +262,32 @@ def test_importancia_por_permutacao_acha_a_coluna_que_importa_em_qualquer_modelo
 
 
 def test_importancia_diz_qual_nota_esta_caindo():
-    tabela = dados.carregar_exemplo("Iris (espécies de flores)")
+    tabela = exemplo_com_alvo("Iris (espécies de flores)")
     assert treinar(tabela, CLASSIFICACAO)["medida_importancia"] == "acurácia"
-    tabela = dados.carregar_exemplo("Demanda de sorvete (vendas por dia)")
+    tabela = exemplo_com_alvo("Demanda de sorvete (vendas por dia)")
     assert treinar(tabela, REGRESSAO)["medida_importancia"] == "R²"
 
 
 def test_importancia_repete_com_a_mesma_semente():
-    tabela = dados.carregar_exemplo("Demanda de sorvete (vendas por dia)")
+    tabela = exemplo_com_alvo("Demanda de sorvete (vendas por dia)")
     primeiro, segundo = (treinar(tabela, REGRESSAO)["importancia"] for _ in range(2))
     pd.testing.assert_series_equal(primeiro, segundo)
 
 
 def test_importancia_usa_amostra_quando_o_teste_e_grande(monkeypatch):
     monkeypatch.setattr(treino, "MAXIMO_LINHAS_IMPORTANCIA", 20)
-    tabela = dados.carregar_exemplo("Inventados (make_friedman1)")
+    tabela = exemplo_com_alvo("Inventados (make_friedman1)")
     importancia = treinar(tabela, REGRESSAO)["importancia"]
     assert len(importancia) == 10
 
 
 def test_chute_nao_tem_ranking_de_colunas():
-    tabela = dados.carregar_exemplo("Iris (espécies de flores)")
+    tabela = exemplo_com_alvo("Iris (espécies de flores)")
     assert treinar(tabela, CLASSIFICACAO, modelos.REFERENCIA)["importancia"].empty
 
 
 def test_roc_com_duas_classes_tem_uma_curva_e_auc_alto():
-    tabela = dados.carregar_exemplo("Demanda alta ou baixa (dias de uma loja)")
+    tabela = exemplo_com_alvo("Demanda alta ou baixa (dias de uma loja)")
     curva = treinar(tabela, CLASSIFICACAO)["curva_roc"]
     assert curva["Classe"].nunique() == 1
     assert curva["AUC"].iloc[0] > 0.8
@@ -303,18 +304,18 @@ def test_roc_com_duas_classes_tem_uma_curva_e_auc_alto():
 
 @pytest.mark.parametrize("modelo", [*MODELOS, *NOVOS_MODELOS])
 def test_roc_com_tres_classes_tem_uma_curva_por_classe(modelo):
-    tabela = dados.carregar_exemplo("Iris (espécies de flores)")
+    tabela = exemplo_com_alvo("Iris (espécies de flores)")
     curva = treinar(tabela, CLASSIFICACAO, modelo)["curva_roc"]
     assert curva["Classe"].unique().tolist() == ["setosa", "versicolor", "virginica"]
     assert (curva.groupby("Classe")["AUC"].first() > 0.9).all()
 
 
 def test_roc_do_chute_fica_na_diagonal():
-    tabela = dados.carregar_exemplo("Demanda alta ou baixa (dias de uma loja)")
+    tabela = exemplo_com_alvo("Demanda alta ou baixa (dias de uma loja)")
     curva = treinar(tabela, CLASSIFICACAO, modelos.REFERENCIA)["curva_roc"]
     assert curva["AUC"].iloc[0] == pytest.approx(0.5)
 
 
 def test_regressao_nao_tem_curva_roc():
-    tabela = dados.carregar_exemplo("Demanda de sorvete (vendas por dia)")
+    tabela = exemplo_com_alvo("Demanda de sorvete (vendas por dia)")
     assert "curva_roc" not in treinar(tabela, REGRESSAO)

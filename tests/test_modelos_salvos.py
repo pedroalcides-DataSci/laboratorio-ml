@@ -2,8 +2,9 @@ import numpy as np
 import pytest
 
 from laboratorio_ml import config
-from laboratorio_ml.motor import dados, modelos, modelos_salvos, treino
+from laboratorio_ml.motor import modelos, modelos_salvos, treino
 from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
+from tests.apoio import exemplo_com_alvo
 
 IRIS = "Iris (espécies de flores)"
 LOJAS = "Demanda alta ou baixa (dias de uma loja)"
@@ -16,7 +17,7 @@ def usar_pasta_temporaria(tmp_path, monkeypatch):
 
 
 def treinar_e_salvar(nome_exemplo, tipo, modelo=modelos.ARVORE_DECISAO, numero=1):
-    tabela = dados.carregar_exemplo(nome_exemplo)
+    tabela = exemplo_com_alvo(nome_exemplo)
     colunas = [c for c in tabela.columns if c != "alvo"]
     escolhas = {
         "alvo": "alvo",

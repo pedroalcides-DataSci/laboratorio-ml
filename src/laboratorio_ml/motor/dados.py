@@ -12,7 +12,9 @@ CLASSIFICACAO = "Classificação"
 REGRESSAO = "Regressão"
 TIPOS_PROBLEMA = [CLASSIFICACAO, REGRESSAO]
 
-COLUNA_ALVO_EXEMPLOS = "alvo"
+# Nome da coluna a prever de cada exemplo (antes todas se chamavam "alvo", o que
+# confundia: parecia uma coluna comum que podia entrar no treino).
+NOME_ANTIGO_DO_ALVO = "alvo"
 MAXIMO_VALORES_CLASSIFICACAO = 10
 MAXIMO_VALORES_COLUNA_TEXTO = 20
 CORRELACAO_COPIA_DO_ALVO = 0.98
@@ -23,20 +25,22 @@ class ErroLaboratorio(Exception):
     """Problema esperado, com uma mensagem que pode ser mostrada na tela."""
 
 
-def _montar_exemplo_classificacao(dados_sklearn) -> pd.DataFrame:
+def _montar_exemplo_classificacao(dados_sklearn, nome_do_alvo: str) -> pd.DataFrame:
     """Junta as colunas e troca os códigos do alvo pelos nomes das classes."""
     tabela = dados_sklearn.data.copy()
     nomes = [str(nome) for nome in dados_sklearn.target_names]
-    tabela[COLUNA_ALVO_EXEMPLOS] = [nomes[codigo] for codigo in dados_sklearn.target]
+    tabela[nome_do_alvo] = [nomes[codigo] for codigo in dados_sklearn.target]
     return tabela
 
 
 def _carregar_iris() -> pd.DataFrame:
-    return _montar_exemplo_classificacao(datasets.load_iris(as_frame=True))
+    return _montar_exemplo_classificacao(datasets.load_iris(as_frame=True), "especie")
 
 
 def _carregar_vinhos() -> pd.DataFrame:
-    return _montar_exemplo_classificacao(datasets.load_wine(as_frame=True))
+    return _montar_exemplo_classificacao(
+        datasets.load_wine(as_frame=True), "tipo_de_vinho"
+    )
 
 
 def _carregar_demanda_sorvete() -> pd.DataFrame:
@@ -83,7 +87,7 @@ def _carregar_demanda_sorvete() -> pd.DataFrame:
             "promocao": promocao,
             "preco": preco.round(2),
             "estacao": estacoes,
-            COLUNA_ALVO_EXEMPLOS: np.maximum(vendas, 0).round().astype(int),
+            "vendas": np.maximum(vendas, 0).round().astype(int),
         }
     )
 
@@ -124,7 +128,7 @@ def _carregar_demanda_lojas() -> pd.DataFrame:
             "clientes_mil": clientes_mil.round(1),
             "concorrente_perto": concorrente_perto,
             "chuva_mm": chuva_mm.round(1),
-            COLUNA_ALVO_EXEMPLOS: np.where(alta, "alta", "baixa"),
+            "demanda": np.where(alta, "alta", "baixa"),
         }
     )
     vazios = gerador.random(linhas) < 0.05  # sensor que às vezes falha
@@ -133,12 +137,12 @@ def _carregar_demanda_lojas() -> pd.DataFrame:
 
 
 def _carregar_inventados() -> pd.DataFrame:
-    """Dados inventados: só as 5 primeiras das 10 colunas influenciam o alvo."""
+    """Dados inventados: só as 5 primeiras das 10 colunas influenciam a resposta."""
     valores, alvo = datasets.make_friedman1(n_samples=1000, noise=1.0, random_state=42)
     tabela = pd.DataFrame(
         valores, columns=[f"coluna_{i}" for i in range(1, valores.shape[1] + 1)]
     )
-    tabela[COLUNA_ALVO_EXEMPLOS] = alvo
+    tabela["resposta"] = alvo
     return tabela
 
 
@@ -176,15 +180,30 @@ DESCRICOES = {
         "que dias fracos."
     ),
     "Inventados (make_friedman1)": (
-        "1000 linhas inventadas: só as 5 primeiras colunas influenciam o alvo. Bom "
+        "1000 linhas inventadas: só as 5 primeiras colunas influenciam a resposta. Bom "
         "para ver o ranking de importância achar as colunas certas."
     ),
 }
 
 
 def carregar_exemplo(nome: str) -> pd.DataFrame:
-    """Devolve a tabela de exemplo. A coluna a prever se chama "alvo"."""
+    """Devolve a tabela de exemplo. A coluna a prever é sempre a última."""
     return EXEMPLOS[nome]()
+
+
+def traduzir_nome_antigo_do_alvo(experimento: dict, tabela: pd.DataFrame) -> dict:
+    """Devolve o experimento com o nome novo da coluna a prever dos exemplos.
+
+    Experimentos antigos chamavam essa coluna de "alvo". Nos exemplos ela é a última.
+    """
+    if experimento["dados"] not in EXEMPLOS:
+        return experimento
+    novo = tabela.columns[-1]
+    troca = {NOME_ANTIGO_DO_ALVO: novo}
+    return experimento | {
+        "alvo": troca.get(experimento["alvo"], experimento["alvo"]),
+        "colunas": [troca.get(c, c) for c in experimento["colunas"]],
+    }
 
 
 def _decodificar_texto(conteudo: bytes) -> str:

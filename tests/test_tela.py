@@ -728,3 +728,19 @@ def test_coluna_que_copia_o_alvo_fica_de_fora_e_aviso_aparece_se_for_escolhida(t
     assert not any("parece(m) uma cópia" in w.value for w in tela.warning)
     colunas.set_value(["numero", "nota_x10"]).run()
     assert any("parece(m) uma cópia" in w.value for w in tela.warning)
+
+
+def test_repetir_experimento_antigo_de_exemplo_aceita_o_nome_alvo_antigo(tela):
+    tela.selectbox(key="exemplo").select("Wine (tipos de vinho)").run()
+    tela.button(key="treinar").click().run()
+    (original,) = historico.listar_experimentos()
+    antigo = original | {
+        "alvo": "alvo",
+        "colunas": ["alcohol", "malic_acid"],
+        "impressao_digital": "00000000",  # o código de antes de renomear a coluna
+    }
+    nova = abrir_tela_repetindo(antigo)
+    assert not nova.exception
+    assert not nova.warning
+    assert nova.selectbox(key="alvo_Wine (tipos de vinho)").value == "tipo_de_vinho"
+    assert nova.multiselect[0].value == ["alcohol", "malic_acid"]

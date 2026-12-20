@@ -1,13 +1,14 @@
 import pandas as pd
 import pytest
 
-from laboratorio_ml.motor import dados, modelos
+from laboratorio_ml.motor import modelos
 from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
 from laboratorio_ml.motor.validacao import (
     calcular_curva_aprendizado,
     interpretar_curva,
     validar_cruzado,
 )
+from tests.apoio import exemplo_com_alvo
 
 
 def validar(tabela, tipo, modelo=modelos.RANDOM_FOREST, repeticoes=1):
@@ -20,7 +21,7 @@ def validar(tabela, tipo, modelo=modelos.RANDOM_FOREST, repeticoes=1):
 
 
 def test_validacao_do_iris_tem_media_desvio_e_ganha_do_chute():
-    tabela = dados.carregar_exemplo("Iris (espécies de flores)")
+    tabela = exemplo_com_alvo("Iris (espécies de flores)")
     resultado = validar(tabela, CLASSIFICACAO, repeticoes=2)
     assert resultado["dobras"] == 5
     assert resultado["avaliacoes"] == 10
@@ -31,14 +32,14 @@ def test_validacao_do_iris_tem_media_desvio_e_ganha_do_chute():
 
 
 def test_validacao_de_regressao_usa_as_notas_de_regressao():
-    tabela = dados.carregar_exemplo("Inventados (make_friedman1)").head(200)
+    tabela = exemplo_com_alvo("Inventados (make_friedman1)").head(200)
     resultado = validar(tabela, REGRESSAO, modelos.XGBOOST)
     assert set(resultado["notas_modelo"]) == {"MAE", "RMSE", "R²"}
     assert resultado["notas_modelo"]["R²"]["media"] > 0.5
 
 
 def test_mais_repeticoes_fazem_mais_treinos_e_a_mesma_semente_repete():
-    tabela = dados.carregar_exemplo("Iris (espécies de flores)")
+    tabela = exemplo_com_alvo("Iris (espécies de flores)")
     um = validar(tabela, CLASSIFICACAO, repeticoes=1)
     tres = validar(tabela, CLASSIFICACAO, repeticoes=3)
     assert (um["avaliacoes"], tres["avaliacoes"]) == (5, 15)
@@ -51,7 +52,7 @@ def test_classe_rara_diminui_o_numero_de_dobras():
 
 
 def test_validar_o_proprio_chute_da_notas_iguais():
-    tabela = dados.carregar_exemplo("Iris (espécies de flores)")
+    tabela = exemplo_com_alvo("Iris (espécies de flores)")
     resultado = validar(tabela, CLASSIFICACAO, modelos.REFERENCIA)
     assert resultado["notas_modelo"] == resultado["notas_referencia"]
 
@@ -76,7 +77,7 @@ def calcular_curva(tabela, tipo, modelo=modelos.ARVORE_DECISAO, **mudancas):
 
 def test_curva_de_aprendizado_tem_cinco_tamanhos_crescentes_e_notas():
     # O Iris vem ordenado por espécie: sem embaralhar, os primeiros treinos teriam 1 classe.
-    tabela = dados.carregar_exemplo("Iris (espécies de flores)")
+    tabela = exemplo_com_alvo("Iris (espécies de flores)")
     curva = calcular_curva(tabela, CLASSIFICACAO)
     assert len(curva) == 5
     assert curva["Exemplos de treino"].is_monotonic_increasing
@@ -87,13 +88,13 @@ def test_curva_de_aprendizado_tem_cinco_tamanhos_crescentes_e_notas():
 
 
 def test_curva_de_regressao_usa_r2():
-    tabela = dados.carregar_exemplo("Inventados (make_friedman1)").head(200)
+    tabela = exemplo_com_alvo("Inventados (make_friedman1)").head(200)
     curva = calcular_curva(tabela, REGRESSAO, modelos.KNN, vizinhos=5)
     assert curva["Validação"].iloc[-1] > 0.3
 
 
 def test_curva_com_knn_pedindo_mais_vizinhos_que_o_menor_treino_gera_erro():
-    tabela = dados.carregar_exemplo("Iris (espécies de flores)")
+    tabela = exemplo_com_alvo("Iris (espécies de flores)")
     with pytest.raises(ErroLaboratorio, match="vizinhos"):
         calcular_curva(tabela, CLASSIFICACAO, modelos.KNN, vizinhos=50)
 

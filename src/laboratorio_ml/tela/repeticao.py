@@ -113,8 +113,19 @@ def preencher_alvo_e_colunas(
     Devolve os avisos (arquivo diferente, colunas que faltam).
     """
     avisos = []
+    nome_antigo = dados.NOME_ANTIGO_DO_ALVO in [
+        experimento["alvo"],
+        *experimento["colunas"],
+    ]
+    experimento = dados.traduzir_nome_antigo_do_alvo(experimento, tabela)
     codigo = dados.calcular_impressao_digital(tabela)
-    if experimento["impressao_digital"] and codigo != experimento["impressao_digital"]:
+    # Exemplo antigo: só o nome da coluna a prever mudou, os valores são os mesmos.
+    mudou_so_o_nome = nome_antigo and experimento["dados"] in dados.EXEMPLOS
+    if (
+        experimento["impressao_digital"]
+        and codigo != experimento["impressao_digital"]
+        and not mudou_so_o_nome
+    ):
         avisos.append(
             f"Estes dados parecem diferentes dos originais (impressão {codigo} em vez "
             f"de {experimento['impressao_digital']}). As notas podem não bater."
