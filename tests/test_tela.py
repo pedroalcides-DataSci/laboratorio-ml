@@ -1,5 +1,6 @@
 import os
 
+import numpy as np
 import pytest
 from streamlit.testing.v1 import AppTest
 
@@ -604,6 +605,7 @@ def test_busca_roda_salva_cada_tentativa_e_mostra_ranking(tela):
     assert not tela.exception
     assert not tela.error
     assert any("Melhor combinação" in s.value for s in tela.success)
+    assert any("um pouco otimista" in c.value for c in tela.caption)
     assert len(tela.dataframe) >= 2  # a tabela de dados e o ranking
     experimentos = historico.listar_experimentos()
     assert len(experimentos) == 3
@@ -1087,6 +1089,21 @@ def test_coluna_que_copia_o_alvo_fica_de_fora_e_aviso_aparece_se_for_escolhida(
     assert not any("parece(m) uma cópia" in w.value for w in tela_csv.warning)
     colunas.set_value(["numero", "nota_x10"]).run()
     assert any("parece(m) uma cópia" in w.value for w in tela_csv.warning)
+
+
+def test_resultado_sem_sinal_mostra_o_aviso_do_chute_na_tela(tela_csv):
+    azar = np.random.default_rng(4)
+    linhas = [
+        f"{azar.normal():.3f};{'b' if azar.random() < 0.1 else 'a'}" for _ in range(300)
+    ]
+    conteudo = "\n".join(["x;classe", *linhas]).encode("utf-8")
+    tela_csv.file_uploader(key="arquivo").set_value(
+        ("sem_sinal.csv", conteudo, "text/csv")
+    ).run()
+    tela_csv.selectbox(key="modelo").select("Árvore de decisão").run()
+    tela_csv.button(key="treinar").click().run()
+    assert not tela_csv.exception
+    assert any("não passou do chute" in w.value for w in tela_csv.warning)
 
 
 def _enviar_csv(tela_csv, cabecalho, linhas):

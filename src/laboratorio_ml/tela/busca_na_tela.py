@@ -172,6 +172,11 @@ def mostrar_resultado(resultado: dict) -> None:
         f"Melhor combinação pela {nota} na validação cruzada: {escolhidos}. "
         f"No teste ela tirou {formato.formatar_numero(melhor['notas_teste'][nota])}."
     )
+    st.caption(
+        "A nota de validação da melhor combinação é um pouco otimista: ela foi a "
+        "melhor entre várias, então parte da sorte entra na conta. A nota justa é a "
+        "do teste, que não participou da escolha."
+    )
     if st.button(
         "Usar a melhor combinação", key="usar_melhor", icon=":material/arrow_upward:"
     ):

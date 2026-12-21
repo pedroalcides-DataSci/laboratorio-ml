@@ -365,3 +365,63 @@ def test_roc_do_chute_fica_na_diagonal():
 def test_regressao_nao_tem_curva_roc():
     tabela = exemplo_com_alvo("Demanda de sorvete (vendas por dia)")
     assert "curva_roc" not in treinar(tabela, REGRESSAO)
+
+
+def avisos_com(modelo, treino_f1, teste_f1, chute_f1, tipo=CLASSIFICACAO, nome="F1"):
+    return treino.avisos_do_resultado(
+        modelo,
+        tipo,
+        {nome: treino_f1},
+        {nome: teste_f1},
+        {nome: chute_f1},
+    )
+
+
+def test_aviso_quando_o_modelo_empata_ou_perde_para_o_chute():
+    empate = avisos_com(modelos.XGBOOST, 0.5, 0.5, 0.5)
+    assert "não passou do chute" in empate[0]
+    assert avisos_com(modelos.XGBOOST, 0.5, 0.505, 0.5)  # ganhou por quase nada
+    assert avisos_com(modelos.XGBOOST, 0.5, 0.4, 0.5)
+    assert avisos_com(modelos.XGBOOST, 0.7, 0.7, 0.5) == []
+
+
+def test_aviso_de_treino_muito_acima_do_teste_muda_o_texto_na_floresta():
+    comum = avisos_com(modelos.ARVORE_DECISAO, 1.0, 0.7, 0.4)
+    assert "decorado" in comum[0] and "Random Forest" not in comum[0]
+    floresta = avisos_com(modelos.RANDOM_FOREST, 1.0, 0.7, 0.4)
+    assert "Random Forest isso é comum" in floresta[0]
+    assert avisos_com(modelos.ARVORE_DECISAO, 0.8, 0.7, 0.4) == []
+
+
+def test_avisos_da_regressao_usam_o_r2_e_o_proprio_chute_nao_avisa():
+    avisos = avisos_com(modelos.LINEAR, 0.9, 0.2, 0.0, REGRESSAO, "R²")
+    assert len(avisos) == 1 and "R²" in avisos[0]
+    assert avisos_com(modelos.REFERENCIA, 0.0, 0.0, 0.0) == []
+
+
+def test_modelo_sem_sinal_recebe_o_aviso_de_chute_no_resultado():
+    azar = np.random.default_rng(3)
+    tabela = pd.DataFrame(
+        {
+            "ruido": azar.normal(size=600),
+            "alvo": azar.choice(["a", "b"], size=600, p=[0.9, 0.1]),
+        }
+    )
+    parametros = {"profundidade_maxima": 1, "minimo_por_folha": 5}
+    resultado = treinar_modelo(
+        tabela,
+        "alvo",
+        ["ruido"],
+        CLASSIFICACAO,
+        modelos.ARVORE_DECISAO,
+        parametros,
+        0.2,
+        42,
+    )
+    assert any("não passou do chute" in aviso for aviso in resultado["avisos"])
+
+
+def test_modelo_bom_nao_recebe_aviso_de_chute():
+    tabela = exemplo_com_alvo("Iris (espécies de flores)")
+    resultado = treinar(tabela, CLASSIFICACAO, modelos.XGBOOST)
+    assert not any("não passou do chute" in aviso for aviso in resultado["avisos"])

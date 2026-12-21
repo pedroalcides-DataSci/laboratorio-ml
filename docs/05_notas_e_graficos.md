@@ -37,6 +37,15 @@ O app mostra a nota do treino e a do teste.
 
 Só a nota do **teste** diz como o modelo vai se sair em dados novos.
 
+## Avisos sobre o resultado
+
+Depois de treinar, o app escreve um aviso quando:
+
+- **O modelo não passou do chute:** a nota principal no teste (F1 na classificação, R² na regressão) é igual, ou até 0,01 acima, da nota do chute. O modelo ainda não aprendeu nada útil.
+- **O treino está muito acima do teste:** a nota de treino passa da do teste por mais de 0,15. O modelo pode ter decorado os exemplos. Na Random Forest isso é comum, e o aviso lembra que só vale a nota do teste.
+
+Na **Busca de parâmetros**, a nota de validação da melhor combinação é um pouco otimista, porque foi a melhor entre várias. A nota justa é a do teste.
+
 ## Validação cruzada: média ± desvio
 
 Aparece como `0,91 ± 0,03`. É a média das notas em várias divisões e o quanto elas variam.

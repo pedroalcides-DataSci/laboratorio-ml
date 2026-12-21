@@ -24,7 +24,12 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 
 from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
-from laboratorio_ml.motor.modelos import REFERENCIA, criar_modelo, validar_parametros
+from laboratorio_ml.motor.modelos import (
+    RANDOM_FOREST,
+    REFERENCIA,
+    criar_modelo,
+    validar_parametros,
+)
 from laboratorio_ml.motor.preparacao import PADRAO_NOVO, criar_preparacao, eh_numerica
 
 MEDIA_MACRO = {"average": "macro", "zero_division": 0}
@@ -55,6 +60,11 @@ MAXIMO_LINHAS_IMPORTANCIA = 2000  # com mais linhas, usa uma amostra para não d
 REPETICOES_IMPORTANCIA = 5
 # Acima de (linhas × colunas) isto, usar todos os núcleos compensa (medido no cálculo).
 CELULAS_PARA_USAR_VARIOS_NUCLEOS = 20_000
+
+# A nota que resume o resultado nos avisos (as outras notas contam a mesma história).
+NOTA_PRINCIPAL = {CLASSIFICACAO: "F1", REGRESSAO: "R²"}
+MARGEM_DE_EMPATE_COM_O_CHUTE = 0.01
+DISTANCIA_TREINO_TESTE = 0.15  # treino acima do teste por mais que isto: avisa
 
 MINIMO_LINHAS = 10
 TEXTO_VAZIO = "(vazio)"
@@ -255,6 +265,46 @@ def traduzir_avisos(avisos: list) -> list[str]:
     return []
 
 
+def _numero_em_texto(valor: float) -> str:
+    return f"{valor:.2f}".replace(".", ",")
+
+
+def avisos_do_resultado(
+    modelo: str,
+    tipo_problema: str,
+    notas_treino: dict[str, float],
+    notas_teste: dict[str, float],
+    notas_referencia: dict[str, float],
+) -> list[str]:
+    """Avisos sobre o resultado: não ganhou do chute, ou treino muito acima do teste."""
+    if modelo == REFERENCIA:
+        return []
+    nome = NOTA_PRINCIPAL[tipo_problema]
+    teste, chute, treino = notas_teste[nome], notas_referencia[nome], notas_treino[nome]
+    avisos = []
+    if teste <= chute + MARGEM_DE_EMPATE_COM_O_CHUTE:
+        avisos.append(
+            f"O modelo não passou do chute: a nota {nome} dele no teste "
+            f"({_numero_em_texto(teste)}) é igual ou quase igual à do chute "
+            f"({_numero_em_texto(chute)}). Ele ainda não aprendeu nada útil. Revise as "
+            "colunas, ou tente outro modelo."
+        )
+    if treino - teste > DISTANCIA_TREINO_TESTE:
+        explicacao = (
+            "Na Random Forest isso é comum (cada árvore quase decora o treino): "
+            "o que vale é a nota do teste."
+            if modelo == RANDOM_FOREST
+            else "Confie só na nota do teste. Um modelo mais simples, ou mais "
+            "dados, costumam ajudar."
+        )
+        avisos.append(
+            f"A nota {nome} no treino ({_numero_em_texto(treino)}) está bem acima da "
+            f"do teste ({_numero_em_texto(teste)}): o modelo pode ter decorado os "
+            f"exemplos (sobreajuste). {explicacao}"
+        )
+    return avisos
+
+
 def treinar_modelo(
     tabela: pd.DataFrame,
     alvo: str,
@@ -293,19 +343,24 @@ def treinar_modelo(
             fluxo, entradas_teste, real_teste, tipo_problema, semente
         )
 
-    resultado = {
-        "tipo_problema": tipo_problema,
-        "notas_treino": calcular_notas(
-            tipo_problema, real_treino, fluxo.predict(entradas_treino)
-        ),
-        "notas_teste": notas_teste,
-        "notas_referencia": notas_teste
+    notas_treino = calcular_notas(
+        tipo_problema, real_treino, fluxo.predict(entradas_treino)
+    )
+    notas_referencia = (
+        notas_teste
         if modelo == REFERENCIA
         else calcular_notas_referencia(
             (entradas_treino, entradas_teste, real_treino, real_teste),
             tipo_problema,
             preparacao,
-        ),
+        )
+    )
+
+    resultado = {
+        "tipo_problema": tipo_problema,
+        "notas_treino": notas_treino,
+        "notas_teste": notas_teste,
+        "notas_referencia": notas_referencia,
         "importancia": importancia,
         "importancia_desvio": desvio,
         "medida_importancia": MEDIDA_DA_IMPORTANCIA[tipo_problema][1],
@@ -313,7 +368,10 @@ def treinar_modelo(
         "classes": classes,
         "linhas_usadas": len(entradas),
         "linhas_removidas": linhas_removidas,
-        "avisos": traduzir_avisos(avisos_do_ajuste),
+        "avisos": traduzir_avisos(avisos_do_ajuste)
+        + avisos_do_resultado(
+            modelo, tipo_problema, notas_treino, notas_teste, notas_referencia
+        ),
     }
     if tipo_problema == CLASSIFICACAO:
         resultado["matriz_confusao"] = pd.DataFrame(
