@@ -58,6 +58,8 @@ Usa um modelo salvo em um arquivo novo, sem o alvo.
 
 Na página **Treinar**, depois de um treino, clique em **Salvar este modelo**. O modelo fica em `dados/processados/modelos/`, ligado ao número do experimento.
 
+Depois de salvar, o app mostra o tamanho do arquivo (um Random Forest com muitos dados pode passar de 100 MB).
+
 O app só abre modelos que ele mesmo salvou. Não aceita arquivos de modelo enviados, porque esses arquivos podem executar código ao abrir.
 
 ### Usar o modelo
@@ -75,6 +77,12 @@ O arquivo baixado tem todas as suas colunas mais:
 | `probabilidade` | Só na classificação | A confiança do modelo na classe escolhida (0 a 1). |
 
 Se o seu arquivo já tem uma coluna `previsao`, a nova se chama `previsao_modelo`.
+
+### Apagar só o modelo salvo
+
+Na página **Prever**, abaixo da escolha do modelo, aparece o **tamanho do arquivo** e o botão **Apagar este modelo salvo**. Ele pede confirmação e apaga só o arquivo do modelo: o experimento, as notas e as anotações continuam no Histórico. Serve para liberar espaço, ou para tirar um arquivo estragado (que dá o erro "Não consegui abrir o modelo salvo"). Para ter o modelo de novo, use **Repetir este experimento**, treine e clique em **Salvar este modelo**.
+
+Apagar o experimento inteiro no Histórico também apaga o modelo dele.
 
 ### O que o arquivo novo pode e não pode ter
 

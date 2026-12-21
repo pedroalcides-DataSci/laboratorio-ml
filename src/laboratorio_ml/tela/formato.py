@@ -22,6 +22,13 @@ def formatar_media_e_desvio(nota: dict) -> str:
     return f"{formatar_numero(nota['media'])} ± {formatar_numero(nota['desvio'])}"
 
 
+def formatar_tamanho(megabytes: float) -> str:
+    """Escreve o tamanho de um arquivo: 143,4 MB (ou "menos de 0,1 MB")."""
+    if megabytes < 0.05:
+        return "menos de 0,1 MB"
+    return f"{megabytes:.1f} MB".replace(".", ",")
+
+
 def estilizar_tabela_de_notas(tabela: pd.DataFrame) -> Styler:
     """Para mostrar na tela: 3 casas, vírgula decimal e "—" onde não há valor."""
     return tabela.style.format(na_rep=SEM_VALOR, decimal=",", precision=3)

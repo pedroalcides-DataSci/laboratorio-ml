@@ -329,8 +329,10 @@ def _mostrar_salvar_modelo(resultado: dict) -> None:
         )
         return
     if modelos_salvos.existe_modelo(numero):
+        tamanho = formato.formatar_tamanho(modelos_salvos.tamanho_em_mb(numero))
         st.caption(
-            f"O modelo do experimento Nº {numero} está salvo. Use-o na página Prever."
+            f"O modelo do experimento Nº {numero} está salvo ({tamanho}). Use-o na "
+            "página Prever."
         )
         return
     st.caption(
@@ -343,7 +345,10 @@ def _mostrar_salvar_modelo(resultado: dict) -> None:
             resultado, escolhas, tabela, resultado["nome_dados"]
         )
         modelos_salvos.salvar_modelo(numero, pacote)
-        st.success(f"Modelo do experimento Nº {numero} salvo. Use-o na página Prever.")
+        tamanho = formato.formatar_tamanho(modelos_salvos.tamanho_em_mb(numero))
+        st.success(
+            f"Modelo do experimento Nº {numero} salvo ({tamanho}). Use-o na página Prever."
+        )
 
 
 def _mostrar_curva_de_aprendizado(tipo_problema: str) -> None:

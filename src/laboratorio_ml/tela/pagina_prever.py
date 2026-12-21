@@ -75,9 +75,59 @@ def _prever_e_mostrar(pacote: dict, numero: int, tabela, nome_arquivo: str) -> N
     )
 
 
+def apagar_modelo_salvo(numero: int) -> None:
+    """Apaga só o arquivo do modelo (o experimento fica no Histórico) e limpa a tela."""
+    modelos_salvos.apagar_modelo(numero)
+    _abrir_modelo_guardado.clear()  # solta da memória o modelo que estava aberto
+    st.session_state.pop("previsoes", None)
+    st.session_state["mensagem_modelo_apagado"] = (
+        f"O modelo do experimento Nº {numero} foi apagado. O experimento continua no "
+        "Histórico."
+    )
+
+
+@st.dialog("Apagar este modelo salvo?")
+def _confirmar_apagar_modelo(experimento: dict) -> None:
+    """Pede a confirmação e diz o que será perdido. Não dá para desfazer."""
+    numero = experimento["id"]
+    tamanho = formato.formatar_tamanho(modelos_salvos.tamanho_em_mb(numero))
+    st.write(
+        f"Vai apagar o arquivo do modelo do experimento Nº {numero} "
+        f"({experimento['modelo']} em {experimento['dados']}, {tamanho}). Você não "
+        "poderá mais usá-lo aqui na página Prever. Não dá para desfazer."
+    )
+    st.caption(
+        "O experimento, as notas e as anotações continuam no Histórico. Para ter o "
+        'modelo de novo, treine com as mesmas escolhas ("Repetir este experimento") e '
+        'clique em "Salvar este modelo".'
+    )
+    esquerda, direita = st.columns(2)
+    if esquerda.button(
+        "Apagar o modelo", type="primary", key="confirmar_apagar_modelo"
+    ):
+        apagar_modelo_salvo(numero)
+        st.rerun()
+    if direita.button("Cancelar", key="cancelar_apagar_modelo"):
+        st.rerun()
+
+
+def _mostrar_arquivo_do_modelo(experimento: dict) -> None:
+    """Mostra o tamanho do arquivo e o botão de apagar só o modelo."""
+    tamanho = formato.formatar_tamanho(modelos_salvos.tamanho_em_mb(experimento["id"]))
+    esquerda, direita = st.columns([3, 1], vertical_alignment="center")
+    esquerda.caption(f"Arquivo do modelo: {tamanho}.")
+    if direita.button(
+        "Apagar este modelo salvo", key="apagar_modelo", icon=":material/delete:"
+    ):
+        _confirmar_apagar_modelo(experimento)
+
+
 def mostrar() -> None:
     """Desenha a página inteira."""
     st.title("Prever com um modelo salvo")
+    mensagem = st.session_state.pop("mensagem_modelo_apagado", None)
+    if mensagem:
+        st.success(mensagem)
     salvos = modelos_salvos.numeros_salvos()
     experimentos = [e for e in historico.listar_experimentos() if e["id"] in salvos]
     if not experimentos:
@@ -94,6 +144,7 @@ def mostrar() -> None:
         format_func=lambda n: _rotular_modelo(por_numero[n]),
         key="modelo_salvo",
     )
+    _mostrar_arquivo_do_modelo(por_numero[numero])
     try:
         pacote = _abrir_modelo_guardado(numero, modelos_salvos.marca_do_arquivo(numero))
         _mostrar_resumo(pacote)

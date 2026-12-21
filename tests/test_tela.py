@@ -793,6 +793,53 @@ def test_salvar_modelo_pela_tela_e_abrir_na_pagina_prever(tela):
     )
 
 
+def salvar_um_modelo(tela):
+    tela.button(key="treinar").click().run()
+    tela.button(key="salvar_modelo").click().run()
+    (experimento,) = historico.listar_experimentos()
+    return experimento["id"]
+
+
+def test_prever_mostra_o_tamanho_e_o_botao_de_apagar_sem_apagar_sozinho(tela):
+    numero = salvar_um_modelo(tela)
+    pagina = abrir_pagina_prever()
+    assert not pagina.exception
+    assert any("Arquivo do modelo:" in c.value for c in pagina.caption)
+    pagina.button(key="apagar_modelo").click().run()
+    assert not pagina.exception
+    assert modelos_salvos.existe_modelo(numero)  # só abriu a confirmação
+
+
+def test_modelo_estragado_ainda_pode_ser_apagado_pela_pagina_prever(tela):
+    numero = salvar_um_modelo(tela)
+    modelos_salvos._caminho(numero).write_bytes(b"lixo")
+    pagina = abrir_pagina_prever()
+    assert any("Não consegui abrir" in e.value for e in pagina.error)
+    assert "apagar_modelo" in [b.key for b in pagina.button]
+
+
+def test_apagar_modelo_salvo_apaga_so_o_arquivo_e_limpa_a_tela(tela):
+    numero = salvar_um_modelo(tela)
+
+    def pagina():
+        import streamlit as st
+
+        from laboratorio_ml.tela import pagina_prever
+
+        st.session_state["previsoes"] = "velhas"
+        pagina_prever.apagar_modelo_salvo(1)
+        st.write(st.session_state.pop("mensagem_modelo_apagado"))
+        st.write("previsoes" in st.session_state)
+
+    app = AppTest.from_function(pagina, default_timeout=ESPERA_MAXIMA).run()
+    assert not app.exception
+    assert numero == 1
+    assert not modelos_salvos.existe_modelo(numero)
+    assert len(historico.listar_experimentos()) == 1  # o experimento continua
+    assert "foi apagado" in app.markdown[0].value
+    assert "False" in app.markdown[1].value  # as previsões velhas sumiram
+
+
 def test_prever_abre_o_modelo_do_disco_so_uma_vez_e_de_novo_se_ele_mudar(
     tela, monkeypatch
 ):

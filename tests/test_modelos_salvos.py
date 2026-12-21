@@ -145,6 +145,14 @@ def test_marca_do_arquivo_muda_com_a_hora_ou_o_tamanho_e_e_zero_sem_arquivo():
     assert modelos_salvos.marca_do_arquivo(1) == (0, 0)
 
 
+def test_tamanho_em_mb_vem_do_arquivo_e_e_zero_sem_arquivo():
+    assert modelos_salvos.tamanho_em_mb(1) == 0
+    treinar_e_salvar(IRIS, CLASSIFICACAO)
+    tamanho = modelos_salvos.tamanho_em_mb(1)
+    assert tamanho == modelos_salvos._caminho(1).stat().st_size / 1_000_000
+    assert tamanho > 0
+
+
 def test_versao_diferente_do_scikit_learn_e_avisada():
     _, pacote = treinar_e_salvar(IRIS, CLASSIFICACAO)
     pacote["versao_sklearn"] = "0.0.1"

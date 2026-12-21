@@ -62,6 +62,11 @@ def existe_modelo(numero: int) -> bool:
     return _caminho(numero).exists()
 
 
+def tamanho_em_mb(numero: int) -> float:
+    """Tamanho do arquivo do modelo em megabytes (0 se não há arquivo)."""
+    return marca_do_arquivo(numero)[1] / 1_000_000
+
+
 def marca_do_arquivo(numero: int) -> tuple[int, int]:
     """Hora de alteração e tamanho do arquivo: muda quando o modelo é salvo de novo.
 
