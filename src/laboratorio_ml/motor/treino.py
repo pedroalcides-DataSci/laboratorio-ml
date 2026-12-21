@@ -67,6 +67,8 @@ MARGEM_DE_EMPATE_COM_O_CHUTE = 0.01
 DISTANCIA_TREINO_TESTE = 0.15  # treino acima do teste por mais que isto: avisa
 
 MINIMO_LINHAS = 10
+MINIMO_LINHAS_NO_TESTE = 2  # com menos, o R² nem existe
+LINHAS_NO_TESTE_PARA_AVISAR = 5  # com menos, as notas oscilam muito
 TEXTO_VAZIO = "(vazio)"
 
 
@@ -94,7 +96,9 @@ def validar_classes(
         rara = classes[int(contagem.argmin())]
         raise ErroLaboratorio(
             f'A classe "{rara}" só aparece 1 vez. Cada classe precisa de pelo menos 2 '
-            "exemplos. Se o alvo é um número, talvez o problema seja de regressão."
+            "exemplos para ser dividida entre treino e teste (e com tão poucos, as "
+            "notas dela valem pouco). Se o alvo é um número, talvez o problema seja "
+            "de regressão."
         )
     if tamanho_teste and math.ceil(len(codigos) * tamanho_teste) < len(classes):
         raise ErroLaboratorio(
@@ -205,6 +209,10 @@ def preparar_dados(
         )
     entradas = preparar_colunas(com_alvo[colunas])
     saidas, classes = _preparar_alvo(com_alvo[alvo], tipo_problema)
+    if tipo_problema == REGRESSAO and np.ptp(saidas) == 0:
+        raise ErroLaboratorio(
+            "O alvo tem um valor só (todas as linhas são iguais): não há o que prever."
+        )
     return entradas, saidas, classes, len(tabela) - len(com_alvo)
 
 
@@ -223,6 +231,60 @@ def dividir_treino_teste(
         random_state=semente,
         stratify=saidas if tipo_problema == CLASSIFICACAO else None,
     )
+
+
+def conferir_teste(
+    real_teste: np.ndarray, saidas: np.ndarray, tipo_problema: str, classes: list[str]
+) -> None:
+    """Gera ErroLaboratorio se o teste não deixa medir o modelo.
+
+    Acontece quando uma classe rara não caiu no teste (as notas ignorariam a classe
+    em silêncio) ou quando sobraram linhas de menos (o R² nem existe).
+    """
+    if tipo_problema == CLASSIFICACAO:
+        no_teste = np.bincount(real_teste, minlength=len(classes))
+        ausentes = np.flatnonzero(no_teste == 0)
+        if len(ausentes):
+            posicao = int(ausentes[0])
+            no_total = int(np.bincount(saidas, minlength=len(classes))[posicao])
+            raise ErroLaboratorio(
+                f'A classe "{classes[posicao]}" tem só {no_total} exemplos e nenhum '
+                "caiu no teste, então não dá para medir o modelo nela. Junte as "
+                "classes raras, use mais dados ou aumente a parte usada no teste."
+            )
+    elif len(real_teste) < MINIMO_LINHAS_NO_TESTE:
+        raise ErroLaboratorio(
+            f"O teste ficou com {len(real_teste)} linha, pouco para calcular as notas. "
+            "Aumente a parte usada no teste ou use mais dados."
+        )
+
+
+def avisos_do_teste(
+    real_teste: np.ndarray, tipo_problema: str, classes: list[str]
+) -> list[str]:
+    """Avisa quando o teste tem poucas linhas (no total, ou de alguma classe)."""
+    if tipo_problema == REGRESSAO:
+        if len(real_teste) >= LINHAS_NO_TESTE_PARA_AVISAR:
+            return []
+        aviso = (
+            f"O teste tem só {len(real_teste)} linhas: as notas oscilam muito. "
+            "Use mais dados para confiar nelas."
+        )
+        return [aviso]
+    contagem = np.bincount(real_teste, minlength=len(classes))
+    poucas = [
+        f'"{classes[posicao]}" ({int(quantas)})'
+        for posicao, quantas in enumerate(contagem)
+        if quantas < LINHAS_NO_TESTE_PARA_AVISAR
+    ]
+    if not poucas:
+        return []
+    resto = " e outras" if len(poucas) > 3 else ""
+    aviso = (
+        f"No teste há poucas linhas de {', '.join(poucas[:3])}{resto}. A Precisão e "
+        "o Recall dessas classes oscilam muito: não confie neles."
+    )
+    return [aviso]
 
 
 def criar_fluxo(
@@ -326,6 +388,7 @@ def treinar_modelo(
     entradas_treino, entradas_teste, real_treino, real_teste = dividir_treino_teste(
         entradas, saidas, tipo_problema, tamanho_teste, semente
     )
+    conferir_teste(real_teste, saidas, tipo_problema, classes)
 
     validar_parametros(modelo, parametros, len(entradas_treino))
     fluxo = criar_fluxo(
@@ -369,6 +432,7 @@ def treinar_modelo(
         "linhas_usadas": len(entradas),
         "linhas_removidas": linhas_removidas,
         "avisos": traduzir_avisos(avisos_do_ajuste)
+        + avisos_do_teste(real_teste, tipo_problema, classes)
         + avisos_do_resultado(
             modelo, tipo_problema, notas_treino, notas_teste, notas_referencia
         ),

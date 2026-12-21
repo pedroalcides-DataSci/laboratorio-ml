@@ -35,8 +35,8 @@ A segunda linha tem `clientes_mil` vazio. Isso é permitido em colunas de númer
 Prevê uma categoria.
 
 - **Alvo:** texto (`alta`, `baixa`) ou poucos números inteiros (`0`, `1`, `2`).
-- **Mínimo:** 2 classes, com pelo menos **2 exemplos de cada**. O ideal é 20 ou mais por classe.
-- **Teste com espaço:** o teste precisa conter todas as classes. Com poucos exemplos por classe, aumente a parte usada no teste ou junte mais dados.
+- **Mínimo:** 2 classes, com pelo menos **2 exemplos de cada**. Com tão poucos, a classe raramente cai no teste. O ideal é 20 ou mais por classe.
+- **Teste com espaço:** o teste precisa conter todas as classes. Se uma classe rara não caiu no teste, o app **não treina** e explica: aumente a parte usada no teste, junte as classes raras ou use mais dados. Se a classe caiu com poucas linhas (menos de 5), o app avisa que a Precisão e o Recall dela oscilam muito.
 - **Classes desiguais:** é normal ter mais exemplos de uma classe. Olhe o F1.
 - **Valores escritos de formas diferentes** (`Sim`, `sim`, `SIM`) viram classes diferentes. Padronize antes de enviar.
 
@@ -46,7 +46,8 @@ Prevê um número.
 
 - **Alvo:** coluna de números. Texto no alvo dá erro.
 - **Valores extremos:** poucos valores enormes puxam o RMSE e o R². Confira o histograma em **Explorar os dados**.
-- **Mínimo prático:** várias dezenas de linhas, e mais se houver muitas colunas.
+- **Mínimo prático:** várias dezenas de linhas, e mais se houver muitas colunas. Com menos de 5 linhas no teste o app avisa que as notas oscilam muito, e com 1 linha ele não treina (o R² não existe).
+- **Alvo que não varia** (todas as linhas com o mesmo valor): o app não treina, porque não há o que prever.
 
 ## Colunas que ajudam o modelo (as entradas)
 

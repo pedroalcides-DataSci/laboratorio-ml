@@ -528,3 +528,74 @@ def test_peso_das_classes_so_vale_na_classificacao_e_experimento_antigo_continua
     com_chave = antigo | {"peso_das_classes": MAIS_PESO}
     criado = modelos.criar_modelo(modelos.RANDOM_FOREST, REGRESSAO, com_chave, 1)
     assert type(criado).__name__ == "RandomForestRegressor"
+
+
+def tabela_com_classes(**contagens):
+    rotulos = [classe for classe, quantas in contagens.items() for _ in range(quantas)]
+    return pd.DataFrame({"x": np.arange(len(rotulos), dtype=float), "alvo": rotulos})
+
+
+def treinar_simples(tabela, tipo, teste=0.2):
+    return treinar_modelo(
+        tabela,
+        "alvo",
+        ["x"],
+        tipo,
+        modelos.ARVORE_DECISAO,
+        modelos.parametros_padrao(modelos.ARVORE_DECISAO),
+        teste,
+        42,
+    )
+
+
+@pytest.mark.parametrize(
+    ("contagens", "classe", "total"),
+    [
+        ({"A": 49, "B": 49, "C": 2}, "C", 2),
+        ({"A": 98, "B": 2}, "B", 2),
+    ],
+)
+def test_classe_rara_que_nao_cai_no_teste_gera_erro_claro(contagens, classe, total):
+    tabela = tabela_com_classes(**contagens)
+    with pytest.raises(ErroLaboratorio) as erro:
+        treinar_simples(tabela, CLASSIFICACAO)
+    mensagem = str(erro.value)
+    assert f'"{classe}" tem só {total} exemplos e nenhum caiu no teste' in mensagem
+    assert "aumente a parte usada no teste" in mensagem
+
+
+def test_com_teste_maior_a_classe_rara_entra_e_o_app_avisa_das_poucas_linhas():
+    tabela = tabela_com_classes(A=49, B=49, C=2)
+    resultado = treinar_simples(tabela, CLASSIFICACAO, teste=0.4)
+    assert resultado["matriz_confusao"].loc["C"].sum() == 1
+    assert any('"C" (1)' in aviso for aviso in resultado["avisos"])
+
+
+def test_aviso_de_poucas_linhas_no_teste_so_aparece_quando_faltam_linhas():
+    suficiente = np.array([0] * 10 + [1] * 10)
+    assert treino.avisos_do_teste(suficiente, CLASSIFICACAO, ["a", "b"]) == []
+    poucas = np.array([0] * 10 + [1] * 3)
+    (aviso,) = treino.avisos_do_teste(poucas, CLASSIFICACAO, ["a", "b"])
+    assert '"b" (3)' in aviso and '"a"' not in aviso
+    muitas = np.repeat(np.arange(6), 2)
+    (aviso,) = treino.avisos_do_teste(muitas, CLASSIFICACAO, list("abcdef"))
+    assert "e outras" in aviso
+    assert treino.avisos_do_teste(np.arange(20.0), REGRESSAO, []) == []
+    (aviso,) = treino.avisos_do_teste(np.arange(4.0), REGRESSAO, [])
+    assert "só 4 linhas" in aviso
+
+
+def test_regressao_com_uma_linha_no_teste_gera_erro_e_com_poucas_avisa():
+    tabela = pd.DataFrame(
+        {"x": np.arange(10.0), "alvo": np.arange(10.0) * 2 + np.sin(np.arange(10.0))}
+    )
+    with pytest.raises(ErroLaboratorio, match="O teste ficou com 1 linha"):
+        treinar_simples(tabela, REGRESSAO, teste=0.1)
+    resultado = treinar_simples(tabela, REGRESSAO, teste=0.2)
+    assert any("O teste tem só 2 linhas" in aviso for aviso in resultado["avisos"])
+
+
+def test_regressao_com_alvo_constante_gera_erro_em_vez_de_r2_perfeito():
+    tabela = pd.DataFrame({"x": np.arange(30.0), "alvo": [7.0] * 30})
+    with pytest.raises(ErroLaboratorio, match="valor só"):
+        treinar_simples(tabela, REGRESSAO)

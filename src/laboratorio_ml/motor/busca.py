@@ -14,8 +14,10 @@ from laboratorio_ml.motor.dados import CLASSIFICACAO, ErroLaboratorio
 from laboratorio_ml.motor.modelos import validar_parametros
 from laboratorio_ml.motor.treino import (
     METRICAS,
+    avisos_do_teste,
     calcular_notas,
     calcular_notas_referencia,
+    conferir_teste,
     criar_fluxo,
     dividir_treino_teste,
     preparar_dados,
@@ -148,6 +150,7 @@ def executar_busca(
         entradas, saidas, tipo, escolhas["tamanho_teste"], escolhas["semente"]
     )
     entradas_treino, entradas_teste, real_treino, real_teste = divisao
+    conferir_teste(real_teste, saidas, tipo, classes)
     notas_chute = calcular_notas_referencia(divisao, tipo, escolhas["preparacao"])
 
     tentativas = []
@@ -175,5 +178,5 @@ def executar_busca(
         "dobras": tentativas[0]["validacao"]["dobras"],
         "linhas_usadas": len(entradas),
         "linhas_removidas": removidas,
-        "avisos": traduzir_avisos(avisos),
+        "avisos": traduzir_avisos(avisos) + avisos_do_teste(real_teste, tipo, classes),
     }

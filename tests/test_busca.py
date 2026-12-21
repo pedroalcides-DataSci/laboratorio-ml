@@ -174,3 +174,24 @@ def test_busca_pode_comparar_os_dois_pesos_das_classes():
     )
     escolhidos = {t["parametros"]["peso_das_classes"] for t in resultado["tentativas"]}
     assert escolhidos == set(pesos)
+
+
+def test_busca_com_classe_rara_fora_do_teste_gera_erro_claro():
+    import pandas as pd
+
+    tabela = pd.DataFrame({"x": range(100), "alvo": ["a"] * 98 + ["b"] * 2})
+    escolhas = {
+        "alvo": "alvo",
+        "colunas": ["x"],
+        "tipo_problema": CLASSIFICACAO,
+        "modelo": modelos.ARVORE_DECISAO,
+        "tamanho_teste": 0.2,
+        "semente": 42,
+        "preparacao": None,
+    }
+    fixos = modelos.parametros_padrao(modelos.ARVORE_DECISAO)
+    del fixos["profundidade_maxima"]
+    with pytest.raises(ErroLaboratorio, match="nenhum caiu no teste"):
+        busca.executar_busca(
+            tabela, escolhas, fixos, {"profundidade_maxima": [1, 2]}, "F1"
+        )
