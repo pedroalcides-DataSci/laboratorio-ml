@@ -119,6 +119,14 @@ def carregar_modelo(numero: int) -> dict:
 
 def _conferir_colunas(pacote: dict, tabela: pd.DataFrame) -> pd.DataFrame:
     """Confere se o arquivo novo tem as colunas do modelo, com o mesmo tipo."""
+    # Modelos antigos podem ter nomes com espaço nas pontas, que a leitura agora tira.
+    tabela = tabela.rename(
+        columns={
+            nome.strip(): nome
+            for nome in pacote["colunas"]
+            if nome not in tabela.columns and nome.strip() in tabela.columns
+        }
+    )
     faltando = [c for c in pacote["colunas"] if c not in tabela.columns]
     if faltando:
         raise ErroLaboratorio(

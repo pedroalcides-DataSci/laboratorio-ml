@@ -1208,6 +1208,17 @@ def test_repetir_devolve_o_peso_das_classes_e_experimento_antigo_nao_quebra(tela
     assert antiga.selectbox(key=chave).value == "Igual para todas"
 
 
+def test_tela_avisa_o_que_a_leitura_do_csv_mudou(tela_csv):
+    linhas = [
+        f"{(i * 7) % 13};{'NA' if i < 3 else 'A'};{'a' if i % 2 else 'b'}"
+        for i in range(40)
+    ]
+    _enviar_csv(tela_csv, "medida ;cidade;classe", linhas)
+    assert not tela_csv.exception
+    (aviso,) = [i.value for i in tela_csv.info if "Na leitura do CSV" in i.value]
+    assert "cidade (3)" in aviso and "espaços" in aviso
+
+
 def _enviar_csv(tela_csv, cabecalho, linhas):
     conteudo = "\n".join([cabecalho, *linhas]).encode("utf-8")
     tela_csv.file_uploader(key="arquivo").set_value(

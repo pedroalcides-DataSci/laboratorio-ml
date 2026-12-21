@@ -12,10 +12,12 @@ O que enviar em cada tela. Em todos os casos os dados são uma **tabela**: uma l
 | **Símbolo decimal** | Vírgula (`1,5`) ou ponto (`1.5`). Também **Automático**. Precisa ser diferente do separador. |
 | **Codificação** | UTF-8, ou o padrão do Excel no Windows. O app tenta os dois. |
 | **Tamanho mínimo** | 2 colunas e 10 linhas com o alvo preenchido. |
-| **Nomes das colunas** | Curtos e sem repetição. Evite acentos se puder. |
-| **Valores vazios** | Deixe a célula vazia. Não escreva "N/A", "-" ou "sem dados": o app leria uma coluna de texto. |
-| **Números** | Sem unidade e sem símbolo: `12,5`, e não `R$ 12,50` nem `12,5 kg`. Sem separador de milhar. |
+| **Nomes das colunas** | Curtos e sem repetição. Evite acentos se puder. Espaços no começo e no fim são tirados; nomes repetidos ganham `.1`, `.2`. |
+| **Valores vazios** | Deixe a célula vazia. Textos como `NA`, `N/A`, `None` e `null` também são lidos como vazio (o app avisa). Já `-` ou `sem dados` fazem a coluna virar texto. |
+| **Números** | Sem unidade e sem símbolo: `12,5`, e não `R$ 12,50` nem `12,5 kg`. De preferência sem separador de milhar. `1.234,5` (com vírgula decimal) é entendido e avisado; `1.234` sozinho é ambíguo (milhar ou decimal?) e não é convertido. |
 | **Uma informação por célula** | Não junte duas coisas na mesma célula (como `SP-12`). |
+
+Quando a leitura muda alguma coisa (textos virando vazio, nomes repetidos ou com espaços, números com milhar), o app mostra a lista do que mudou.
 
 O app olha só as primeiras linhas para descobrir o formato. Se mesmo assim ele mostrar uma coluna só, o separador está errado. Se números aparecerem como texto, o símbolo decimal está errado. Nos dois casos, escolha o certo nas caixas.
 

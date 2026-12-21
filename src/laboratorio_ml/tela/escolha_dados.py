@@ -17,6 +17,7 @@ DECIMAIS = {AUTOMATICO: None, "Vírgula (1,5)": ",", "Ponto (1.5)": "."}
 
 # Guarda a leitura na memória, para não ler o CSV de novo a cada clique.
 ler_csv_guardado = st.cache_data(dados.ler_csv, show_spinner="Lendo o CSV...")
+listar_mudancas_guardado = st.cache_data(dados.listar_mudancas_da_leitura)
 
 
 def _nome_do_simbolo(opcoes: dict, simbolo: str) -> str:
@@ -64,4 +65,7 @@ def escolher_csv(
             "o formato certo nas caixas acima."
         )
     tabela = ler_csv_guardado(conteudo, separador, decimal)
+    mudancas = listar_mudancas_guardado(conteudo, separador, decimal)
+    if mudancas:
+        st.info("Na leitura do CSV:\n\n" + "\n".join(f"- {m}" for m in mudancas))
     return arquivo.file_id, arquivo.name, tabela

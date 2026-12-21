@@ -40,6 +40,13 @@ LINHAS_PARA_DETECTAR = 30
 SEPARADORES_POSSIVEIS = (";", ",", "\t")
 SEPARADOR_PADRAO = ";"
 DECIMAL_PADRAO = ","
+# Textos que o pandas lê como célula vazia sem avisar (o vazio de verdade não conta).
+TEXTOS_QUE_VIRAM_VAZIO = (
+    "NA", "N/A", "n/a", "#N/A", "<NA>", "None", "NULL", "null", "NaN", "nan",
+)  # fmt: skip
+# Números no padrão brasileiro: "1.234,5". Sozinho, "1.234" é ambíguo (milhar ou decimal).
+NUMERO_BRASILEIRO = r"[-+]?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?"
+PROVA_DE_MILHAR = r"[-+]?\d{1,3}(?:(?:\.\d{3})+,\d+|(?:\.\d{3}){2,})"
 
 
 class ErroLaboratorio(Exception):
@@ -101,11 +108,45 @@ def detectar_decimal_csv(conteudo: bytes, separador: str) -> str:
     for linha in _linhas_da_amostra(conteudo):
         for campo in _separar_campos(linha, separador):
             campo = campo.strip()
-            if re.fullmatch(r"[-+]?\d+,\d+", campo):
+            if re.fullmatch(r"[-+]?\d+,\d+", campo) or re.fullmatch(
+                r"[-+]?\d{1,3}(\.\d{3})+,\d+", campo
+            ):
                 com_virgula += 1
             elif re.fullmatch(r"[-+]?\d+\.\d+", campo):
                 com_ponto += 1
     return "." if com_ponto > com_virgula else DECIMAL_PADRAO
+
+
+def _tem_numeros_com_milhar(valores: pd.Series) -> bool:
+    """Diz se a coluna de texto é de números como "1.234,5" (milhar com ponto)."""
+    if is_numeric_dtype(valores) or is_bool_dtype(valores):
+        return False
+    textos = valores.dropna().astype(str).str.strip()
+    if textos.empty or not textos.str.fullmatch(NUMERO_BRASILEIRO).all():
+        return False
+    return bool(textos.str.fullmatch(PROVA_DE_MILHAR).any())
+
+
+def _converter_numeros_com_milhar(tabela: pd.DataFrame) -> pd.DataFrame:
+    """Transforma colunas como "1.234,5" em números (o pandas as deixa como texto).
+
+    Não usamos a opção thousands="." do pandas: ela troca "1.5" por 15 sem avisar.
+    """
+    for coluna in tabela.columns:
+        if _tem_numeros_com_milhar(tabela[coluna]):
+            textos = tabela[coluna].str.strip().str.replace(".", "", regex=False)
+            tabela[coluna] = pd.to_numeric(textos.str.replace(",", ".", regex=False))
+    return tabela
+
+
+def _nomes_sem_espacos_nas_pontas(nomes: list[str]) -> list[str]:
+    """Tira os espaços das pontas, menos quando isso faria dois nomes iguais."""
+    limpos = [nome.strip() for nome in nomes]
+    repetidos = {nome for nome, vezes in Counter(limpos).items() if vezes > 1}
+    return [
+        original if limpo in repetidos else limpo
+        for original, limpo in zip(nomes, limpos, strict=True)
+    ]
 
 
 def ler_csv(conteudo: bytes, separador: str, decimal: str) -> pd.DataFrame:
@@ -129,7 +170,60 @@ def ler_csv(conteudo: bytes, separador: str, decimal: str) -> pd.DataFrame:
         raise ErroLaboratorio(
             "Só encontrei uma coluna no CSV. O separador provavelmente é outro."
         )
+    tabela.columns = _nomes_sem_espacos_nas_pontas([str(c) for c in tabela.columns])
+    if decimal == ",":
+        tabela = _converter_numeros_com_milhar(tabela)
     return tabela
+
+
+def listar_mudancas_da_leitura(
+    conteudo: bytes, separador: str, decimal: str
+) -> list[str]:
+    """Frases sobre o que a leitura mudou no arquivo, para a pessoa não ser surpreendida."""
+    texto = _decodificar_texto(conteudo)
+    nomes = next(
+        (linha for linha in csv.reader(StringIO(texto), delimiter=separador) if linha),
+        [],
+    )
+    como_texto = pd.read_csv(
+        StringIO(texto), sep=separador, dtype=str, keep_default_na=False
+    )
+    mudancas = []
+
+    vazios = como_texto.isin(TEXTOS_QUE_VIRAM_VAZIO).sum()
+    vazios = vazios[vazios > 0]
+    if len(vazios):
+        lista = ", ".join(
+            f"{nome.strip()} ({quantos})" for nome, quantos in vazios.items()
+        )
+        mudancas.append(
+            f'Textos como "NA" ou "None" foram lidos como célula vazia: {lista}.'
+        )
+
+    for nome, vezes in Counter(nomes).items():
+        if vezes > 1:
+            mudancas.append(
+                f'A coluna "{nome}" aparece {vezes} vezes: as repetidas ganharam ".1" '
+                "(e assim por diante) no nome."
+            )
+
+    com_espaco = [nome for nome in nomes if nome != nome.strip()]
+    if com_espaco:
+        lista = ", ".join(f'"{nome.strip()}"' for nome in com_espaco)
+        mudancas.append(f"Tirei os espaços do começo e do fim destes nomes: {lista}.")
+
+    if decimal == ",":
+        convertidas = [
+            coluna.strip()
+            for coluna in como_texto.columns
+            if _tem_numeros_com_milhar(como_texto[coluna].replace("", None))
+        ]
+        if convertidas:
+            mudancas.append(
+                'Números com ponto de milhar (como "1.234,5") foram lidos como números: '
+                f"{', '.join(convertidas)}."
+            )
+    return mudancas
 
 
 def sugerir_tipo_problema(valores_alvo: pd.Series) -> str:

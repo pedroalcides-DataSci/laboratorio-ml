@@ -283,3 +283,13 @@ def test_codigos_numericos_onde_o_treino_tinha_texto_nao_quebram_e_avisam():
         'bairro: categoria nova "1"'
         in previsoes[previsoes.attrs["coluna_aviso"]].iloc[0]
     )
+
+
+def test_modelo_com_nome_de_coluna_com_espaco_ainda_preve_o_csv_ja_limpo():
+    pacote = treinar_com_texto_e_numero()
+    pacote["colunas"] = ["bairro ", "area"]  # como um modelo salvo antes da limpeza
+    pacote["tipos"] = {"bairro ": "texto", "area": "numero"}
+    del pacote["perfil"]
+    novas = pd.DataFrame({"bairro": ["Vila"], "area": [100.0]})
+    colunas = modelos_salvos._conferir_colunas(pacote, novas).columns.tolist()
+    assert colunas == ["bairro ", "area"]
