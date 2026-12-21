@@ -8,8 +8,8 @@ O que enviar em cada tela. Em todos os casos os dados são uma **tabela**: uma l
 |---|---|
 | **Primeira linha** | Os nomes das colunas. |
 | **Linhas** | Cada linha é um exemplo (um dia, um cliente, uma venda). |
-| **Separador** | `;` (ponto e vírgula), `,` (vírgula) ou tabulação. Escolha o certo no app. |
-| **Símbolo decimal** | Vírgula (`1,5`) ou ponto (`1.5`). Precisa ser diferente do separador. |
+| **Separador** | `;` (ponto e vírgula), `,` (vírgula) ou tabulação. O app descobre sozinho (**Automático**), e você pode escolher na mão. |
+| **Símbolo decimal** | Vírgula (`1,5`) ou ponto (`1.5`). Também **Automático**. Precisa ser diferente do separador. |
 | **Codificação** | UTF-8, ou o padrão do Excel no Windows. O app tenta os dois. |
 | **Tamanho mínimo** | 2 colunas e 10 linhas com o alvo preenchido. |
 | **Nomes das colunas** | Curtos e sem repetição. Evite acentos se puder. |
@@ -17,7 +17,7 @@ O que enviar em cada tela. Em todos os casos os dados são uma **tabela**: uma l
 | **Números** | Sem unidade e sem símbolo: `12,5`, e não `R$ 12,50` nem `12,5 kg`. Sem separador de milhar. |
 | **Uma informação por célula** | Não junte duas coisas na mesma célula (como `SP-12`). |
 
-Se o app mostrar uma coluna só, o separador está errado. Se números aparecerem como texto, o símbolo decimal está errado.
+O app olha só as primeiras linhas para descobrir o formato. Se mesmo assim ele mostrar uma coluna só, o separador está errado. Se números aparecerem como texto, o símbolo decimal está errado. Nos dois casos, escolha o certo nas caixas.
 
 ### Exemplo de CSV correto (separador `;`, decimal `,`)
 

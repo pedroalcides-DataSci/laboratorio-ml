@@ -87,6 +87,46 @@ def test_enviar_csv_brasileiro_e_treinar(tela):
     assert experimento["colunas"] == ["tamanho", "região"]
 
 
+@pytest.mark.parametrize(
+    ("cabecalho", "separador", "decimal", "nome_formato"),
+    [
+        ("a,b,c", ",", ".", "vírgula (,), símbolo decimal ponto (1.5)"),
+        ("a;b;c", ";", ",", "ponto e vírgula (;), símbolo decimal vírgula (1,5)"),
+    ],
+    ids=["virgula_e_ponto", "ponto_e_virgula_e_virgula"],
+)
+def test_csv_e_lido_sozinho_em_qualquer_formato_e_a_tela_diz_qual_usou(
+    tela, cabecalho, separador, decimal, nome_formato
+):
+    linhas = [
+        separador.join(
+            [str(i * 7 % 13), str(i % 3), f"{i * 2.5}".replace(".", decimal)]
+        )
+        for i in range(40)
+    ]
+    conteudo = "\n".join([cabecalho, *linhas]).encode()
+    tela.radio(key="fonte").set_value("Meu CSV").run()
+    tela.file_uploader(key="arquivo").set_value(("v.csv", conteudo, "text/csv")).run()
+    assert not tela.exception
+    assert not tela.error
+    assert any(nome_formato in c.value.lower() for c in tela.caption)
+    tela.button(key="treinar").click().run()
+    assert not tela.error
+    (experimento,) = historico.listar_experimentos()
+    assert experimento["colunas"] == ["a", "b"]
+    assert experimento["alvo"] == "c"
+
+
+def test_escolher_o_formato_na_mao_nao_mostra_o_aviso_de_automatico(tela):
+    conteudo = b"a;b\n1;2\n3;4\n5;6\n"
+    tela.radio(key="fonte").set_value("Meu CSV").run()
+    tela.selectbox(key="separador").select("Ponto e vírgula (;)")
+    tela.selectbox(key="decimal").select("Vírgula (1,5)")
+    tela.file_uploader(key="arquivo").set_value(("v.csv", conteudo, "text/csv")).run()
+    assert not tela.exception
+    assert not any("Formato usado" in c.value for c in tela.caption)
+
+
 def test_historico_vazio_mostra_aviso():
     pagina = abrir_pagina_historico()
     assert not pagina.exception

@@ -63,7 +63,7 @@ O app só abre modelos que ele mesmo salvou. Não aceita arquivos de modelo envi
 ### Usar o modelo
 
 1. Abra **Prever** e escolha o **Modelo**. A página mostra o que ele prevê e as **colunas que o arquivo novo precisa ter**.
-2. Escolha o separador e o símbolo decimal, e envie o CSV.
+2. Envie o CSV. O separador e o símbolo decimal começam em **Automático** (o app descobre sozinho); se a tabela sair errada, escolha o formato certo.
 3. Clique em **Prever**.
 4. A tela mostra as primeiras 200 linhas. **Baixar previsões (CSV)** traz todas.
 

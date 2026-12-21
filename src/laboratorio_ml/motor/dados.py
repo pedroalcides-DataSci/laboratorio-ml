@@ -1,6 +1,9 @@
 """Carrega os dados de exemplo e os CSVs, e sugere como usá-los."""
 
+import csv
 import hashlib
+import re
+from collections import Counter
 from io import StringIO
 
 import numpy as np
@@ -19,6 +22,12 @@ MAXIMO_VALORES_CLASSIFICACAO = 10
 MAXIMO_VALORES_COLUNA_TEXTO = 20
 CORRELACAO_COPIA_DO_ALVO = 0.98
 MINIMO_LINHAS_PARA_SUSPEITAR = 10
+# Para descobrir o formato de um CSV, o app olha só o começo do arquivo.
+AMOSTRA_CSV_BYTES = 64_000
+LINHAS_PARA_DETECTAR = 30
+SEPARADORES_POSSIVEIS = (";", ",", "\t")
+SEPARADOR_PADRAO = ";"
+DECIMAL_PADRAO = ","
 
 
 class ErroLaboratorio(Exception):
@@ -212,6 +221,60 @@ def _decodificar_texto(conteudo: bytes) -> str:
         return conteudo.decode("utf-8-sig")
     except UnicodeDecodeError:
         return conteudo.decode("cp1252", errors="replace")
+
+
+def _linhas_da_amostra(conteudo: bytes) -> list[str]:
+    """As primeiras linhas com texto do arquivo, para descobrir o formato dele."""
+    texto = conteudo[:AMOSTRA_CSV_BYTES].decode("utf-8-sig", errors="ignore")
+    linhas = [linha for linha in texto.splitlines() if linha.strip()]
+    if len(conteudo) > AMOSTRA_CSV_BYTES:
+        linhas = linhas[:-1]  # a última pode ter sido cortada no meio
+    return linhas[:LINHAS_PARA_DETECTAR]
+
+
+def _separar_campos(linha: str, separador: str) -> list[str]:
+    """Divide a linha no separador, respeitando textos entre aspas."""
+    try:
+        return next(csv.reader([linha], delimiter=separador))
+    except csv.Error:
+        return linha.split(separador)
+
+
+def detectar_separador_csv(conteudo: bytes) -> str:
+    """Descobre se o CSV usa ";", "," ou tabulação.
+
+    Vale o separador que divide mais linhas no mesmo número de colunas (pelo menos 2).
+    Se nenhum serve, devolve ";".
+    """
+    linhas = _linhas_da_amostra(conteudo)
+    melhor, melhor_nota = SEPARADOR_PADRAO, (0.0, 0)
+    for separador in SEPARADORES_POSSIVEIS:
+        contagem = Counter(len(_separar_campos(linha, separador)) for linha in linhas)
+        if not contagem:
+            break
+        colunas, quantas = contagem.most_common(1)[0]
+        nota = (quantas / len(linhas), colunas)
+        if colunas >= 2 and nota > melhor_nota:  # no empate, fica o primeiro da lista
+            melhor, melhor_nota = separador, nota
+    return melhor
+
+
+def detectar_decimal_csv(conteudo: bytes, separador: str) -> str:
+    """Descobre se os números têm vírgula ("1,5") ou ponto ("1.5") como decimal.
+
+    Com separador ",", o decimal só pode ser ponto. Sem pistas, devolve ",".
+    """
+    if separador == ",":
+        return "."
+    com_virgula = com_ponto = 0
+    for linha in _linhas_da_amostra(conteudo):
+        for campo in _separar_campos(linha, separador):
+            campo = campo.strip()
+            if re.fullmatch(r"[-+]?\d+,\d+", campo):
+                com_virgula += 1
+            elif re.fullmatch(r"[-+]?\d+\.\d+", campo):
+                com_ponto += 1
+    return "." if com_ponto > com_virgula else DECIMAL_PADRAO
 
 
 def ler_csv(conteudo: bytes, separador: str, decimal: str) -> pd.DataFrame:

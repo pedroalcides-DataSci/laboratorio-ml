@@ -32,6 +32,50 @@ def test_ler_csv_com_marca_do_excel_no_inicio():
 @pytest.mark.parametrize(
     ("conteudo", "separador", "decimal"),
     [
+        (b"a;b\n1,5;2\n2,5;3\n", ";", ","),
+        (b"a,b\n1.5,2\n2.5,3\n", ",", "."),
+        (b"a;b\n1.5;2.5\n3.5;4\n", ";", "."),
+        (b"a\tb\n1,5\t2\n2,5\t3\n", "\t", ","),
+        (b"a;b\n1;2\n3;4\n", ";", ","),  # sem números quebrados: decimal sem pistas
+        (b'"nome, sobrenome";idade\n"Silva, Ana";30\n', ";", ","),
+        (b"nome;idade\nAna, Lima;30\nBia;25\n", ";", ","),  # vírgula só em um texto
+        ("região;preço\nSul;1,5\n".encode("cp1252"), ";", ","),
+        (b"a\n1\n2\n", ";", ","),  # uma coluna só: cai no padrão
+        (b"", ";", ","),
+    ],
+    ids=[
+        "ponto_e_virgula",
+        "virgula",
+        "ponto_e_virgula_com_ponto_decimal",
+        "tabulacao",
+        "sem_decimais",
+        "virgula_dentro_de_aspas",
+        "virgula_so_em_um_texto",
+        "cp1252",
+        "uma_coluna",
+        "vazio",
+    ],
+)
+def test_detectar_formato_do_csv(conteudo, separador, decimal):
+    achado = dados.detectar_separador_csv(conteudo)
+    assert achado == separador
+    assert dados.detectar_decimal_csv(conteudo, achado) == decimal
+
+
+def test_detectar_formato_olha_so_o_comeco_de_um_arquivo_grande():
+    conteudo = ("x;y\n" + "1,5;2\n" * 30_000).encode()
+    assert len(conteudo) > dados.AMOSTRA_CSV_BYTES
+    assert dados.detectar_separador_csv(conteudo) == ";"
+    assert dados.detectar_decimal_csv(conteudo, ";") == ","
+
+
+def test_com_separador_virgula_o_decimal_so_pode_ser_ponto():
+    assert dados.detectar_decimal_csv(b"a,b\n1,5,2\n", ",") == "."
+
+
+@pytest.mark.parametrize(
+    ("conteudo", "separador", "decimal"),
+    [
         (b"", ",", "."),
         (b"a,b\n", ",", "."),
         (b"a;b\n1;2\n", ",", "."),
