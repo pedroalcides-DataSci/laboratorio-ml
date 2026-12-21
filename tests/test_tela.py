@@ -875,6 +875,40 @@ def test_resultado_da_busca_tambem_avisa_quando_os_controles_mudam(tela):
     assert len(avisos_de_controles_mudados(tela)) == 1
 
 
+def fazer_busca_de_numero_de_arvores(tela):
+    """Busca variando só o número de árvores (10, 255 e 500) no Random Forest."""
+    tela.radio(key="modo").set_value("Busca de parâmetros").run()
+    tela.checkbox(key="busca_Random Forest_numero_arvores_variar").check().run()
+    tela.button(key="buscar").click().run()
+    assert not tela.exception
+
+
+def test_usar_a_melhor_combinacao_da_busca_preenche_o_treino_com_ela(tela):
+    fazer_busca_de_numero_de_arvores(tela)
+    melhor = tela.session_state["busca"]["tentativas"][0]
+    tela.button(key="usar_melhor").click().run()
+    assert not tela.exception
+    assert tela.radio(key="modo").value == "Um treino"
+    assert (
+        tela.slider(key="Random Forest_numero_arvores").value
+        == melhor["parametros"]["numero_arvores"]
+    )
+    assert any("carregada" in s.value for s in tela.success)
+    # Pronta para treinar: o resultado novo é um experimento só, fora de busca.
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    assert historico.listar_experimentos()[0]["grupo_busca"] == 0
+
+
+def test_usar_a_melhor_combinacao_avisa_se_a_tentativa_foi_apagada(tela):
+    fazer_busca_de_numero_de_arvores(tela)
+    melhor = tela.session_state["busca"]["tentativas"][0]
+    historico.apagar_experimento(melhor["numero"])
+    tela.button(key="usar_melhor").click().run()
+    assert not tela.exception
+    assert any("foi apagada do histórico" in e.value for e in tela.error)
+
+
 def test_assinatura_nao_muda_se_os_controles_mudarem_depois():
     from laboratorio_ml.tela import pagina_treinar
 

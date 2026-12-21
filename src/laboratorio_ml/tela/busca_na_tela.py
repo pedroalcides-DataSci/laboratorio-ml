@@ -4,7 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from laboratorio_ml.motor import busca, historico, modelos
-from laboratorio_ml.tela import controles, formato, graficos
+from laboratorio_ml.tela import controles, formato, graficos, repeticao
 
 
 def _escolher_faixa(regra: dict, chave: str) -> list:
@@ -169,8 +169,29 @@ def mostrar_resultado(resultado: dict) -> None:
         f"Melhor combinação pela {nota} na validação cruzada: {escolhidos}. "
         f"No teste ela tirou {formato.formatar_numero(melhor['notas_teste'][nota])}."
     )
+    if st.button(
+        "Usar a melhor combinação", key="usar_melhor", icon=":material/arrow_upward:"
+    ):
+        _usar_a_melhor_combinacao(melhor)
+    st.caption(
+        "Preenche os controles lá em cima com a melhor combinação. Depois é só clicar "
+        'em Treinar (e em "Salvar este modelo", se quiser usá-lo na página Prever).'
+    )
     st.dataframe(montar_ranking(resultado), hide_index=True)
     _mostrar_graficos(resultado)
+
+
+def _usar_a_melhor_combinacao(melhor: dict) -> None:
+    """Manda a melhor tentativa para a tela de Treinar, pronta para treinar e salvar."""
+    experimento = historico.buscar_experimento(melhor["numero"])
+    if experimento is None:
+        st.error(
+            f"A tentativa Nº {melhor['numero']} foi apagada do histórico, então não "
+            "dá para preencher os controles com ela."
+        )
+        return
+    repeticao.pedir_repeticao(experimento)
+    st.rerun()
 
 
 def _mostrar_graficos(resultado: dict) -> None:
