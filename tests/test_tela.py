@@ -682,7 +682,7 @@ def test_curva_de_aprendizado_so_aparece_quando_pedida(tela):
     assert not tela.exception
     assert not tela.error
     assert contar_graficos(tela) == antes + 1
-    assert any("Nota: acurácia" in c.value for c in tela.caption)
+    assert any("Nota: F1" in c.value for c in tela.caption)
 
 
 def test_curva_some_quando_treina_de_novo(tela):

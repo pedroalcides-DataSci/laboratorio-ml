@@ -26,8 +26,10 @@ from laboratorio_ml.motor.treino import (
 DOBRAS_PADRAO = 5
 MINIMO_DOBRAS = 2
 TAMANHOS_DA_CURVA = np.linspace(0.2, 1.0, 5)  # fração dos dados de treino usada
-# Abaixo disto a nota de validação é "baixa" (acurácia e R² não têm a mesma régua).
+# Abaixo disto a nota de validação é "baixa" (F1 e R² não têm a mesma régua).
 NOTA_BAIXA = {CLASSIFICACAO: 0.7, REGRESSAO: 0.5}
+# Validação até esta distância acima do chute: o modelo "quase não ganha" dele.
+MARGEM_SOBRE_O_CHUTE = 0.05
 
 
 def _escolher_dobras(
@@ -158,7 +160,8 @@ def calcular_curva_aprendizado(
     """Mede a nota do modelo com 20%, 40%... 100% das linhas (a tabela inteira).
 
     Devolve uma linha por tamanho, com a nota no treino e na validação (média e
-    desvio entre as dobras). A nota é a acurácia (classificação) ou o R² (regressão).
+    desvio entre as dobras). A nota é o F1 (classificação) ou o R² (regressão). A coluna
+    "Chute" é a nota de um modelo que não aprende, nas mesmas dobras.
     """
     entradas, saidas, classes, _ = preparar_dados(tabela, alvo, colunas, tipo_problema)
     if tipo_problema == CLASSIFICACAO:
@@ -172,12 +175,11 @@ def calcular_curva_aprendizado(
 
     divisor_classe = StratifiedKFold if tipo_problema == CLASSIFICACAO else KFold
     medida = MEDIDA_DA_IMPORTANCIA[tipo_problema][0]
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")  # fitting com poucos dados avisa à toa
-        tamanhos, notas_treino, notas_validacao = learning_curve(
-            criar_fluxo(
-                entradas, modelo, tipo_problema, parametros, semente, preparacao
-            ),
+
+    def calcular_notas_da_curva(fluxo):
+        """Mesmas dobras e mesmos tamanhos para o modelo e para o chute."""
+        return learning_curve(
+            fluxo,
             entradas,
             saidas,
             train_sizes=TAMANHOS_DA_CURVA,
@@ -187,6 +189,17 @@ def calcular_curva_aprendizado(
             random_state=semente,
             error_score=np.nan,
         )
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # fitting com poucos dados avisa à toa
+        tamanhos, notas_treino, notas_validacao = calcular_notas_da_curva(
+            criar_fluxo(
+                entradas, modelo, tipo_problema, parametros, semente, preparacao
+            )
+        )
+        _, _, notas_do_chute = calcular_notas_da_curva(
+            criar_fluxo(entradas, REFERENCIA, tipo_problema, {}, 0, preparacao)
+        )
     curva = pd.DataFrame(
         {
             "Exemplos de treino": tamanhos,
@@ -194,6 +207,7 @@ def calcular_curva_aprendizado(
             "Treino (desvio)": notas_treino.std(axis=1),
             "Validação": notas_validacao.mean(axis=1),
             "Validação (desvio)": notas_validacao.std(axis=1),
+            "Chute": notas_do_chute.mean(axis=1),
         }
     )
     # Com poucos exemplos, um tamanho pequeno pode perder uma classe e falhar.
@@ -209,11 +223,20 @@ def calcular_curva_aprendizado(
 def interpretar_curva(
     curva: pd.DataFrame, tipo_problema: str = CLASSIFICACAO
 ) -> list[str]:
-    """Frases simples sobre o que a curva mostra (distância entre as linhas e tendência)."""
+    """Frases simples sobre o que a curva mostra (chute, distância entre as linhas e tendência)."""
     ultima = curva.iloc[-1]
     distancia = ultima["Treino"] - ultima["Validação"]
     frases = []
-    if distancia > 0.1:
+    # Curvas sem a coluna "Chute" (de versões antigas) pulam esta checagem.
+    if (
+        "Chute" in curva
+        and ultima["Validação"] <= ultima["Chute"] + MARGEM_SOBRE_O_CHUTE
+    ):
+        frases.append(
+            "A linha de validação quase não passa do chute (a linha tracejada): o modelo "
+            "ainda não aprendeu nada útil. Revise as colunas, ou tente outro modelo."
+        )
+    elif distancia > 0.1:
         frases.append(
             "As linhas estão distantes: o modelo vai muito melhor no treino do que na "
             "validação, sinal de que decorou os exemplos (sobreajuste). Mais dados, ou "

@@ -288,9 +288,20 @@ def test_importancia_por_permutacao_acha_a_coluna_que_importa_em_qualquer_modelo
 
 def test_importancia_diz_qual_nota_esta_caindo():
     tabela = exemplo_com_alvo("Iris (espécies de flores)")
-    assert treinar(tabela, CLASSIFICACAO)["medida_importancia"] == "acurácia"
+    assert treinar(tabela, CLASSIFICACAO)["medida_importancia"] == "F1"
     tabela = exemplo_com_alvo("Demanda de sorvete (vendas por dia)")
     assert treinar(tabela, REGRESSAO)["medida_importancia"] == "R²"
+
+
+def test_importancia_por_f1_enxerga_coluna_util_quando_a_classe_e_rara():
+    # No Calote só 10% dão calote: pela acurácia, o score_credito parecia inútil.
+    tabela = exemplo_com_alvo("Calote no crédito (pedidos de empréstimo)")
+    resultado = treinar(tabela, CLASSIFICACAO)
+    assert resultado["importancia"]["score_credito"] > 0.02
+    assert (resultado["importancia_desvio"] >= 0).all()
+    assert list(resultado["importancia_desvio"].index) == list(
+        resultado["importancia"].index
+    )
 
 
 def test_importancia_repete_com_a_mesma_semente():

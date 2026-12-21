@@ -315,14 +315,17 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
     with direita:
         st.markdown("**Colunas mais importantes para o modelo**")
         st.caption(
-            f"Quanto a {resultado['medida_importancia']} cai no teste quando a coluna é "
-            "embaralhada. Valor negativo: a coluna só atrapalha."
+            f"Quanto a nota ({resultado['medida_importancia']}) cai no teste quando a "
+            "coluna é embaralhada. Valor negativo: a coluna só atrapalha. O traço mostra "
+            "o quanto o valor varia: se ele cruza o zero, a coluna pode não ajudar."
         )
         if resultado["importancia"].empty:
             st.info("Este modelo não tem ranking de colunas.")
         else:
             st.altair_chart(
-                graficos.criar_grafico_importancia(resultado["importancia"])
+                graficos.criar_grafico_importancia(
+                    resultado["importancia"], resultado["importancia_desvio"]
+                )
             )
 
     if "curva_roc" in resultado:
@@ -331,7 +334,14 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
     with st.expander("Ver os números dos gráficos"):
         st.dataframe(detalhes)
         if not resultado["importancia"].empty:
-            st.dataframe(resultado["importancia"].rename("Importância"))
+            st.dataframe(
+                pd.DataFrame(
+                    {
+                        "Importância": resultado["importancia"],
+                        "Desvio": resultado["importancia_desvio"],
+                    }
+                )
+            )
     _mostrar_salvar_modelo(resultado)
     _mostrar_curva_de_aprendizado(resultado["tipo_problema"])
 
@@ -395,8 +405,9 @@ def _mostrar_curva_de_aprendizado(tipo_problema: str) -> None:
     esquerda, _ = st.columns(2)
     with esquerda:
         st.altair_chart(graficos.criar_grafico_curva_aprendizado(curva, medida))
+    tracejada = " A linha tracejada é o chute." if "Chute" in curva else ""
     st.caption(
-        f"Nota: {medida}. A faixa clara é o quanto a nota varia entre as dobras. "
+        f"Nota: {medida}. A faixa clara é o quanto a nota varia entre as dobras.{tracejada} "
         + " ".join(validacao.interpretar_curva(curva, tipo_problema))
     )
 

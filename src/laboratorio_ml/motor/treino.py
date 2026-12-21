@@ -11,6 +11,7 @@ from sklearn.metrics import (
     accuracy_score,
     confusion_matrix,
     f1_score,
+    make_scorer,
     mean_absolute_error,
     precision_score,
     r2_score,
@@ -43,9 +44,11 @@ METRICAS = {
     },
 }
 
-# Na importância por permutação, a nota que "cai" quando a coluna é embaralhada.
+# Na importância por permutação (e na curva de aprendizado), a nota que "cai" quando a
+# coluna é embaralhada. Na classificação é o F1, e não a acurácia: com classes
+# desiguais a acurácia quase não se mexe quando a coluna que acha a classe rara some.
 MEDIDA_DA_IMPORTANCIA = {
-    CLASSIFICACAO: ("accuracy", "acurácia"),
+    CLASSIFICACAO: (make_scorer(f1_score, **MEDIA_MACRO), "F1"),
     REGRESSAO: ("r2", "R²"),
 }
 MAXIMO_LINHAS_IMPORTANCIA = 2000  # com mais linhas, usa uma amostra para não demorar
@@ -113,11 +116,11 @@ def calcular_notas(tipo_problema: str, real, previsto) -> dict[str, float]:
 
 def _calcular_importancia(
     fluxo: Pipeline, entradas: pd.DataFrame, real, tipo_problema: str, semente: int
-) -> pd.Series:
+) -> tuple[pd.Series, pd.Series]:
     """Mede quanto a nota cai ao embaralhar cada coluna dos dados de teste.
 
-    Funciona igual para qualquer modelo e já devolve o resultado por coluna original,
-    da maior para a menor queda.
+    Funciona igual para qualquer modelo. Devolve a queda média e o desvio (o quanto ela
+    varia entre os embaralhamentos), por coluna original, da maior para a menor queda.
     """
     if len(entradas) > MAXIMO_LINHAS_IMPORTANCIA:
         sorteadas = np.random.default_rng(semente).choice(
@@ -146,7 +149,9 @@ def _calcular_importancia(
         if usar_um_nucleo:
             fluxo.set_params(modelo__n_jobs=nucleos_originais)
     importancia = pd.Series(resultado.importances_mean, index=entradas.columns)
-    return importancia.sort_values(ascending=False)
+    desvio = pd.Series(resultado.importances_std, index=entradas.columns)
+    importancia = importancia.sort_values(ascending=False)
+    return importancia, desvio[importancia.index]
 
 
 def _calcular_curva_roc(
@@ -281,6 +286,12 @@ def treinar_modelo(
         fluxo.fit(entradas_treino, real_treino)
     previsto_teste = fluxo.predict(entradas_teste)
     notas_teste = calcular_notas(tipo_problema, real_teste, previsto_teste)
+    if modelo == REFERENCIA:
+        importancia, desvio = pd.Series(dtype=float), pd.Series(dtype=float)
+    else:
+        importancia, desvio = _calcular_importancia(
+            fluxo, entradas_teste, real_teste, tipo_problema, semente
+        )
 
     resultado = {
         "tipo_problema": tipo_problema,
@@ -295,11 +306,8 @@ def treinar_modelo(
             tipo_problema,
             preparacao,
         ),
-        "importancia": pd.Series(dtype=float)
-        if modelo == REFERENCIA
-        else _calcular_importancia(
-            fluxo, entradas_teste, real_teste, tipo_problema, semente
-        ),
+        "importancia": importancia,
+        "importancia_desvio": desvio,
         "medida_importancia": MEDIDA_DA_IMPORTANCIA[tipo_problema][1],
         "fluxo": fluxo,
         "classes": classes,

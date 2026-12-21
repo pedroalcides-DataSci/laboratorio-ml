@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -128,8 +129,41 @@ def test_curva_com_poucos_dados_ou_classe_impossivel_gera_erro_claro():
         calcular_curva(tabela, CLASSIFICACAO)
 
 
-def curva_de(treino, validacao):
-    return pd.DataFrame({"Treino": treino, "Validação": validacao})
+def test_curva_traz_a_nota_do_chute_e_o_modelo_fica_acima_dele():
+    tabela = exemplo_com_alvo("Iris (espécies de flores)")
+    curva = calcular_curva(tabela, CLASSIFICACAO)
+    assert curva["Chute"].between(0, 1).all()
+    assert (curva["Validação"] > curva["Chute"] + 0.3).all()
+
+
+def test_modelo_sem_sinal_recebe_a_frase_do_chute_e_nao_generaliza_bem():
+    # Sem relação entre colunas e alvo, a árvore só repete a classe comum, como o chute.
+    azar = np.random.default_rng(3)
+    tabela = pd.DataFrame(
+        {
+            "ruido": azar.normal(size=600),
+            "alvo": azar.choice(["a", "b"], size=600, p=[0.9, 0.1]),
+        }
+    )
+    curva = calcular_curva(tabela, CLASSIFICACAO, profundidade_maxima=1)
+    frases = interpretar_curva(curva)
+    assert "quase não passa do chute" in frases[0]
+    assert not any("generaliza bem" in frase for frase in frases)
+
+
+def curva_de(treino, validacao, chute=None):
+    curva = pd.DataFrame({"Treino": treino, "Validação": validacao})
+    if chute is not None:
+        curva["Chute"] = chute
+    return curva
+
+
+def test_frase_do_chute_vem_antes_das_outras_e_curva_antiga_sem_chute_nao_quebra():
+    colada = curva_de([0.95, 0.95], [0.5, 0.52], chute=[0.49, 0.5])
+    assert "quase não passa do chute" in interpretar_curva(colada)[0]
+    acima = curva_de([0.95, 0.95], [0.9, 0.92], chute=[0.5, 0.5])
+    assert "generaliza bem" in interpretar_curva(acima)[0]
+    assert "generaliza bem" in interpretar_curva(curva_de([0.95, 0.95], [0.9, 0.92]))[0]
 
 
 def test_interpretacao_sobreajuste_simples_demais_e_boa():

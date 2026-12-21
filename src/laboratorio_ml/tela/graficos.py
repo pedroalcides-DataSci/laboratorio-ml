@@ -39,15 +39,27 @@ def _escolher_cores() -> dict[str, str]:
     }
 
 
-def criar_grafico_importancia(importancia: pd.Series) -> alt.Chart:
-    """Barras com as colunas mais importantes, da maior para a menor."""
+def criar_grafico_importancia(
+    importancia: pd.Series, desvio: pd.Series | None = None
+) -> alt.LayerChart | alt.Chart:
+    """Barras com as colunas mais importantes, da maior para a menor.
+
+    Com o desvio, desenha um traço em cada barra: se ele cruza o zero, a coluna pode
+    não ajudar de verdade.
+    """
     cores = _escolher_cores()
     tabela = (
         importancia.head(MAXIMO_COLUNAS_NO_GRAFICO)
         .rename_axis("Coluna")
         .reset_index(name="Importância")
     )
-    return (
+    tabela["Desvio"] = (
+        0.0 if desvio is None else desvio.reindex(tabela["Coluna"]).to_numpy()
+    )
+    tabela["Inicio"] = tabela["Importância"] - tabela["Desvio"]
+    tabela["Fim"] = tabela["Importância"] + tabela["Desvio"]
+    y = alt.Y("Coluna:N", sort=None, title=None, axis=alt.Axis(labelLimit=220))
+    barras = (
         alt.Chart(tabela)
         .mark_bar(cornerRadiusEnd=4)
         .encode(
@@ -57,11 +69,22 @@ def criar_grafico_importancia(importancia: pd.Series) -> alt.Chart:
                 scale=alt.Scale(range=[cores["fraco"], cores["forte"]]),
                 legend=None,
             ),
-            y=alt.Y("Coluna:N", sort=None, title=None, axis=alt.Axis(labelLimit=220)),
-            tooltip=["Coluna:N", alt.Tooltip("Importância:Q", format=".3f")],
+            y=y,
+            tooltip=[
+                "Coluna:N",
+                alt.Tooltip("Importância:Q", format=".3f"),
+                alt.Tooltip("Desvio:Q", format=".3f"),
+            ],
         )
-        .properties(height=alt.Step(26))
     )
+    if desvio is None:
+        return barras.properties(height=alt.Step(26))
+    traco = (
+        alt.Chart(tabela)
+        .mark_rule(color=cores["texto"], strokeWidth=1.5)
+        .encode(x="Inicio:Q", x2="Fim:Q", y=y)
+    )
+    return alt.layer(barras, traco).properties(height=alt.Step(26))
 
 
 def criar_grafico_confusao(matriz: pd.DataFrame) -> alt.LayerChart:
@@ -266,11 +289,25 @@ def criar_grafico_curva_aprendizado(
             ],
         )
     )
+    camadas = [faixa, linhas]
+    if "Chute" in curva:
+        chute = pd.DataFrame(
+            {"Exemplos": curva["Exemplos de treino"], "Chute": curva["Chute"]}
+        )
+        camadas.append(
+            alt.Chart(chute)
+            .mark_line(
+                color=_escolher_cores()["apoio"], strokeDash=[6, 4], strokeWidth=2
+            )
+            .encode(
+                x=x,
+                y=alt.Y("Chute:Q", scale=alt.Scale(zero=False)),
+                tooltip=["Exemplos:Q", alt.Tooltip("Chute:Q", format=".3f")],
+            )
+        )
     # A legenda vem só das linhas (a da faixa sairia apagada pela transparência).
     return (
-        alt.layer(faixa, linhas)
-        .resolve_legend(color="independent")
-        .properties(height=300)
+        alt.layer(*camadas).resolve_legend(color="independent").properties(height=300)
     )
 
 

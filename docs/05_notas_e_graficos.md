@@ -48,7 +48,8 @@ Aparece como `0,91 ± 0,03`. É a média das notas em várias divisões e o quan
 
 Mede quanto a nota cai quando os valores de uma coluna são embaralhados nos dados de teste. Se a nota cai muito, o modelo dependia da coluna.
 
-- A medida é a **acurácia** (classificação) ou o **R²** (regressão).
+- A medida é o **F1** (classificação) ou o **R²** (regressão). Não é a acurácia, porque com classes desiguais ela quase não se mexe: uma coluna que acha a classe rara parecia inútil.
+- O **traço** em cada barra é o quanto o valor varia entre os 5 embaralhamentos. Se o traço cruza o zero, a coluna pode não ajudar de verdade.
 - **Valor perto de 0:** a coluna não ajuda.
 - **Valor negativo:** a coluna só atrapalha. Tente tirá-la.
 - Cada coluna é embaralhada 5 vezes. Com mais de 2.000 linhas no teste, usa uma amostra de 2.000 para não demorar.
@@ -68,17 +69,18 @@ Mostra o quanto o modelo separa as classes, em todos os limites de decisão.
 
 ## Curva de aprendizado
 
-Treina o modelo com 20%, 40%, 60%, 80% e 100% das linhas e mede a nota de **treino** e de **validação** (validação cruzada). Ela usa **todas as linhas** do arquivo (treino e teste juntos), e não só o treino: em cada rodada, uma parte fica de fora para a validação.
+Treina o modelo com 20%, 40%, 60%, 80% e 100% das linhas e mede a nota de **treino** e de **validação** (validação cruzada). A nota é o **F1** (classificação) ou o **R²** (regressão). A linha **tracejada** é o chute, medido nas mesmas dobras. Ela usa **todas as linhas** do arquivo (treino e teste juntos), e não só o treino: em cada rodada, uma parte fica de fora para a validação.
 
 | O que você vê | O que significa | O que fazer |
 |---|---|---|
+| Validação colada na linha do chute | O modelo ainda não aprendeu nada útil. | Revise as colunas, ou tente outro modelo. |
 | Linhas distantes (treino muito acima da validação) | Overfitting. | Modelo mais simples, ou mais dados. |
 | Linhas juntas e baixas | Modelo simples demais. | Modelo mais forte, ou mais colunas. |
 | Linhas juntas e altas | O modelo generaliza bem. | Pode parar. |
 | Validação ainda sobe no fim | Mais dados melhorariam a nota. | Junte mais dados. |
 | Validação já parou de subir | Mais dados parecidos ajudam pouco. | Mexa no modelo ou nas colunas. |
 
-O app escreve essas frases sozinho abaixo do gráfico. As regras: "distantes" é uma diferença maior que 0,1. "Baixas" é abaixo de 0,7 na classificação e de 0,5 na regressão.
+O app escreve essas frases sozinho abaixo do gráfico. As regras: "colada no chute" é uma validação até 0,05 acima da linha do chute (esta frase vem primeiro). "Distantes" é uma diferença maior que 0,1. "Baixas" é abaixo de 0,7 na classificação e de 0,5 na regressão.
 
 ## Gráficos da busca de parâmetros
 
