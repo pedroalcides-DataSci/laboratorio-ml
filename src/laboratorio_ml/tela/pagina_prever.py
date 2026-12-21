@@ -31,6 +31,12 @@ def _mostrar_resumo(pacote: dict) -> None:
             f"({pacote['versao_sklearn']}). Ele pode se comportar de outro jeito: "
             "se algo parecer estranho, treine e salve de novo."
         )
+    if "perfil" not in pacote:
+        st.caption(
+            "Este modelo foi salvo antes dos avisos de dados estranhos: o app não "
+            "confere se há categorias novas ou números fora da faixa. Treine e salve de "
+            "novo para ter essa checagem."
+        )
     st.markdown(
         f"Prevê **{pacote['alvo']}** ({pacote['tipo_problema'].lower()}), treinado com "
         f'os dados "{pacote["dados"]}".'
@@ -57,6 +63,7 @@ def _prever_e_mostrar(pacote: dict, numero: int, tabela, nome_arquivo: str) -> N
     previsoes = guardado[1]
     st.subheader("Previsões")
     st.caption(f"{len(previsoes)} linhas previstas.")
+    _avisar_dados_estranhos(previsoes)
     st.dataframe(
         formato.formatar_tabela_livre(previsoes.head(LINHAS_NA_TELA)),
         hide_index=True,
@@ -72,6 +79,20 @@ def _prever_e_mostrar(pacote: dict, numero: int, tabela, nome_arquivo: str) -> N
         mime="text/csv",
         icon=":material/download:",
         key="baixar_previsoes",
+    )
+
+
+def _avisar_dados_estranhos(previsoes) -> None:
+    """Avisa quantas linhas têm categoria nova ou número fora do que o modelo viu."""
+    coluna = previsoes.attrs.get("coluna_aviso")
+    if coluna is None:
+        return
+    com_aviso = previsoes[coluna] != ""
+    st.warning(
+        f"{int(com_aviso.sum())} de {len(previsoes)} linhas têm dados fora do que o "
+        f'modelo viu no treino (veja a coluna "{coluna}"). A previsão dessas linhas '
+        "tem muito menos base: confira antes de usar. "
+        f"Primeiro caso: {previsoes.loc[com_aviso, coluna].iloc[0]}."
     )
 
 

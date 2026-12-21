@@ -75,8 +75,15 @@ O arquivo baixado tem todas as suas colunas mais:
 |---|---|---|
 | `previsao` | Sempre | A categoria (classificação) ou o número (regressão). |
 | `probabilidade` | Só na classificação | A probabilidade estimada da classe escolhida (0 a 1). Não é calibrada: 0,8 não quer dizer que o modelo acerta 80% das vezes. |
+| `aviso` | Só quando alguma linha tem dado estranho | O que está fora do que o modelo viu no treino, por exemplo `bairro: categoria nova "Lapa"` ou `area = 20000, fora do que o modelo viu (40 a 200)`. Fica vazia nas linhas normais. |
 
-Se o seu arquivo já tem uma coluna `previsao`, a nova se chama `previsao_modelo`.
+Se o seu arquivo já tem uma coluna `previsao` (ou `aviso`), a nova se chama `previsao_modelo` (ou `aviso_modelo`).
+
+### Dados que o modelo nunca viu
+
+O modelo responde mesmo quando o dado é muito diferente do treino, e a resposta parece tão certa quanto as outras. Por isso o app guarda, junto com o modelo, as categorias e a faixa de cada coluna de números do **treino**. Na hora de prever, ele avisa na tela quantas linhas têm algo fora disso. A previsão sai mesmo assim, mas confira essas linhas antes de usar.
+
+Modelos salvos antes dessa checagem não têm essa informação: a página avisa, e é só treinar e salvar de novo.
 
 ### Apagar só o modelo salvo
 
@@ -91,9 +98,11 @@ Apagar o experimento inteiro no Histórico também apaga o modelo dele.
 | Colunas a mais | Ignoradas, e voltam no arquivo de saída. |
 | Ordem das colunas diferente | Sem problema. |
 | Falta uma coluna do treino | Erro que lista as colunas que faltam. |
-| Uma coluna de números chega como texto | Erro. Confira o símbolo decimal. |
+| Uma coluna de números chega como texto | Erro que diz a coluna e mostra um exemplo. Confira o símbolo decimal. |
 | Valores vazios | Preenchidos como no treino. |
-| Categoria nova em uma coluna de texto | Aceita, mas o modelo nunca viu: a previsão fica menos confiável. |
+| Categoria nova em uma coluna de texto | Aceita, com aviso: o modelo nunca viu, então a previsão tem muito menos base. |
+| Número fora da faixa do treino | Aceito, com aviso: o modelo está chutando além do que viu. |
+| Códigos numéricos onde o treino tinha texto | Comparados como texto. Se não baterem, aparece o aviso de categoria nova. |
 | Arquivo sem linhas | Erro. |
 
 ### Aviso de versão

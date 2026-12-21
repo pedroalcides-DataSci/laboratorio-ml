@@ -16,10 +16,11 @@ import sklearn
 from laboratorio_ml import config
 from laboratorio_ml.motor.dados import CLASSIFICACAO, ErroLaboratorio
 from laboratorio_ml.motor.preparacao import eh_numerica
-from laboratorio_ml.motor.treino import preparar_colunas
+from laboratorio_ml.motor.treino import TEXTO_VAZIO, preparar_colunas
 
 COLUNA_PREVISAO = "previsao"
 COLUNA_PROBABILIDADE = "probabilidade"
+COLUNA_AVISO = "aviso"
 
 
 def _pasta() -> Path:
@@ -40,6 +41,7 @@ def criar_pacote(
         "classes": resultado["classes"],
         "colunas": colunas,
         "tipos": {c: "numero" if eh_numerica(tabela[c]) else "texto" for c in colunas},
+        "perfil": resultado["perfil"],
         "tipo_problema": escolhas["tipo_problema"],
         "alvo": escolhas["alvo"],
         "modelo": escolhas["modelo"],
@@ -127,9 +129,64 @@ def _conferir_colunas(pacote: dict, tabela: pd.DataFrame) -> pd.DataFrame:
         if tipo == "numero" and not eh_numerica(entradas[coluna]):
             raise ErroLaboratorio(
                 f'A coluna "{coluna}" era de números no treino, mas no arquivo tem '
-                "texto. Confira o símbolo decimal escolhido."
+                f'texto (por exemplo, "{_primeiro_texto(entradas[coluna])}"). Confira '
+                "o símbolo decimal escolhido."
             )
+        if tipo == "texto" and eh_numerica(entradas[coluna]):
+            # Códigos como 1, 2, 3 que o treino leu como texto: compara como texto.
+            entradas[coluna] = entradas[coluna].astype(object)
     return entradas
+
+
+def _primeiro_texto(valores: pd.Series) -> str:
+    """O primeiro valor que não é número (para mostrar de exemplo no erro)."""
+    nao_numeros = valores[pd.to_numeric(valores, errors="coerce").isna()].dropna()
+    return str(nao_numeros.iloc[0]) if len(nao_numeros) else str(valores.iloc[0])
+
+
+def _texto_do_numero(valor: float) -> str:
+    return f"{valor:g}".replace(".", ",")
+
+
+def _achar_dados_estranhos(perfil: dict, entradas: pd.DataFrame) -> pd.Series:
+    """Uma frase por linha sobre o que está fora do que o modelo viu ("" se nada).
+
+    Categoria nova vira zeros no modelo, e número fora da faixa é extrapolado: nos dois
+    casos a previsão sai sem erro, mas com muito menos base.
+    """
+    avisos: dict[int, list[str]] = {}
+    for coluna, regra in perfil.items():
+        valores = entradas[coluna]
+        if "categorias" in regra:
+            fora = ~valores.isin(regra["categorias"])
+            frases = valores.map(
+                lambda valor, coluna=coluna: (
+                    f"{coluna}: vazio (o treino não tinha vazios)"
+                    if valor == TEXTO_VAZIO
+                    else f'{coluna}: categoria nova "{valor}"'
+                )
+            )
+        elif regra:
+            numeros = pd.to_numeric(valores, errors="coerce")
+            fora = (numeros < regra["minimo"]) | (numeros > regra["maximo"])
+            faixa = (
+                f"{_texto_do_numero(regra['minimo'])} a "
+                f"{_texto_do_numero(regra['maximo'])}"
+            )
+            frases = numeros.map(
+                lambda valor, coluna=coluna, faixa=faixa: (
+                    f"{coluna} = {_texto_do_numero(valor)}, fora do que o modelo viu "
+                    f"({faixa})"
+                )
+            )
+        else:
+            continue
+        for posicao in np.flatnonzero(fora.to_numpy()):
+            avisos.setdefault(int(posicao), []).append(frases.iloc[posicao])
+    return pd.Series(
+        ["; ".join(avisos.get(posicao, [])) for posicao in range(len(entradas))],
+        index=entradas.index,
+    )
 
 
 def _calcular_previsao(pacote: dict, entradas: pd.DataFrame) -> tuple:
@@ -167,4 +224,21 @@ def prever(pacote: dict, tabela: pd.DataFrame) -> pd.DataFrame:
         resultado[nome_probabilidade] = probabilidades.max(axis=1).round(4)
     else:
         resultado[nome] = np.asarray(previsto, dtype=float)
+    _acrescentar_aviso(resultado, pacote, entradas)
     return resultado
+
+
+def _acrescentar_aviso(
+    resultado: pd.DataFrame, pacote: dict, entradas: pd.DataFrame
+) -> None:
+    """Põe a coluna de aviso (só se alguma linha tiver) e guarda o nome em attrs."""
+    if "perfil" not in pacote:
+        return  # modelo salvo antes desta checagem
+    avisos = _achar_dados_estranhos(pacote["perfil"], entradas)
+    if not (avisos != "").any():
+        return
+    nome = COLUNA_AVISO
+    while nome in resultado.columns:
+        nome += "_modelo"
+    resultado[nome] = avisos.to_numpy()
+    resultado.attrs["coluna_aviso"] = nome

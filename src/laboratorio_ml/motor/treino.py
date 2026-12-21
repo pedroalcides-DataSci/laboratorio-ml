@@ -305,6 +305,27 @@ def criar_fluxo(
     )
 
 
+def criar_perfil_das_colunas(entradas_treino: pd.DataFrame) -> dict:
+    """Guarda o que o modelo viu no treino: as categorias e a faixa de cada coluna.
+
+    Depois, a página Prever usa isto para avisar de categoria nova e de número fora
+    da faixa (nesses casos o modelo "chuta" sem dizer).
+    """
+    perfil = {}
+    for coluna in entradas_treino.columns:
+        valores = entradas_treino[coluna]
+        if eh_numerica(valores):
+            validos = valores.dropna()
+            perfil[coluna] = (
+                {"minimo": float(validos.min()), "maximo": float(validos.max())}
+                if len(validos)
+                else {}
+            )
+        else:
+            perfil[coluna] = {"categorias": sorted(valores.unique())}
+    return perfil
+
+
 def calcular_notas_referencia(
     divisao: tuple, tipo_problema: str, preparacao: dict | None
 ) -> dict[str, float]:
@@ -428,6 +449,7 @@ def treinar_modelo(
         "importancia_desvio": desvio,
         "medida_importancia": MEDIDA_DA_IMPORTANCIA[tipo_problema][1],
         "fluxo": fluxo,
+        "perfil": criar_perfil_das_colunas(entradas_treino),
         "classes": classes,
         "linhas_usadas": len(entradas),
         "linhas_removidas": linhas_removidas,

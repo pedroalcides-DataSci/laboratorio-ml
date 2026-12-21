@@ -901,6 +901,61 @@ def test_prever_mostra_o_tamanho_e_o_botao_de_apagar_sem_apagar_sozinho(tela):
     assert modelos_salvos.existe_modelo(numero)  # só abriu a confirmação
 
 
+def prever_pela_tela(numero, linhas_estranhas: bool):
+    """Envia linhas do exemplo para o modelo salvo e clica em Prever."""
+    pacote = modelos_salvos.carregar_modelo(numero)
+    exemplo = exemplos.carregar_exemplo("Demanda alta ou baixa (dias de uma loja)")
+    novas = exemplo[pacote["colunas"]].dropna().head(3).copy()
+    if linhas_estranhas:
+        coluna = next(c for c, tipo in pacote["tipos"].items() if tipo == "numero")
+        novas[coluna] = novas[coluna].astype(float)
+        novas.iloc[0, novas.columns.get_loc(coluna)] = 10**6
+    conteudo = novas.to_csv(index=False, sep=";", decimal=",").encode("utf-8")
+    pagina = abrir_pagina_prever()
+    pagina.file_uploader(key="prever_arquivo").set_value(
+        ("novas.csv", conteudo, "text/csv")
+    ).run()
+    pagina.button(key="prever").click().run()
+    assert not pagina.exception
+    assert not pagina.error
+    return pagina
+
+
+def test_prever_avisa_das_linhas_com_dados_fora_do_que_o_modelo_viu(tela):
+    pagina = prever_pela_tela(salvar_um_modelo(tela), linhas_estranhas=True)
+    (aviso,) = [
+        w.value for w in pagina.warning if "fora do que o modelo viu" in w.value
+    ]
+    assert aviso.startswith("1 de 3 linhas")
+
+
+def test_prever_nao_avisa_quando_as_linhas_sao_como_as_do_treino(tela):
+    numero = salvar_um_modelo(tela)
+    pacote = modelos_salvos.carregar_modelo(numero)
+    # Linhas dentro das faixas e das categorias que o modelo guardou.
+    exemplo = exemplos.carregar_exemplo("Demanda alta ou baixa (dias de uma loja)")
+    dentro = modelos_salvos.prever(pacote, exemplo[pacote["colunas"]])
+    normais = dentro[dentro.get("aviso", "") == ""].head(3)[pacote["colunas"]]
+    conteudo = normais.to_csv(index=False, sep=";", decimal=",").encode("utf-8")
+    pagina = abrir_pagina_prever()
+    pagina.file_uploader(key="prever_arquivo").set_value(
+        ("normais.csv", conteudo, "text/csv")
+    ).run()
+    pagina.button(key="prever").click().run()
+    assert not pagina.exception
+    assert not any("fora do que o modelo viu" in w.value for w in pagina.warning)
+
+
+def test_modelo_salvo_sem_perfil_avisa_que_nao_confere_dados_estranhos(tela):
+    numero = salvar_um_modelo(tela)
+    pacote = modelos_salvos.carregar_modelo(numero)
+    del pacote["perfil"], pacote["versao_diferente"]
+    modelos_salvos.salvar_modelo(numero, pacote)
+    pagina = abrir_pagina_prever()
+    assert not pagina.exception
+    assert any("antes dos avisos de dados estranhos" in c.value for c in pagina.caption)
+
+
 def test_modelo_estragado_ainda_pode_ser_apagado_pela_pagina_prever(tela):
     numero = salvar_um_modelo(tela)
     modelos_salvos._caminho(numero).write_bytes(b"lixo")

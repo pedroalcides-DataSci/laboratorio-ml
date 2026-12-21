@@ -1,6 +1,7 @@
 import os
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from laboratorio_ml import config
@@ -59,7 +60,8 @@ def test_classificacao_devolve_nome_da_classe_e_probabilidade():
     assert set(previsoes["previsao"]) <= {"setosa", "versicolor", "virginica"}
     assert previsoes["probabilidade"].between(0, 1).all()
     assert (previsoes["previsao"] == tabela["alvo"]).mean() > 0.9
-    assert list(previsoes.columns[-2:]) == ["previsao", "probabilidade"]
+    colunas = list(previsoes.columns)
+    assert colunas.index("probabilidade") == colunas.index("previsao") + 1
 
 
 def test_regressao_devolve_numeros():
@@ -186,3 +188,98 @@ def test_erro_inesperado_na_previsao_vira_mensagem_clara():
     pacote["fluxo"] = FluxoQuebrado()
     with pytest.raises(ErroLaboratorio, match="Não consegui fazer a previsão"):
         modelos_salvos.prever(pacote, tabela.drop(columns="alvo").head(3))
+
+
+def treinar_com_texto_e_numero():
+    """Casas com bairro (texto) e area (número): o modelo vê só estas faixas."""
+    azar = np.random.default_rng(11)
+    bairros = azar.choice(["Centro", "Jardins", "Vila"], size=300)
+    area = azar.uniform(40, 200, size=300)
+    tabela = pd.DataFrame(
+        {
+            "bairro": bairros,
+            "area": area,
+            "alvo": area * 5
+            + np.where(bairros == "Centro", 100, 0)
+            + azar.normal(size=300),
+        }
+    )
+    colunas = ["bairro", "area"]
+    escolhas = {
+        "alvo": "alvo",
+        "colunas": colunas,
+        "tipo_problema": REGRESSAO,
+        "modelo": modelos.ARVORE_DECISAO,
+    }
+    resultado = treino.treinar_modelo(
+        tabela,
+        "alvo",
+        colunas,
+        REGRESSAO,
+        modelos.ARVORE_DECISAO,
+        modelos.parametros_padrao(modelos.ARVORE_DECISAO),
+        0.2,
+        42,
+    )
+    return modelos_salvos.criar_pacote(resultado, escolhas, tabela, "casas")
+
+
+def test_prever_avisa_de_categoria_nova_e_de_numero_fora_da_faixa():
+    pacote = treinar_com_texto_e_numero()
+    novas = pd.DataFrame(
+        {
+            "bairro": ["Centro", "Lapa", None, "Vila"],
+            "area": [100.0, 120.0, 90.0, 20000.0],
+        }
+    )
+    previsoes = modelos_salvos.prever(pacote, novas)
+    coluna = previsoes.attrs["coluna_aviso"]
+    avisos = list(previsoes[coluna])
+    assert avisos[0] == ""
+    assert avisos[1] == 'bairro: categoria nova "Lapa"'
+    assert avisos[2] == "bairro: vazio (o treino não tinha vazios)"
+    assert avisos[3].startswith("area = 20000, fora do que o modelo viu (")
+    assert len(previsoes) == 4  # a previsão sai mesmo assim, agora com o aviso
+
+
+def test_sem_nada_estranho_nao_ha_coluna_de_aviso():
+    pacote = treinar_com_texto_e_numero()
+    novas = pd.DataFrame({"bairro": ["Centro", "Vila"], "area": [100.0, 150.0]})
+    previsoes = modelos_salvos.prever(pacote, novas)
+    assert "aviso" not in previsoes
+    assert "coluna_aviso" not in previsoes.attrs
+
+
+def test_coluna_que_ja_se_chama_aviso_nao_e_sobrescrita():
+    pacote = treinar_com_texto_e_numero()
+    novas = pd.DataFrame({"bairro": ["Lapa"], "area": [100.0], "aviso": ["meu texto"]})
+    previsoes = modelos_salvos.prever(pacote, novas)
+    assert list(previsoes["aviso"]) == ["meu texto"]
+    assert previsoes.attrs["coluna_aviso"] == "aviso_modelo"
+    assert previsoes["aviso_modelo"].iloc[0] == 'bairro: categoria nova "Lapa"'
+
+
+def test_modelo_salvo_antes_do_perfil_continua_prevendo_sem_avisos():
+    pacote = treinar_com_texto_e_numero()
+    del pacote["perfil"]
+    novas = pd.DataFrame({"bairro": ["Lapa"], "area": [20000.0]})
+    previsoes = modelos_salvos.prever(pacote, novas)
+    assert "coluna_aviso" not in previsoes.attrs
+
+
+def test_texto_onde_deveria_ter_numero_diz_a_coluna_e_um_exemplo():
+    pacote = treinar_com_texto_e_numero()
+    novas = pd.DataFrame({"bairro": ["Vila"], "area": ["cem"]})
+    with pytest.raises(ErroLaboratorio, match='"area".*por exemplo, "cem"'):
+        modelos_salvos.prever(pacote, novas)
+
+
+def test_codigos_numericos_onde_o_treino_tinha_texto_nao_quebram_e_avisam():
+    pacote = treinar_com_texto_e_numero()
+    novas = pd.DataFrame({"bairro": [1, 2], "area": [100.0, 120.0]})
+    previsoes = modelos_salvos.prever(pacote, novas)
+    assert len(previsoes) == 2
+    assert (
+        'bairro: categoria nova "1"'
+        in previsoes[previsoes.attrs["coluna_aviso"]].iloc[0]
+    )
