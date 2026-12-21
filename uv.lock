@@ -300,9 +300,10 @@ wheels = [
 
 [[package]]
 name = "laboratorio-ml"
-version = "0.6.1"
+version = "0.6.2"
 source = { editable = "." }
 dependencies = [
+    { name = "altair" },
     { name = "pandas" },
     { name = "scikit-learn" },
     { name = "streamlit" },
@@ -318,6 +319,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "altair", specifier = ">=6.4.0" },
     { name = "pandas", specifier = ">=3.1.2" },
     { name = "scikit-learn", specifier = ">=1.10.0" },
     { name = "streamlit", specifier = ">=1.68.0" },

@@ -1,6 +1,6 @@
 [project]
 name = "laboratorio-ml"
-version = "0.6.1"
+version = "0.6.2"
 description = "Laboratório para treinar, comparar e guardar experimentos de machine learning"
 readme = "README.md"
 authors = [
@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.14"
 dependencies = [
+    "altair>=6.4.0",
     "pandas>=3.1.2",
     "scikit-learn>=1.10.0",
     "streamlit>=1.68.0",
