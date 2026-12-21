@@ -6,6 +6,9 @@ import streamlit as st
 from laboratorio_ml.motor import busca, historico, modelos
 from laboratorio_ml.tela import controles, formato, graficos, repeticao
 
+# Número da tentativa que acabou de preencher os controles (para avisar junto ao botão).
+CHAVE_MELHOR_APLICADA = "melhor_combinacao_aplicada"
+
 
 def _escolher_faixa(regra: dict, chave: str) -> list:
     """Mostra os controles para variar um parâmetro e devolve os valores a testar."""
@@ -173,6 +176,14 @@ def mostrar_resultado(resultado: dict) -> None:
         "Usar a melhor combinação", key="usar_melhor", icon=":material/arrow_upward:"
     ):
         _usar_a_melhor_combinacao(melhor)
+    aplicada = st.session_state.pop(CHAVE_MELHOR_APLICADA, None)
+    if aplicada:
+        # Esta tela está no fim da página: sem este aviso aqui, a pessoa não veria o
+        # que mudou lá em cima.
+        st.success(
+            f"Controles preenchidos com a tentativa Nº {aplicada}. Suba até o botão "
+            "Treinar e clique nele."
+        )
     st.caption(
         "Preenche os controles lá em cima com a melhor combinação. Depois é só clicar "
         'em Treinar (e em "Salvar este modelo", se quiser usá-lo na página Prever).'
@@ -191,6 +202,7 @@ def _usar_a_melhor_combinacao(melhor: dict) -> None:
         )
         return
     repeticao.pedir_repeticao(experimento)
+    st.session_state[CHAVE_MELHOR_APLICADA] = melhor["numero"]
     st.rerun()
 
 

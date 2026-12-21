@@ -58,7 +58,7 @@ def _prever_e_mostrar(pacote: dict, numero: int, tabela, nome_arquivo: str) -> N
     st.subheader("Previsões")
     st.caption(f"{len(previsoes)} linhas previstas.")
     st.dataframe(
-        formato.estilizar_tabela_livre(previsoes.head(LINHAS_NA_TELA)),
+        formato.formatar_tabela_livre(previsoes.head(LINHAS_NA_TELA)),
         hide_index=True,
     )
     if len(previsoes) > LINHAS_NA_TELA:

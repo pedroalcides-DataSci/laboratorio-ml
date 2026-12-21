@@ -1,7 +1,6 @@
 """Como os números aparecem na tela: vírgula decimal e "—" quando falta valor."""
 
 import pandas as pd
-from pandas.io.formats.style import Styler
 
 SEM_VALOR = "—"
 ALGARISMOS_TABELA_LIVRE = 10
@@ -29,18 +28,36 @@ def formatar_tamanho(megabytes: float) -> str:
     return f"{megabytes:.1f} MB".replace(".", ",")
 
 
-def estilizar_tabela_de_notas(tabela: pd.DataFrame) -> Styler:
-    """Para mostrar na tela: 3 casas, vírgula decimal e "—" onde não há valor."""
-    return tabela.style.format(na_rep=SEM_VALOR, decimal=",", precision=3)
+def _formatar_valor_livre(valor: float) -> str:
+    """Número com vírgula e sem zeros sobrando: 12,3456 (e 7, não 7,0000)."""
+    return format(valor, f".{ALGARISMOS_TABELA_LIVRE}g").replace(".", ",")
 
 
-def _formatar_valor_livre(valor: object) -> str:
-    """Números com vírgula e sem zeros sobrando; o resto como texto."""
-    if isinstance(valor, float):
-        return format(valor, f".{ALGARISMOS_TABELA_LIVRE}g").replace(".", ",")
-    return str(valor)
+def _converter_numeros_em_texto(tabela: pd.DataFrame, formatar) -> pd.DataFrame:
+    """Troca cada coluna de números com casas por texto, com "—" onde falta valor.
+
+    O Streamlit mostra "None" no lugar de um valor ausente e não deixa trocar isso;
+    como texto, dá para escrever "—". Só serve para mostrar: o CSV usa a tabela original.
+    """
+    pronta = tabela.copy()
+    for coluna in pronta.columns:
+        if pd.api.types.is_float_dtype(pronta[coluna]):
+            pronta[coluna] = [
+                SEM_VALOR if pd.isna(valor) else formatar(valor)
+                for valor in pronta[coluna]
+            ]
+        elif pd.api.types.is_object_dtype(pronta[coluna]) or (
+            pd.api.types.is_string_dtype(pronta[coluna])
+        ):
+            pronta[coluna] = pronta[coluna].fillna(SEM_VALOR)
+    return pronta
 
 
-def estilizar_tabela_livre(tabela: pd.DataFrame) -> Styler:
-    """Para tabelas do usuário: vírgula decimal sem cortar casas e "—" onde não há valor."""
-    return tabela.style.format(_formatar_valor_livre, na_rep=SEM_VALOR)
+def formatar_tabela_de_notas(tabela: pd.DataFrame) -> pd.DataFrame:
+    """Para mostrar na tela: notas com 3 casas e vírgula, e "—" onde não há valor."""
+    return _converter_numeros_em_texto(tabela, formatar_numero)
+
+
+def formatar_tabela_livre(tabela: pd.DataFrame) -> pd.DataFrame:
+    """Para tabelas do usuário: vírgula sem cortar casas, e "—" onde não há valor."""
+    return _converter_numeros_em_texto(tabela, _formatar_valor_livre)

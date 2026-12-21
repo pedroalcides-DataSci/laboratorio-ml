@@ -502,7 +502,7 @@ def mostrar() -> None:
             "Não compare as notas desses experimentos."
         )
     selecao = st.dataframe(
-        formato.estilizar_tabela_de_notas(_montar_tabela(experimentos)),
+        formato.formatar_tabela_de_notas(_montar_tabela(experimentos)),
         hide_index=True,
         on_select="rerun",
         selection_mode="multi-row",

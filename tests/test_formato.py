@@ -28,21 +28,17 @@ def test_formatar_tamanho_usa_virgula_e_nao_mostra_zero():
 
 def test_tabela_de_notas_usa_virgula_e_traco_no_lugar_de_vazio():
     tabela = pd.DataFrame(
-        {"Nº": [1, 2], "Nota": [0.95312, np.nan], "Texto": ["a", None]}
+        {"Nº": [1, 2], "Nota": [0.95312, np.nan], "Texto": ["a", "b"]}
     )
-    html = formato.estilizar_tabela_de_notas(tabela).to_html()
-    assert "0,953" in html
-    assert formato.SEM_VALOR in html
-    assert "nan" not in html.lower()
-    assert "None" not in html
+    pronta = formato.formatar_tabela_de_notas(tabela)
+    assert pronta["Nota"].tolist() == ["0,953", formato.SEM_VALOR]
+    assert pronta["Nº"].tolist() == [1, 2]  # inteiros e textos ficam como estão
+    assert pronta["Texto"].tolist() == ["a", "b"]
+    assert tabela["Nota"].isna().tolist() == [False, True]  # a original não muda
 
 
 def test_tabela_livre_nao_corta_casas_nem_deixa_zero_sobrando():
     tabela = pd.DataFrame({"preco": [12.3456, 7.0, np.nan], "cidade": ["A", "B", None]})
-    html = formato.estilizar_tabela_livre(tabela).to_html()
-    assert "12,3456" in html
-    assert ">7<" in html  # 7.0 vira "7", sem zeros sobrando
-    assert "7,0" not in html
-    assert formato.SEM_VALOR in html
-    assert "nan" not in html.lower()
-    assert "None" not in html
+    pronta = formato.formatar_tabela_livre(tabela)
+    assert pronta["preco"].tolist() == ["12,3456", "7", formato.SEM_VALOR]
+    assert pronta["cidade"].tolist() == ["A", "B", formato.SEM_VALOR]

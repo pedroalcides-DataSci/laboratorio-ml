@@ -941,6 +941,11 @@ def test_usar_a_melhor_combinacao_da_busca_preenche_o_treino_com_ela(tela):
         == melhor["parametros"]["numero_arvores"]
     )
     assert any("carregada" in s.value for s in tela.success)
+    # O aviso também aparece junto ao botão, no fim da página (onde a pessoa clicou).
+    assert any(
+        f"preenchidos com a tentativa Nº {melhor['numero']}" in s.value
+        for s in tela.success
+    )
     # Pronta para treinar: o resultado novo é um experimento só, fora de busca.
     tela.button(key="treinar").click().run()
     assert not tela.exception
