@@ -6,6 +6,13 @@ from laboratorio_ml.motor import dados, historico, modelos_salvos
 from laboratorio_ml.tela import escolha_dados, exportacao, formato
 
 LINHAS_NA_TELA = 200
+MODELOS_NA_MEMORIA = 2  # um modelo grande pode ter mais de 100 MB
+
+
+@st.cache_resource(show_spinner="Abrindo o modelo...", max_entries=MODELOS_NA_MEMORIA)
+def _abrir_modelo_guardado(numero: int, marca: tuple[int, int]) -> dict:
+    """Abre o modelo do disco uma vez só. A marca muda se ele for salvo de novo."""
+    return modelos_salvos.carregar_modelo(numero)
 
 
 def _rotular_modelo(experimento: dict) -> str:
@@ -88,7 +95,7 @@ def mostrar() -> None:
         key="modelo_salvo",
     )
     try:
-        pacote = modelos_salvos.carregar_modelo(numero)
+        pacote = _abrir_modelo_guardado(numero, modelos_salvos.marca_do_arquivo(numero))
         _mostrar_resumo(pacote)
         escolha = escolha_dados.escolher_csv(
             "prever_", "Envie o CSV com os dados novos para o modelo prever."

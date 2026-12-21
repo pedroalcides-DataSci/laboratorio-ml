@@ -1,3 +1,5 @@
+import os
+
 import numpy as np
 import pytest
 
@@ -124,6 +126,23 @@ def test_apagar_modelo_e_idempotente_e_ignora_arquivos_estranhos():
     modelos_salvos.apagar_modelo(3)
     modelos_salvos.apagar_modelo(3)
     assert modelos_salvos.numeros_salvos() == set()
+
+
+def test_marca_do_arquivo_muda_com_a_hora_ou_o_tamanho_e_e_zero_sem_arquivo():
+    assert modelos_salvos.marca_do_arquivo(1) == (0, 0)
+    _, pacote = treinar_e_salvar(IRIS, CLASSIFICACAO)
+    primeira = modelos_salvos.marca_do_arquivo(1)
+    assert primeira[0] > 0
+    assert primeira[1] == modelos_salvos._caminho(1).stat().st_size
+    # No Windows, dois salvamentos seguidos podem ter a mesma hora: o tamanho ajuda.
+    pacote["enfeite"] = "x" * 1000
+    modelos_salvos.salvar_modelo(1, pacote)
+    assert modelos_salvos.marca_do_arquivo(1) != primeira
+    segunda = modelos_salvos.marca_do_arquivo(1)
+    os.utime(modelos_salvos._caminho(1), ns=(1, 1))  # só a hora muda
+    assert modelos_salvos.marca_do_arquivo(1) != segunda
+    modelos_salvos.apagar_modelo(1)
+    assert modelos_salvos.marca_do_arquivo(1) == (0, 0)
 
 
 def test_versao_diferente_do_scikit_learn_e_avisada():

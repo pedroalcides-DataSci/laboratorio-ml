@@ -62,6 +62,19 @@ def existe_modelo(numero: int) -> bool:
     return _caminho(numero).exists()
 
 
+def marca_do_arquivo(numero: int) -> tuple[int, int]:
+    """Hora de alteração e tamanho do arquivo: muda quando o modelo é salvo de novo.
+
+    Serve de chave para guardar o modelo aberto na memória sem usar uma versão velha.
+    Devolve (0, 0) se não há arquivo.
+    """
+    try:
+        info = _caminho(numero).stat()
+    except FileNotFoundError:
+        return (0, 0)
+    return (info.st_mtime_ns, info.st_size)
+
+
 def numeros_salvos() -> set[int]:
     """Números dos experimentos que têm modelo salvo."""
     if not _pasta().exists():

@@ -1,3 +1,5 @@
+import os
+
 import pytest
 from streamlit.testing.v1 import AppTest
 
@@ -749,6 +751,38 @@ def test_salvar_modelo_pela_tela_e_abrir_na_pagina_prever(tela):
     assert any(
         "Colunas que o arquivo novo precisa ter" in c.value for c in pagina.caption
     )
+
+
+def test_prever_abre_o_modelo_do_disco_so_uma_vez_e_de_novo_se_ele_mudar(
+    tela, monkeypatch
+):
+    import streamlit as st
+
+    st.cache_resource.clear()
+    tela.button(key="treinar").click().run()
+    tela.button(key="salvar_modelo").click().run()
+    (experimento,) = historico.listar_experimentos()
+    aberturas = []
+    original = modelos_salvos.carregar_modelo
+
+    def contar_aberturas(numero):
+        aberturas.append(numero)
+        return original(numero)
+
+    monkeypatch.setattr(modelos_salvos, "carregar_modelo", contar_aberturas)
+    pagina = abrir_pagina_prever()
+    pagina.run()
+    assert not pagina.exception
+    assert aberturas == [experimento["id"]]
+
+    # Salvar de novo troca o arquivo: o modelo velho da memória não pode ser usado.
+    pacote = modelos_salvos.carregar_modelo(experimento["id"])
+    aberturas.clear()
+    modelos_salvos.salvar_modelo(experimento["id"], pacote)
+    # Força outra hora de alteração: dois salvamentos seguidos podem empatar no Windows.
+    os.utime(modelos_salvos._caminho(experimento["id"]), ns=(1, 1))
+    pagina.run()
+    assert len(aberturas) == 1
 
 
 def test_apagar_experimento_apaga_o_modelo_salvo_dele(tela):
