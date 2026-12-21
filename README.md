@@ -2,6 +2,20 @@
 
 Um lugar para estudar, treinar e comparar modelos de aprendizado de máquina (Random Forest, XGBoost, árvore de decisão, linear, KNN) no seu computador.
 
+## Como instalar (Windows)
+
+1. Instale o **uv**, o programa que baixa o Python e as bibliotecas do projeto. No PowerShell:
+
+   ```powershell
+   winget install --id=astral-sh.uv -e
+   ```
+
+   Depois, feche e abra o PowerShell. Outras formas de instalar: <https://docs.astral.sh/uv/getting-started/installation/>.
+2. Nesta página do GitHub, clique em **Code** e em **Download ZIP**, e extraia o arquivo.
+3. Abra o PowerShell dentro da pasta extraída e rode o comando abaixo. Na primeira vez, ele baixa o que falta (precisa de internet e demora alguns minutos).
+
+Feito para Windows. No Mac não funciona com a versão atual, porque o pacote do XGBoost usado aqui não existe para Mac.
+
 ## Como rodar
 
 ```powershell
@@ -50,3 +64,9 @@ uv run ruff check .
 uv run ruff format .
 uv run pytest
 ```
+
+## Autor e licença
+
+Criado por **Pedro Alcides** ([pedroalcides-DataSci](https://github.com/pedroalcides-DataSci)).
+
+Licença [MIT](LICENSE): você pode usar, alterar e repassar, desde que mantenha o aviso de autoria.

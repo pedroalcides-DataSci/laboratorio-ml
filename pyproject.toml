@@ -1,8 +1,10 @@
 [project]
 name = "laboratorio-ml"
-version = "0.6.2"
+version = "0.6.3"
 description = "Laboratório para treinar, comparar e guardar experimentos de machine learning"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "Pedro Alcides", email = "343744659+pedroalcides-DataSci@users.noreply.github.com" }
 ]

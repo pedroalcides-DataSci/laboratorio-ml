@@ -11,8 +11,14 @@ wheels/
 
 # Segredos e area livre de testes
 .env
+.env.*
+!.env.example
+.streamlit/secrets.toml
 tmp/
+
+# Dados: seus arquivos CSV ficam so no computador
+dados/
 
 # Historico de experimentos (fica so no computador)
 *.db
-dados/processados/modelos/
+*.pkl
