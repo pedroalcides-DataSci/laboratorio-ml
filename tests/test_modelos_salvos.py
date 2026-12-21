@@ -293,3 +293,50 @@ def test_modelo_com_nome_de_coluna_com_espaco_ainda_preve_o_csv_ja_limpo():
     novas = pd.DataFrame({"bairro": ["Vila"], "area": [100.0]})
     colunas = modelos_salvos._conferir_colunas(pacote, novas).columns.tolist()
     assert colunas == ["bairro ", "area"]
+
+
+def test_salvar_grava_as_versoes_e_a_impressao_do_arquivo():
+    _, pacote = treinar_e_salvar(IRIS, CLASSIFICACAO)
+    assert set(pacote["versoes"]) == {
+        "scikit-learn",
+        "xgboost",
+        "pandas",
+        "numpy",
+        "python",
+    }
+    impressao = modelos_salvos._caminho_da_impressao(1).read_text(encoding="ascii")
+    assert len(impressao) == 64
+    carregado = modelos_salvos.carregar_modelo(1)
+    assert carregado["sem_impressao"] is False
+    assert carregado["versoes_diferentes"] == []
+
+
+def test_arquivo_alterado_fora_do_app_nao_e_aberto():
+    treinar_e_salvar(IRIS, CLASSIFICACAO)
+    caminho = modelos_salvos._caminho(1)
+    caminho.write_bytes(caminho.read_bytes() + b"x")
+    with pytest.raises(ErroLaboratorio, match="alterado fora do app"):
+        modelos_salvos.carregar_modelo(1)
+
+
+def test_modelo_antigo_sem_impressao_abre_e_e_marcado():
+    treinar_e_salvar(IRIS, CLASSIFICACAO)
+    modelos_salvos._caminho_da_impressao(1).unlink()
+    assert modelos_salvos.carregar_modelo(1)["sem_impressao"] is True
+
+
+def test_apagar_modelo_remove_o_arquivo_e_a_impressao():
+    treinar_e_salvar(IRIS, CLASSIFICACAO)
+    modelos_salvos.apagar_modelo(1)
+    assert list(modelos_salvos._pasta().glob("modelo_1.*")) == []
+
+
+def test_versoes_avisam_so_de_mudanca_grande_fora_do_scikit_learn():
+    _, pacote = treinar_e_salvar(IRIS, CLASSIFICACAO)
+    atuais = pacote["versoes"]
+    pacote["versoes"] = atuais | {
+        "numpy": atuais["numpy"].rsplit(".", 1)[0] + ".99",  # só a última parte
+        "xgboost": "0.1.0",
+    }
+    diferentes = modelos_salvos._versoes_diferentes(pacote)
+    assert [d.split()[0] for d in diferentes] == ["xgboost"]

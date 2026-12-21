@@ -363,9 +363,11 @@ def test_banco_novo_apaga_modelos_de_um_historico_antigo(tmp_path):
     pasta = tmp_path / "nova" / config.NOME_PASTA_MODELOS
     pasta.mkdir(parents=True)
     (pasta / "modelo_1.pkl").write_bytes(b"x")
+    (pasta / "modelo_1.sha256").write_text("abc")
     (pasta / "leia-me.txt").write_text("fica")
     historico.listar_experimentos()  # cria o banco novo
     assert not (pasta / "modelo_1.pkl").exists()
+    assert not (pasta / "modelo_1.sha256").exists()
     assert (pasta / "leia-me.txt").exists()
 
 

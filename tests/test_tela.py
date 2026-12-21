@@ -956,6 +956,23 @@ def test_modelo_salvo_sem_perfil_avisa_que_nao_confere_dados_estranhos(tela):
     assert any("antes dos avisos de dados estranhos" in c.value for c in pagina.caption)
 
 
+def test_prever_recusa_um_modelo_alterado_e_ainda_deixa_apagar(tela):
+    numero = salvar_um_modelo(tela)
+    caminho = modelos_salvos._caminho(numero)
+    caminho.write_bytes(caminho.read_bytes() + b"x")
+    pagina = abrir_pagina_prever()
+    assert any("alterado fora do app" in e.value for e in pagina.error)
+    assert "apagar_modelo" in [b.key for b in pagina.button]
+
+
+def test_prever_avisa_quando_o_modelo_nao_tem_como_ser_conferido(tela):
+    numero = salvar_um_modelo(tela)
+    modelos_salvos._caminho_da_impressao(numero).unlink()
+    pagina = abrir_pagina_prever()
+    assert not pagina.exception
+    assert any("antes da conferência do arquivo" in c.value for c in pagina.caption)
+
+
 def test_modelo_estragado_ainda_pode_ser_apagado_pela_pagina_prever(tela):
     numero = salvar_um_modelo(tela)
     modelos_salvos._caminho(numero).write_bytes(b"lixo")

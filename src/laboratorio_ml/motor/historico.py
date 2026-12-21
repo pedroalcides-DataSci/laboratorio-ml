@@ -98,8 +98,9 @@ def _apagar_modelos_orfaos() -> None:
     Sem isto, o experimento Nº 1 novo "herdaria" o modelo salvo do Nº 1 antigo.
     """
     pasta = config.CAMINHO_HISTORICO.parent / config.NOME_PASTA_MODELOS
-    for arquivo in pasta.glob("modelo_*.pkl"):
-        arquivo.unlink(missing_ok=True)
+    for padrao in ("modelo_*.pkl", "modelo_*.sha256"):
+        for arquivo in pasta.glob(padrao):
+            arquivo.unlink(missing_ok=True)
 
 
 def _abrir_banco() -> sqlite3.Connection:

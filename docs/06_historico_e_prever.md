@@ -60,7 +60,9 @@ Nas páginas **Exemplos** ou **Meu CSV**, depois de um treino, clique em **Salva
 
 Depois de salvar, o app mostra o tamanho do arquivo (um Random Forest com muitos dados pode passar de 100 MB).
 
-O app só abre modelos que ele mesmo salvou. Não aceita arquivos de modelo enviados, porque esses arquivos podem executar código ao abrir.
+O app só abre modelos que ele mesmo salvou. Não aceita arquivos de modelo enviados, porque esses arquivos (formato `pickle`) podem executar código ao abrir. **Abra só modelos criados por você.**
+
+Junto com cada modelo, o app grava uma **impressão digital** do arquivo (um código que muda se qualquer byte mudar). Antes de abrir, ele confere: se o arquivo foi alterado ou estragou, o app não abre. Isso protege contra erros e trocas por engano, mas não contra alguém que tenha acesso à sua pasta e troque o arquivo e a impressão juntos. Modelos salvos antes dessa conferência continuam abrindo, com um aviso.
 
 ### Usar o modelo
 
@@ -107,4 +109,4 @@ Apagar o experimento inteiro no Histórico também apaga o modelo dele.
 
 ### Aviso de versão
 
-Se o modelo foi salvo com outra versão do scikit-learn, aparece um aviso. Se algo parecer estranho, treine e salve de novo.
+Junto com o modelo, o app guarda as versões das bibliotecas (scikit-learn, XGBoost, pandas, numpy e Python). Se alguma mudou desde então, aparece um aviso com a lista. No scikit-learn qualquer mudança conta; nas outras, só quando muda a primeira ou a segunda parte do número (por exemplo, 3.4 para 3.5). Se algo parecer estranho, treine e salve de novo.

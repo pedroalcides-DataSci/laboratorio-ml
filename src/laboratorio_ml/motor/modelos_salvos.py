@@ -4,14 +4,17 @@ Só abre modelos que o próprio laboratório salvou: um arquivo de modelo execut
 ao ser aberto, por isso o app nunca aceita um arquivo de modelo enviado por alguém.
 """
 
+import hashlib
 import os
 import pickle
+import platform
 import warnings
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import sklearn
+import xgboost
 
 from laboratorio_ml import config
 from laboratorio_ml.motor.dados import CLASSIFICACAO, ErroLaboratorio
@@ -31,6 +34,44 @@ def _caminho(numero: int) -> Path:
     return _pasta() / f"modelo_{int(numero)}.pkl"
 
 
+def _caminho_da_impressao(numero: int) -> Path:
+    """Onde fica a "impressão digital" (SHA-256) do arquivo do modelo."""
+    return _caminho(numero).with_suffix(".sha256")
+
+
+def _versoes_instaladas() -> dict[str, str]:
+    return {
+        "scikit-learn": sklearn.__version__,
+        "xgboost": xgboost.__version__,
+        "pandas": pd.__version__,
+        "numpy": np.__version__,
+        "python": platform.python_version(),
+    }
+
+
+def _versoes_diferentes(pacote: dict) -> list[str]:
+    """Lista as bibliotecas que mudaram desde que o modelo foi salvo.
+
+    No scikit-learn qualquer mudança conta; nas outras, só a versão maior ou menor
+    (1.2 para 1.3), senão toda atualização pequena daria aviso.
+    """
+    # Modelos antigos só têm "versao_sklearn".
+    antes = pacote.get("versoes", {}) | {"scikit-learn": pacote.get("versao_sklearn")}
+    diferentes = []
+    for nome, agora in _versoes_instaladas().items():
+        antiga = antes.get(nome)
+        if nome != "scikit-learn":
+            if antiga is None:
+                continue  # modelo salvo antes de guardarmos esta versão
+            antiga_curta = antiga.split(".")[:2]
+            if antiga_curta == agora.split(".")[:2]:
+                continue
+        elif antiga == agora:
+            continue
+        diferentes.append(f"{nome} {antiga} (agora {agora})")
+    return diferentes
+
+
 def criar_pacote(
     resultado: dict, escolhas: dict, tabela: pd.DataFrame, nome_dados: str
 ) -> dict:
@@ -47,6 +88,7 @@ def criar_pacote(
         "modelo": escolhas["modelo"],
         "dados": nome_dados,
         "versao_sklearn": sklearn.__version__,
+        "versoes": _versoes_instaladas(),
     }
 
 
@@ -57,7 +99,10 @@ def salvar_modelo(numero: int, pacote: dict) -> None:
     temporario = destino.with_suffix(".tmp")
     with temporario.open("wb") as arquivo:
         pickle.dump(pacote, arquivo)
+    with temporario.open("rb") as arquivo:
+        impressao = hashlib.file_digest(arquivo, "sha256").hexdigest()
     os.replace(temporario, destino)
+    _caminho_da_impressao(numero).write_text(impressao, encoding="ascii")
 
 
 def existe_modelo(numero: int) -> bool:
@@ -94,26 +139,46 @@ def numeros_salvos() -> set[int]:
 
 
 def apagar_modelo(numero: int) -> None:
-    """Apaga o modelo salvo do experimento, se houver."""
+    """Apaga o modelo salvo do experimento (e a impressão digital), se houver."""
     _caminho(numero).unlink(missing_ok=True)
+    _caminho_da_impressao(numero).unlink(missing_ok=True)
 
 
 def carregar_modelo(numero: int) -> dict:
-    """Abre o modelo salvo. "versao_diferente" avisa se o scikit-learn mudou."""
+    """Abre o modelo salvo, só se o arquivo for o mesmo que o app gravou.
+
+    "versoes_diferentes" lista as bibliotecas que mudaram, e "sem_impressao" marca
+    modelos antigos, sem impressão digital para conferir.
+    """
     caminho = _caminho(numero)
     if not caminho.exists():
         raise ErroLaboratorio(f"O experimento Nº {numero} não tem modelo salvo.")
+    impressao = _caminho_da_impressao(numero)
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")  # o aviso de versão é tratado abaixo
-            with caminho.open("rb") as arquivo:
+        with caminho.open("rb") as arquivo:
+            # Confere antes de abrir: abrir um arquivo de modelo executa código.
+            if impressao.exists():
+                lida = hashlib.file_digest(arquivo, "sha256").hexdigest()
+                if lida != impressao.read_text(encoding="ascii").strip():
+                    raise ErroLaboratorio(
+                        f"Não consegui abrir o modelo salvo do experimento Nº {numero}: "
+                        "o arquivo foi alterado fora do app, ou está estragado. Apague "
+                        "este modelo, treine e salve de novo."
+                    )
+                arquivo.seek(0)
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")  # o aviso de versão é tratado abaixo
                 pacote = pickle.load(arquivo)
+    except ErroLaboratorio:
+        raise
     except Exception as erro:  # arquivo cortado ou de uma versão incompatível
         raise ErroLaboratorio(
             f"Não consegui abrir o modelo salvo do experimento Nº {numero}. Treine "
             "e salve de novo."
         ) from erro
-    pacote["versao_diferente"] = pacote.get("versao_sklearn") != sklearn.__version__
+    pacote["sem_impressao"] = not impressao.exists()
+    pacote["versoes_diferentes"] = _versoes_diferentes(pacote)
+    pacote["versao_diferente"] = bool(pacote["versoes_diferentes"])
     return pacote
 
 

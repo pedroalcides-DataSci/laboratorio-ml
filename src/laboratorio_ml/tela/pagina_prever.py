@@ -27,9 +27,14 @@ def _mostrar_resumo(pacote: dict) -> None:
     """Diz o que o modelo prevê e quais colunas o arquivo novo precisa ter."""
     if pacote["versao_diferente"]:
         st.warning(
-            "Este modelo foi salvo com outra versão do scikit-learn "
-            f"({pacote['versao_sklearn']}). Ele pode se comportar de outro jeito: "
-            "se algo parecer estranho, treine e salve de novo."
+            "Este modelo foi salvo com outras versões de: "
+            f"{', '.join(pacote['versoes_diferentes'])}. Ele pode se comportar de outro "
+            "jeito: se algo parecer estranho, treine e salve de novo."
+        )
+    if pacote["sem_impressao"]:
+        st.caption(
+            "Este modelo foi salvo antes da conferência do arquivo: o app não sabe se "
+            "ele foi alterado. Se não tiver certeza, treine e salve de novo."
         )
     if "perfil" not in pacote:
         st.caption(
