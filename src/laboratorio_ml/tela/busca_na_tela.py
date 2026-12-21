@@ -37,10 +37,10 @@ def _escolher_faixa(regra: dict, chave: str) -> list:
     return busca.valores_da_faixa(regra, minimo, maximo, int(quantidade))
 
 
-def escolher_busca(modelo: str) -> tuple[dict, dict]:
+def escolher_busca(modelo: str, tipo_problema: str) -> tuple[dict, dict]:
     """Mostra uma caixa "Variar" por parâmetro. Devolve os fixos e as faixas."""
     fixos, faixas = {}, {}
-    for nome, regra in modelos.PARAMETROS[modelo].items():
+    for nome, regra in modelos.regras_do_modelo(modelo, tipo_problema).items():
         chave = f"busca_{modelo}_{nome}"
         with st.container(border=True):
             if st.checkbox(f"Variar: {regra['rotulo']}", key=f"{chave}_variar"):

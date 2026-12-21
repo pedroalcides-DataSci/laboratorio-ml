@@ -1106,6 +1106,53 @@ def test_resultado_sem_sinal_mostra_o_aviso_do_chute_na_tela(tela_csv):
     assert any("não passou do chute" in w.value for w in tela_csv.warning)
 
 
+def test_caixa_de_peso_das_classes_so_aparece_na_classificacao(tela):
+    chave = "Random Forest_peso_das_classes"
+    tela.selectbox(key="modelo").select("Random Forest").run()
+    assert chave in [s.key for s in tela.selectbox]
+    tela.selectbox(key="modelo").select("KNN (vizinhos mais próximos)").run()
+    assert "KNN (vizinhos mais próximos)_peso_das_classes" not in [
+        s.key for s in tela.selectbox
+    ]
+    tela.selectbox(key="exemplo").select("Demanda de sorvete (vendas por dia)").run()
+    tela.selectbox(key="modelo").select("Random Forest").run()
+    assert chave not in [s.key for s in tela.selectbox]
+
+
+def test_treinar_com_peso_das_classes_guarda_a_escolha_no_historico(tela):
+    tela.selectbox(key="modelo").select("Random Forest").run()
+    tela.selectbox(key="Random Forest_peso_das_classes").select(
+        "Mais peso para a classe rara"
+    ).run()
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    (experimento,) = historico.listar_experimentos()
+    assert (
+        experimento["parametros"]["peso_das_classes"] == "Mais peso para a classe rara"
+    )
+
+
+def test_repetir_devolve_o_peso_das_classes_e_experimento_antigo_nao_quebra(tela):
+    tela.selectbox(key="modelo").select("Random Forest").run()
+    tela.button(key="treinar").click().run()
+    (original,) = historico.listar_experimentos()
+    chave = "Random Forest_peso_das_classes"
+    com_peso = original | {
+        "parametros": original["parametros"]
+        | {"peso_das_classes": "Mais peso para a classe rara"}
+    }
+    nova = abrir_tela_repetindo(com_peso)
+    assert not nova.exception
+    assert nova.selectbox(key=chave).value == "Mais peso para a classe rara"
+
+    sem_a_chave = {
+        k: v for k, v in original["parametros"].items() if k != "peso_das_classes"
+    }
+    antiga = abrir_tela_repetindo(original | {"parametros": sem_a_chave})
+    assert not antiga.exception
+    assert antiga.selectbox(key=chave).value == "Igual para todas"
+
+
 def _enviar_csv(tela_csv, cabecalho, linhas):
     conteudo = "\n".join([cabecalho, *linhas]).encode("utf-8")
     tela_csv.file_uploader(key="arquivo").set_value(

@@ -15,6 +15,15 @@ Cada tabela diz o que o parâmetro faz e o que acontece se você aumentar ou dim
 
 "Logística ou Ridge" quer dizer: o app usa regressão logística na classificação e Ridge na regressão.
 
+## Peso das classes
+
+Só aparece na **classificação**, nos modelos Random Forest, XGBoost, Árvore de decisão e Linear (o KNN não tem essa opção).
+
+- **Igual para todas** (padrão): cada linha pesa o mesmo no aprendizado.
+- **Mais peso para a classe rara:** um erro em uma classe rara custa mais do que um erro em uma classe comum. O modelo passa a prestar mais atenção nela.
+
+Use quando o app avisar de **classes desiguais**. O efeito costuma ser: o **Recall** sobe (o modelo acha mais casos da classe rara) e a **Precisão** cai (ele também dá mais alarmes falsos). Se isso vale a pena depende do problema: no Calote, deixar passar um caloteiro costuma custar mais do que recusar um bom pagador. O app não liga isso sozinho. Compare os dois jeitos olhando o F1, o Recall e a Precisão.
+
 ## Random Forest
 
 Cria muitas árvores de decisão em sorteios diferentes dos dados e tira a média das respostas.
@@ -25,6 +34,7 @@ Cria muitas árvores de decisão em sorteios diferentes dos dados e tira a médi
 | **Profundidade máxima** | Quantas perguntas em sequência cada árvore pode fazer. 0 = sem limite. | O modelo capta detalhes e pode decorar o treino. | O modelo fica mais simples e pode não aprender o suficiente. | 0 a 30 (0) |
 | **Mínimo de exemplos por folha** | Quantas linhas, no mínimo, cada ponta final da árvore precisa ter. | O modelo fica mais suave e decora menos. | O modelo pode ajustar até casos isolados e decorar. | 1 a 50 (1) |
 | **Colunas por divisão** | Quantas colunas cada pergunta da árvore considera: raiz quadrada, log2 ou todas. | "todas" deixa as árvores mais parecidas entre si e a floresta perde variedade. | "raiz quadrada" e "log2" dão mais variedade e costumam generalizar melhor. | raiz quadrada |
+| **Peso das classes** | Só na classificação. Quanto cada exemplo pesa no aprendizado. Veja **Peso das classes** acima. | — | — | Igual para todas (padrão) ou Mais peso para a classe rara |
 
 **Treino perto de 100% é esperado.** Sem limite de profundidade, cada árvore da floresta quase decora o treino, e a nota de treino fica altíssima mesmo quando o modelo é bom. Só a nota do **teste** diz como ele vai se sair. Olhe a distância entre as duas: ela só preocupa quando o teste também cai muito.
 
@@ -39,6 +49,7 @@ Cria árvores uma depois da outra. Cada árvore nova corrige os erros das anteri
 | **Taxa de aprendizado** | O tamanho de cada correção. | Aprende rápido, mas pode errar o ponto ideal e ficar instável. | Aprende devagar e com mais cuidado. Precisa de mais árvores. | 0,01 a 1,00 (0,30) |
 | **Fração de linhas por árvore** | A parte das linhas que cada árvore vê. 1,0 = todas. | Todas as árvores veem quase tudo, e o modelo pode decorar. | Cada árvore vê menos. Reduz a decoreba, mas tira informação. | 0,10 a 1,00 (1,00) |
 | **Regularização L2** | Uma penalidade para respostas extremas. | O modelo fica mais cauteloso e mais simples. | O modelo segue mais os dados e pode decorar. | 0 a 20 (1,0) |
+| **Peso das classes** | Só na classificação. Quanto cada exemplo pesa no aprendizado. Veja **Peso das classes** acima. | — | — | Igual para todas (padrão) ou Mais peso para a classe rara |
 
 **Dica:** taxa de aprendizado menor pede mais árvores. Se baixar a taxa pela metade, comece dobrando o número de árvores.
 
@@ -50,6 +61,7 @@ Uma única árvore de perguntas. É a base do Random Forest e do XGBoost.
 |---|---|---|---|---|
 | **Profundidade máxima** | Quantas perguntas em sequência. 0 = sem limite. | Capta mais detalhes e decora o treino. | Árvore simples e fácil de entender. | 0 a 30 (5) |
 | **Mínimo de exemplos por folha** | Quantas linhas cada ponta final precisa ter. | Árvore mais suave. | Árvore pode ajustar casos isolados. | 1 a 50 (5) |
+| **Peso das classes** | Só na classificação. Quanto cada exemplo pesa no aprendizado. Veja **Peso das classes** acima. | — | — | Igual para todas (padrão) ou Mais peso para a classe rara |
 
 A árvore **já começa com limite** (5 perguntas em sequência e pelo menos 5 linhas por ponta final), porque sem limite ela decora o treino. Para ver isso acontecer, ponha a profundidade em 0 e o mínimo por folha em 1: a nota de treino vai a 100% e a do teste cai. Se a nota de treino é muito maior que a do teste, limite a profundidade.
 
@@ -62,6 +74,7 @@ Encontra um peso para cada coluna e soma. Rápido e simples.
 | Parâmetro | O que faz | Se aumentar | Se diminuir | Faixa (padrão) |
 |---|---|---|---|---|
 | **Força da regularização** | Penaliza pesos grandes. | O modelo fica mais simples e menos sensível a ruído, e pode aprender de menos. | O modelo segue os dados de perto e pode decorar. | 0,01 · 0,1 · 1 · 10 · 100 (1,0) |
+| **Peso das classes** | Só na classificação. Quanto cada exemplo pesa no aprendizado. Veja **Peso das classes** acima. | — | — | Igual para todas (padrão) ou Mais peso para a classe rara |
 
 Funciona melhor com a **escala padronizada** (já é o padrão). Veja **Preparação dos dados**.
 

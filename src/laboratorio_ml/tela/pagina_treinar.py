@@ -69,11 +69,11 @@ def _escolher_dados(fonte: str) -> tuple[str, str, pd.DataFrame] | None:
     return escolha_dados.escolher_csv("", mensagem)
 
 
-def _escolher_parametros(modelo: str) -> dict:
+def _escolher_parametros(modelo: str, tipo_problema: str) -> dict:
     """Mostra um controle para cada parâmetro do modelo e devolve os valores."""
     return {
         nome: controles.controle_do_parametro(modelo, nome, regra)
-        for nome, regra in modelos.PARAMETROS[modelo].items()
+        for nome, regra in modelos.regras_do_modelo(modelo, tipo_problema).items()
     }
 
 
@@ -498,7 +498,9 @@ def _mostrar_balanco_das_classes(valores: pd.Series) -> None:
             f'Classes desiguais: "{mais_comum["Classe"]}" tem '
             f'{mais_comum["Proporção"]:.0%} dos exemplos e "{mais_rara["Classe"]}" só '
             f"{mais_rara['Proporção']:.0%}. Nesse caso a acurácia engana (chutar sempre "
-            "a classe comum já acerta muito): olhe também a Precisão, o Recall e o F1."
+            "a classe comum já acerta muito): olhe também a Precisão, o Recall e o F1. "
+            'Em "3. Modelo", a caixa "Peso das classes" dá mais peso à classe rara '
+            "(o KNN não tem essa opção)."
         )
     with st.expander("Balanço das classes", expanded=desbalanceado):
         st.altair_chart(graficos.criar_grafico_classes(contagem))
@@ -608,9 +610,9 @@ def _mostrar_escolhas(fonte: str) -> dict | None:
     esquerda, direita = st.columns(2)
     with esquerda:
         if modo_busca:
-            parametros, faixas = busca_na_tela.escolher_busca(modelo)
+            parametros, faixas = busca_na_tela.escolher_busca(modelo, tipo_problema)
         else:
-            parametros = _escolher_parametros(modelo)
+            parametros = _escolher_parametros(modelo, tipo_problema)
     with direita:
         tamanho_teste = st.slider(
             "Parte dos dados usada no teste",

@@ -37,7 +37,7 @@ Abra **Explorar os dados** antes de treinar.
 
   O app mostra quais ficaram de fora e avisa se você incluir uma delas.
 - **Linhas repetidas:** se 5% ou mais das linhas são idênticas a outra no arquivo (em todas as colunas), aparece um aviso. Uma linha pode cair no treino e a igual no teste, e a nota fica boa demais.
-- **Balanço das classes** (só na classificação): se a classe mais comum tem 3 vezes ou mais exemplos que a mais rara, aparece um aviso. Nesse caso olhe o F1, não a acurácia.
+- **Balanço das classes** (só na classificação): se a classe mais comum tem 3 vezes ou mais exemplos que a mais rara, aparece um aviso. Nesse caso olhe o F1, não a acurácia. Em **3. Modelo**, a caixa **Peso das classes** dá mais peso à classe rara (veja **Modelos e parâmetros**).
 
 ## 3. Modelo
 

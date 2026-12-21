@@ -166,11 +166,11 @@ def test_novos_modelos_acertam_o_iris_e_ganham_do_chute(modelo):
 
 def test_arvore_nasce_com_limite_e_sem_limite_decora_o_treino():
     padrao = modelos.parametros_padrao(modelos.ARVORE_DECISAO)
-    assert padrao == {"profundidade_maxima": 5, "minimo_por_folha": 5}
+    assert (padrao["profundidade_maxima"], padrao["minimo_por_folha"]) == (5, 5)
 
     tabela = exemplo_com_alvo("Calote no crédito (pedidos de empréstimo)")
     colunas = [c for c in tabela.columns if c != "alvo"]
-    sem_limite = {"profundidade_maxima": 0, "minimo_por_folha": 1}
+    sem_limite = padrao | {"profundidade_maxima": 0, "minimo_por_folha": 1}
 
     def nota_de_treino(parametros):
         resultado = treinar_modelo(
@@ -425,3 +425,106 @@ def test_modelo_bom_nao_recebe_aviso_de_chute():
     tabela = exemplo_com_alvo("Iris (espécies de flores)")
     resultado = treinar(tabela, CLASSIFICACAO, modelos.XGBOOST)
     assert not any("não passou do chute" in aviso for aviso in resultado["avisos"])
+
+
+MAIS_PESO = "Mais peso para a classe rara"
+MODELOS_COM_PESO = [
+    modelos.RANDOM_FOREST,
+    modelos.XGBOOST,
+    modelos.ARVORE_DECISAO,
+    modelos.LINEAR,
+]
+
+
+def treinar_calote(modelo, peso):
+    tabela = exemplo_com_alvo("Calote no crédito (pedidos de empréstimo)")
+    colunas = [c for c in tabela.columns if c != "alvo"]
+    parametros = modelos.parametros_padrao(modelo) | {"peso_das_classes": peso}
+    if "numero_arvores" in parametros:
+        parametros["numero_arvores"] = 40
+    return treinar_modelo(
+        tabela, "alvo", colunas, CLASSIFICACAO, modelo, parametros, 0.2, 42
+    )
+
+
+@pytest.mark.parametrize("modelo", MODELOS_COM_PESO)
+def test_mais_peso_para_a_classe_rara_faz_o_recall_subir(modelo):
+    igual = treinar_calote(modelo, "Igual para todas")["notas_teste"]
+    com_peso = treinar_calote(modelo, MAIS_PESO)["notas_teste"]
+    assert com_peso["Recall"] > igual["Recall"]
+    assert com_peso["Precisão"] < igual["Precisão"]  # o preço: mais alarmes falsos
+
+
+@pytest.mark.parametrize("modelo", [modelos.RANDOM_FOREST, modelos.ARVORE_DECISAO])
+def test_peso_vai_para_o_class_weight_do_modelo(modelo):
+    padrao = modelos.parametros_padrao(modelo)
+    sem = modelos.criar_modelo(modelo, CLASSIFICACAO, padrao, 1)
+    com = modelos.criar_modelo(
+        modelo, CLASSIFICACAO, padrao | {"peso_das_classes": MAIS_PESO}, 1
+    )
+    assert sem.class_weight is None
+    assert com.class_weight == "balanced"
+
+
+def test_xgboost_com_peso_usa_a_versao_balanceada_e_sem_peso_a_normal():
+    padrao = modelos.parametros_padrao(modelos.XGBOOST)
+    sem = modelos.criar_modelo(modelos.XGBOOST, CLASSIFICACAO, padrao, 1)
+    com = modelos.criar_modelo(
+        modelos.XGBOOST, CLASSIFICACAO, padrao | {"peso_das_classes": MAIS_PESO}, 1
+    )
+    assert type(sem).__name__ == "XGBClassifier"
+    assert isinstance(com, modelos.XGBClassifierBalanceado)
+
+
+def test_xgboost_balanceado_sobrevive_a_clone_pickle_validacao_e_curva():
+    import pickle
+
+    from sklearn.base import clone
+
+    from laboratorio_ml.motor.validacao import (
+        calcular_curva_aprendizado,
+        validar_cruzado,
+    )
+
+    tabela = exemplo_com_alvo("Calote no crédito (pedidos de empréstimo)").head(600)
+    colunas = [c for c in tabela.columns if c != "alvo"]
+    parametros = modelos.parametros_padrao(modelos.XGBOOST) | {
+        "peso_das_classes": MAIS_PESO,
+        "numero_arvores": 20,
+    }
+    resultado = treinar_modelo(
+        tabela, "alvo", colunas, CLASSIFICACAO, modelos.XGBOOST, parametros, 0.2, 42
+    )
+    modelo = resultado["fluxo"].named_steps["modelo"]
+    assert isinstance(clone(modelo), modelos.XGBClassifierBalanceado)
+    reaberto = pickle.loads(pickle.dumps(resultado["fluxo"]))
+    assert isinstance(reaberto.named_steps["modelo"], modelos.XGBClassifierBalanceado)
+    validado = validar_cruzado(
+        tabela, "alvo", colunas, CLASSIFICACAO, modelos.XGBOOST, parametros, 42, 1
+    )
+    assert validado["notas_modelo"]["F1"]["media"] > 0
+    curva = calcular_curva_aprendizado(
+        tabela, "alvo", colunas, CLASSIFICACAO, modelos.XGBOOST, parametros, 42
+    )
+    assert len(curva) >= 2
+
+
+def test_peso_das_classes_so_vale_na_classificacao_e_experimento_antigo_continua():
+    regressao = modelos.regras_do_modelo(modelos.RANDOM_FOREST, REGRESSAO)
+    classificacao = modelos.regras_do_modelo(modelos.RANDOM_FOREST, CLASSIFICACAO)
+    assert "peso_das_classes" not in regressao
+    assert "peso_das_classes" in classificacao
+    assert "peso_das_classes" not in modelos.regras_do_modelo(
+        modelos.KNN, CLASSIFICACAO
+    )
+    antigo = {
+        k: v
+        for k, v in modelos.parametros_padrao(modelos.RANDOM_FOREST).items()
+        if k != "peso_das_classes"
+    }
+    modelo = modelos.criar_modelo(modelos.RANDOM_FOREST, CLASSIFICACAO, antigo, 1)
+    assert modelo.class_weight is None
+    # Na regressão, a escolha é ignorada sem erro.
+    com_chave = antigo | {"peso_das_classes": MAIS_PESO}
+    criado = modelos.criar_modelo(modelos.RANDOM_FOREST, REGRESSAO, com_chave, 1)
+    assert type(criado).__name__ == "RandomForestRegressor"

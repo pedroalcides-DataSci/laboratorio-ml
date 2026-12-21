@@ -162,3 +162,15 @@ def test_ordem_de_erro_menor_e_melhor_tambem_empata_pelo_desvio():
 def test_faixa_com_passo_de_quarto_nao_arredonda_para_decimos():
     regra = {"passo": 0.25}
     assert busca.valores_da_faixa(regra, 0.25, 0.75, 3) == [0.25, 0.5, 0.75]
+
+
+def test_busca_pode_comparar_os_dois_pesos_das_classes():
+    tabela, escolhas = escolhas_do_iris(modelos.ARVORE_DECISAO)
+    fixos = modelos.parametros_padrao(modelos.ARVORE_DECISAO)
+    del fixos["peso_das_classes"]
+    pesos = list(modelos.PESOS_DAS_CLASSES)
+    resultado = busca.executar_busca(
+        tabela, escolhas, fixos, {"peso_das_classes": pesos}, "F1"
+    )
+    escolhidos = {t["parametros"]["peso_das_classes"] for t in resultado["tentativas"]}
+    assert escolhidos == set(pesos)
