@@ -3,6 +3,7 @@
 import csv
 import hashlib
 import re
+import unicodedata
 from collections import Counter
 from io import StringIO
 
@@ -17,6 +18,22 @@ MAXIMO_VALORES_CLASSIFICACAO = 10
 MAXIMO_VALORES_COLUNA_TEXTO = 20
 CORRELACAO_COPIA_DO_ALVO = 0.98
 MINIMO_LINHAS_PARA_SUSPEITAR = 10
+# Cópia "com ruído": cada valor da coluna aponta para uma classe em pelo menos isto das linhas.
+PUREZA_COPIA_DO_ALVO = 0.98
+# Vazio que entrega a classe: um grupo (vazias ou preenchidas) quase só de uma classe.
+PUREZA_VAZIO_QUE_ENTREGA = 0.95
+MAXIMO_PESO_DA_CLASSE_NO_TOTAL = 0.8
+# Avisa de linhas idênticas quando elas passam desta fração das linhas.
+LIMITE_LINHAS_REPETIDAS = 0.05
+NOMES_DE_IDENTIFICADOR = {
+    "id",
+    "codigo",
+    "cod",
+    "cpf",
+    "cnpj",
+    "matricula",
+    "protocolo",
+}
 # Para descobrir o formato de um CSV, o app olha só o começo do arquivo.
 AMOSTRA_CSV_BYTES = 64_000
 LINHAS_PARA_DETECTAR = 30
@@ -142,7 +159,62 @@ def _parece_copia_do_alvo(coluna: pd.Series, alvo: pd.Series) -> bool:
         par["alvo"].nunique(), MAXIMO_VALORES_COLUNA_TEXTO
     ):
         return False
-    return bool((par.groupby("coluna")["alvo"].nunique() == 1).all())
+    if par["alvo"].nunique() > MAXIMO_VALORES_CLASSIFICACAO:
+        return bool((par.groupby("coluna")["alvo"].nunique() == 1).all())
+    # Com poucas classes, aceita um pouco de ruído (a cópia com alguns erros).
+    acertos = pd.crosstab(par["coluna"], par["alvo"]).max(axis=1).sum()
+    return bool(acertos / len(par) >= PUREZA_COPIA_DO_ALVO)
+
+
+def _vazio_entrega_o_alvo(coluna: pd.Series, alvo: pd.Series) -> bool:
+    """Diz se estar vazia (ou preenchida) já revela a classe do alvo.
+
+    Exemplo: "motivo_do_cancelamento" só existe para quem cancelou. O modelo acerta
+    sem aprender nada, e na hora de prever a coluna ainda não existiria.
+    """
+    if sugerir_tipo_problema(alvo) != CLASSIFICACAO:
+        return False
+    vazia = coluna.isna()
+    if not vazia.any() or vazia.all():
+        return False
+    conhecido = alvo.notna()
+    peso_no_total = alvo[conhecido].value_counts(normalize=True)
+    for grupo in (vazia, ~vazia):
+        classes = alvo[grupo & conhecido].value_counts(normalize=True)
+        if classes.empty or grupo.sum() < MINIMO_LINHAS_PARA_SUSPEITAR:
+            continue
+        dominante = classes.index[0]
+        if (
+            classes.iloc[0] >= PUREZA_VAZIO_QUE_ENTREGA
+            and peso_no_total[dominante] <= MAXIMO_PESO_DA_CLASSE_NO_TOTAL
+        ):
+            return True
+    return False
+
+
+def _sem_acento_em_minusculas(texto: str) -> str:
+    """Tira os acentos e põe em minúsculas, para comparar nomes de colunas."""
+    sem_acento = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore")
+    return sem_acento.decode().lower()
+
+
+def _parece_identificador(coluna: pd.Series) -> bool:
+    """Diz se a coluna é um número de identificação (cada linha tem o seu).
+
+    Vale para inteiros em sequência (1, 2, 3... em qualquer ordem) e para colunas de
+    valores todos diferentes com nome de identificação (id, codigo, cpf...).
+    """
+    valores = coluna.dropna()
+    if len(valores) < MINIMO_LINHAS_PARA_SUSPEITAR or is_bool_dtype(valores):
+        return False
+    if valores.nunique() != len(valores):
+        return False
+    palavras = set(re.split(r"[^a-z0-9]+", _sem_acento_em_minusculas(str(coluna.name))))
+    if palavras & NOMES_DE_IDENTIFICADOR:
+        return True
+    if not is_numeric_dtype(valores) or not (valores % 1 == 0).all():
+        return False
+    return bool(valores.max() - valores.min() + 1 == len(valores))
 
 
 def achar_colunas_copia_do_alvo(
@@ -156,8 +228,33 @@ def achar_colunas_copia_do_alvo(
     ]
 
 
+def achar_colunas_com_vazio_suspeito(
+    tabela: pd.DataFrame, alvo: str, colunas: list[str]
+) -> list[str]:
+    """Devolve as colunas cujo vazio (ou preenchimento) revela a classe do alvo."""
+    return [
+        coluna
+        for coluna in colunas
+        if coluna != alvo and _vazio_entrega_o_alvo(tabela[coluna], tabela[alvo])
+    ]
+
+
+def achar_colunas_identificador(tabela: pd.DataFrame, colunas: list[str]) -> list[str]:
+    """Devolve as colunas que parecem um número de identificação."""
+    return [coluna for coluna in colunas if _parece_identificador(tabela[coluna])]
+
+
+def contar_linhas_repetidas(tabela: pd.DataFrame) -> int:
+    """Conta as linhas idênticas a outra (em todas as colunas do arquivo).
+
+    Linhas iguais podem cair no treino e no teste ao mesmo tempo, e o modelo
+    "acerta" o teste só por já ter visto a linha.
+    """
+    return int(tabela.duplicated().sum())
+
+
 def sugerir_colunas(tabela: pd.DataFrame, alvo: str) -> list[str]:
-    """Devolve as colunas úteis, sem o alvo, sem cópias dele e sem textos quase únicos."""
+    """Devolve as colunas úteis, sem o alvo, sem cópias dele e sem identificadores."""
     candidatas = [
         coluna
         for coluna in tabela.columns
@@ -167,8 +264,12 @@ def sugerir_colunas(tabela: pd.DataFrame, alvo: str) -> list[str]:
             or tabela[coluna].nunique() <= MAXIMO_VALORES_COLUNA_TEXTO
         )
     ]
-    copias = achar_colunas_copia_do_alvo(tabela, alvo, candidatas)
-    return [coluna for coluna in candidatas if coluna not in copias]
+    suspeitas = (
+        achar_colunas_copia_do_alvo(tabela, alvo, candidatas)
+        + achar_colunas_com_vazio_suspeito(tabela, alvo, candidatas)
+        + achar_colunas_identificador(tabela, candidatas)
+    )
+    return [coluna for coluna in candidatas if coluna not in suspeitas]
 
 
 def calcular_impressao_digital(tabela: pd.DataFrame) -> str:

@@ -204,7 +204,7 @@ def test_historico_vazio_mostra_aviso():
 
 
 def test_classe_chamada_real_nao_quebra_o_grafico(tela_csv):
-    linhas = [f"{i},{'Real' if i % 2 else 'Previsto'}" for i in range(40)]
+    linhas = [f"{(i * 7) % 13},{'Real' if i % 2 else 'Previsto'}" for i in range(40)]
     conteudo = "\n".join(["tamanho,noticia", *linhas]).encode()
     tela_csv.selectbox(key="separador").select("Vírgula (,)")
     tela_csv.selectbox(key="decimal").select("Ponto (1.5)")
@@ -695,7 +695,7 @@ def test_curva_some_quando_treina_de_novo(tela):
 
 def test_curva_com_erro_mostra_mensagem_e_nao_quebra(tela_csv):
     # Poucas linhas: o menor treino da curva fica com menos linhas que os 50 vizinhos.
-    linhas = [f"{i};{'a' if i % 2 else 'b'}" for i in range(100)]
+    linhas = [f"{(i * 7) % 13};{'a' if i % 2 else 'b'}" for i in range(100)]
     conteudo = "\n".join(["x;alvo", *linhas]).encode()
     tela_csv.file_uploader(key="arquivo").set_value(
         ("c.csv", conteudo, "text/csv")
@@ -1074,7 +1074,7 @@ def test_nao_deixa_salvar_modelo_de_um_experimento_ja_apagado(tela):
 def test_coluna_que_copia_o_alvo_fica_de_fora_e_aviso_aparece_se_for_escolhida(
     tela_csv,
 ):
-    linhas = [f"{i};{i % 5};{(i % 5) * 10}" for i in range(40)]
+    linhas = [f"{(i * 7) % 13};{i % 5};{(i % 5) * 10}" for i in range(40)]
     conteudo = "\n".join(["numero;nota;nota_x10", *linhas]).encode("utf-8")
     tela_csv.file_uploader(key="arquivo").set_value(
         ("n.csv", conteudo, "text/csv")
@@ -1087,6 +1087,34 @@ def test_coluna_que_copia_o_alvo_fica_de_fora_e_aviso_aparece_se_for_escolhida(
     assert not any("parece(m) uma cópia" in w.value for w in tela_csv.warning)
     colunas.set_value(["numero", "nota_x10"]).run()
     assert any("parece(m) uma cópia" in w.value for w in tela_csv.warning)
+
+
+def _enviar_csv(tela_csv, cabecalho, linhas):
+    conteudo = "\n".join([cabecalho, *linhas]).encode("utf-8")
+    tela_csv.file_uploader(key="arquivo").set_value(
+        ("d.csv", conteudo, "text/csv")
+    ).run()
+    return next(m for m in tela_csv.multiselect if m.label.startswith("Colunas"))
+
+
+def test_identificador_fica_de_fora_e_aviso_aparece_se_for_escolhido(tela_csv):
+    linhas = [f"{i};{(i * 7) % 13};{'a' if i % 3 else 'b'}" for i in range(60)]
+    colunas = _enviar_csv(tela_csv, "id;medida;classe", linhas)
+    assert colunas.value == ["medida"]
+    assert any(
+        "parecerem um número de identificação: id" in c.value for c in tela_csv.caption
+    )
+    colunas.set_value(["id", "medida"]).run()
+    assert any("número de identificação" in w.value for w in tela_csv.warning)
+
+
+def test_aviso_de_linhas_repetidas_aparece_so_quando_sao_muitas(tela_csv):
+    diferentes = [f"{i % 11};{(i * 5) % 17};{'a' if i % 3 else 'b'}" for i in range(40)]
+    _enviar_csv(tela_csv, "x;y;classe", diferentes)
+    assert not any("são idênticas a outra" in w.value for w in tela_csv.warning)
+    repetidas = ["1;1;a"] * 30 + diferentes
+    _enviar_csv(tela_csv, "x;y;classe", repetidas)
+    assert any("são idênticas a outra" in w.value for w in tela_csv.warning)
 
 
 def test_repetir_experimento_antigo_de_exemplo_aceita_o_nome_alvo_antigo(tela):

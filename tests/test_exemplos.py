@@ -64,6 +64,19 @@ def test_nenhum_exemplo_tem_coluna_que_pareca_copia_do_alvo(nome):
     assert dados.achar_colunas_copia_do_alvo(tabela, alvo, colunas) == []
 
 
+@pytest.mark.parametrize("nome", exemplos.EXEMPLOS)
+def test_nenhum_exemplo_dispara_aviso_de_vazamento_identificador_ou_repeticao(nome):
+    tabela = exemplos.carregar_exemplo(nome)
+    alvo = tabela.columns[-1]
+    colunas = dados.sugerir_colunas(tabela, alvo)
+    todas = [c for c in tabela.columns if c != alvo]
+    assert colunas == todas  # nada de fora por engano
+    assert dados.achar_colunas_com_vazio_suspeito(tabela, alvo, todas) == []
+    assert dados.achar_colunas_identificador(tabela, todas) == []
+    repetidas = dados.contar_linhas_repetidas(tabela)
+    assert repetidas / len(tabela) < dados.LIMITE_LINHAS_REPETIDAS
+
+
 def test_exemplos_nao_tem_coluna_chamada_alvo_e_os_nomes_sao_diferentes():
     ultimas = [
         exemplos.carregar_exemplo(nome).columns[-1] for nome in exemplos.EXEMPLOS

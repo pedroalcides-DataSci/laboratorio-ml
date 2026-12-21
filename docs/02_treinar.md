@@ -31,7 +31,12 @@ Abra **Explorar os dados** antes de treinar.
 - **Tipo de problema:** o app sugere. Texto, verdadeiro/falso ou até 10 números inteiros diferentes viram **Classificação**. O resto vira **Regressão**. Você pode trocar.
 - **Colunas que o modelo pode usar:** o alvo nunca entra. O app deixa de fora por padrão:
   - colunas de texto com mais de 20 valores diferentes (nomes, códigos);
-  - colunas que parecem cópia do alvo (vazamento). O app mostra quais ficaram de fora e avisa se você incluir uma.
+  - colunas que parecem cópia do alvo (vazamento), mesmo com alguns erros: por exemplo, uma coluna de texto que quase sempre aponta para a mesma classe;
+  - colunas cujo **vazio** já revela a classe (vazamento), como `motivo_do_cancelamento`, que só existe para quem cancelou;
+  - colunas que parecem um **número de identificação**: inteiros em sequência (1, 2, 3...) ou valores todos diferentes com nome como `id`, `codigo` ou `cpf`.
+
+  O app mostra quais ficaram de fora e avisa se você incluir uma delas.
+- **Linhas repetidas:** se 5% ou mais das linhas são idênticas a outra no arquivo (em todas as colunas), aparece um aviso. Uma linha pode cair no treino e a igual no teste, e a nota fica boa demais.
 - **Balanço das classes** (só na classificação): se a classe mais comum tem 3 vezes ou mais exemplos que a mais rara, aparece um aviso. Nesse caso olhe o F1, não a acurácia.
 
 ## 3. Modelo

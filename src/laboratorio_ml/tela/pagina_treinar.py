@@ -504,23 +504,61 @@ def _mostrar_balanco_das_classes(valores: pd.Series) -> None:
         st.altair_chart(graficos.criar_grafico_classes(contagem))
 
 
-def _avisar_copias_do_alvo(tabela: pd.DataFrame, alvo: str, colunas: list[str]) -> None:
-    """Avisa sobre colunas que entregam a resposta (o alvo) ao modelo."""
+AVISO_COPIA_DO_ALVO = (
+    'parece(m) uma cópia do alvo "{alvo}". Com ela(s), o modelo recebe a resposta '
+    "pronta e as notas ficam boas demais (isso se chama vazamento). Se não existiria "
+    "na hora de prever, tire do campo acima."
+)
+AVISO_VAZIO_QUE_ENTREGA = (
+    'só está(ão) preenchida(s) para uma parte das classes de "{alvo}": estar vazia já '
+    "revela a resposta (vazamento). Se na hora de prever ela ainda não existiria, "
+    "tire do campo acima."
+)
+AVISO_IDENTIFICADOR = (
+    "parece(m) um número de identificação (cada linha tem o seu). O modelo só decora "
+    "esse número, e ele não ajuda a prever linhas novas. Tire do campo acima."
+)
+
+
+def _avisar_colunas_suspeitas(
+    tabela: pd.DataFrame, alvo: str, colunas: list[str]
+) -> None:
+    """Avisa sobre colunas que entregam a resposta ou que o modelo só decoraria."""
     todas = [nome for nome in tabela.columns if nome != alvo]
-    copias = dados.achar_colunas_copia_do_alvo(tabela, alvo, todas)
-    usadas = [nome for nome in copias if nome in colunas]
-    if usadas:
+    suspeitas = [
+        (
+            dados.achar_colunas_copia_do_alvo(tabela, alvo, todas),
+            AVISO_COPIA_DO_ALVO,
+            "parecerem cópia do alvo (evita vazamento)",
+        ),
+        (
+            dados.achar_colunas_com_vazio_suspeito(tabela, alvo, todas),
+            AVISO_VAZIO_QUE_ENTREGA,
+            "o vazio delas revelar o alvo (evita vazamento)",
+        ),
+        (
+            dados.achar_colunas_identificador(tabela, todas),
+            AVISO_IDENTIFICADOR,
+            "parecerem um número de identificação",
+        ),
+    ]
+    for achadas, aviso, motivo in suspeitas:
+        usadas = [nome for nome in achadas if nome in colunas]
+        if usadas:
+            st.warning(f"Cuidado: {', '.join(usadas)} {aviso.format(alvo=alvo)}")
+        fora = [nome for nome in achadas if nome not in colunas]
+        if fora:
+            st.caption(f"Deixadas de fora por {motivo}: {', '.join(fora)}.")
+
+
+def _avisar_linhas_repetidas(tabela: pd.DataFrame) -> None:
+    """Avisa quando há muitas linhas idênticas, que podem inflar a nota do teste."""
+    repetidas = dados.contar_linhas_repetidas(tabela)
+    if repetidas / len(tabela) >= dados.LIMITE_LINHAS_REPETIDAS:
         st.warning(
-            f'Cuidado: {", ".join(usadas)} parece(m) uma cópia do alvo "{alvo}". '
-            "Com ela(s), o modelo recebe a resposta pronta e as notas ficam boas "
-            "demais (isso se chama vazamento). Se não existiria na hora de prever, "
-            "tire do campo acima."
-        )
-    fora = [nome for nome in copias if nome not in colunas]
-    if fora:
-        st.caption(
-            f"Deixadas de fora por parecerem cópia do alvo (evita vazamento): "
-            f"{', '.join(fora)}."
+            f"{repetidas} linhas são idênticas a outra no arquivo (em todas as colunas). "
+            "Uma delas pode cair no treino e a outra no teste, e a nota do teste fica "
+            "boa demais. Se forem registros repetidos por engano, tire-os do arquivo."
         )
 
 
@@ -561,7 +599,8 @@ def _mostrar_escolhas(fonte: str) -> dict | None:
         default=dados.sugerir_colunas(tabela, alvo),
         key=f"colunas_{chave}",
     )
-    _avisar_copias_do_alvo(tabela, alvo, colunas)
+    _avisar_colunas_suspeitas(tabela, alvo, colunas)
+    _avisar_linhas_repetidas(tabela)
 
     st.subheader("3. Modelo")
     modelo = st.selectbox("Modelo", list(modelos.PARAMETROS), key="modelo")

@@ -96,7 +96,7 @@ def test_sugerir_colunas_ignora_alvo_e_textos_quase_unicos():
         {
             "nome": [f"pessoa {i}" for i in range(50)],
             "cidade": ["A", "B", "C", "D", "E"] * 10,
-            "idade": range(50),
+            "idade": [20 + i % 40 for i in range(50)],
             "alvo": [0, 1] * 25,
         }
     )
@@ -136,7 +136,7 @@ def _tabela_com_copia_do_alvo():
 
 def test_sugerir_colunas_deixa_de_fora_a_copia_do_alvo_em_outra_forma():
     tabela = _tabela_com_copia_do_alvo()
-    assert dados.sugerir_colunas(tabela, "alvo") == ["util", "linha"]
+    assert dados.sugerir_colunas(tabela, "alvo") == ["util"]  # "linha" é um contador
 
 
 def test_copia_numerica_do_alvo_e_achada_mas_coluna_independente_nao():
@@ -154,3 +154,98 @@ def test_alvo_nunca_e_considerado_copia_de_si_mesmo():
     assert "alvo" not in dados.achar_colunas_copia_do_alvo(
         tabela, "alvo", ["alvo", "util"]
     )
+
+
+def _tabela_de_cancelamento(linhas=500):
+    """Quem cancela (20%) é o único que tem motivo; o resto da tabela é sem relação."""
+    azar = np.random.default_rng(5)
+    cancelou = azar.random(linhas) < 0.2
+    return pd.DataFrame(
+        {
+            "tempo_de_casa": azar.normal(size=linhas),
+            "motivo": np.where(cancelou, "preco", None),
+            "cancelamento": np.where(cancelou, "cancelou", "ficou"),
+        }
+    )
+
+
+def test_coluna_so_preenchida_para_uma_classe_e_vazamento_pelo_vazio():
+    tabela = _tabela_de_cancelamento()
+    colunas = ["tempo_de_casa", "motivo"]
+    assert dados.achar_colunas_com_vazio_suspeito(tabela, "cancelamento", colunas) == [
+        "motivo"
+    ]
+    assert dados.sugerir_colunas(tabela, "cancelamento") == ["tempo_de_casa"]
+
+
+def test_vazios_ao_acaso_nao_sao_vazamento_nem_com_classe_muito_rara():
+    azar = np.random.default_rng(6)
+    linhas = 600
+    tabela = pd.DataFrame(
+        {
+            "renda": np.where(
+                azar.random(linhas) < 0.15, np.nan, azar.normal(size=linhas)
+            ),
+            "alvo": np.where(azar.random(linhas) < 0.03, "raro", "comum"),
+        }
+    )
+    assert dados.achar_colunas_com_vazio_suspeito(tabela, "alvo", ["renda"]) == []
+
+
+def test_vazio_nao_e_suspeito_em_regressao():
+    tabela = pd.DataFrame(
+        {"andar": [None, 2.0] * 30, "preco": np.linspace(100, 900, 60)}
+    )
+    assert dados.achar_colunas_com_vazio_suspeito(tabela, "preco", ["andar"]) == []
+
+
+def test_copia_de_texto_com_um_pouco_de_ruido_e_achada_mas_nao_com_muito():
+    alvo = np.array(["a", "b", "c"] * 100)
+    quase_copia = alvo.copy()
+    quase_copia[[0, 1, 2, 3]] = "c"  # 4 erros em 300 linhas (1,3%)
+    muito_ruidosa = alvo.copy()
+    muito_ruidosa[::2] = "a"  # cerca de um terço das linhas erradas
+    tabela = pd.DataFrame(
+        {"alvo": alvo, "quase_copia": quase_copia, "muito_ruidosa": muito_ruidosa}
+    )
+    assert dados.achar_colunas_copia_do_alvo(
+        tabela, "alvo", ["quase_copia", "muito_ruidosa"]
+    ) == ["quase_copia"]
+
+
+def test_identificador_numerico_em_sequencia_ou_com_nome_de_id_e_achado():
+    azar = np.random.default_rng(7)
+    tabela = pd.DataFrame(
+        {
+            "contador": range(1, 201),
+            "embaralhado": azar.permutation(200),
+            "id_cliente": azar.choice(10**6, size=200, replace=False) + 10**6,
+            "idade": 20 + azar.integers(0, 40, size=200),
+            "preco": azar.normal(size=200),
+            "alvo": ["a", "b"] * 100,
+        }
+    )
+    colunas = [c for c in tabela.columns if c != "alvo"]
+    assert dados.achar_colunas_identificador(tabela, colunas) == [
+        "contador",
+        "embaralhado",
+        "id_cliente",
+    ]
+    assert dados.sugerir_colunas(tabela, "alvo") == ["idade", "preco"]
+
+
+def test_identificador_ignora_acento_e_pequenas_tabelas():
+    codigo = pd.Series([1000 + 7 * i for i in range(20)], name="Código")
+    assert dados.achar_colunas_identificador(codigo.to_frame(), ["Código"]) == [
+        "Código"
+    ]
+    pequena = pd.DataFrame({"id": range(5)})
+    assert dados.achar_colunas_identificador(pequena, ["id"]) == []
+
+
+def test_contar_linhas_repetidas_so_conta_linhas_identicas_em_tudo():
+    tabela = pd.DataFrame(
+        {"x": [1, 1, 1, 2], "y": [5, 5, 6, 7], "alvo": ["a", "a", "a", "b"]}
+    )
+    assert dados.contar_linhas_repetidas(tabela) == 1
+    assert dados.contar_linhas_repetidas(tabela.drop_duplicates()) == 0

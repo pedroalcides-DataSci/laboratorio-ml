@@ -62,8 +62,10 @@ Prevê um número.
 
 - colunas que só existem depois do resultado (vazamento);
 - colunas que são cópia do alvo, mesmo em outra forma (ex.: `nota` e `nota_x10`). O app deixa de fora as que parecem cópia;
+- colunas que só são preenchidas para uma parte das classes (ex.: `motivo_do_cancelamento` só para quem cancelou): o vazio já entrega a resposta. O app deixa de fora as que parecem assim;
+- linhas repetidas: o app avisa quando são muitas;
 - colunas constantes (todas as linhas iguais): não ajudam;
-- números de linha ou IDs em número, porque o modelo pode tratá-los como informação.
+- números de linha ou IDs em número, porque o modelo pode tratá-los como informação. O app deixa de fora inteiros em sequência e colunas com nome como `id` ou `codigo` e valores todos diferentes.
 
 ## Para explorar os dados
 
