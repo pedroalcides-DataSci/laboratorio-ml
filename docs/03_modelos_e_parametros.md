@@ -48,10 +48,10 @@ Uma única árvore de perguntas. É a base do Random Forest e do XGBoost.
 
 | Parâmetro | O que faz | Se aumentar | Se diminuir | Faixa (padrão) |
 |---|---|---|---|---|
-| **Profundidade máxima** | Quantas perguntas em sequência. 0 = sem limite. | Capta mais detalhes e decora o treino. | Árvore simples e fácil de entender. | 0 a 30 (0) |
-| **Mínimo de exemplos por folha** | Quantas linhas cada ponta final precisa ter. | Árvore mais suave. | Árvore pode ajustar casos isolados. | 1 a 50 (1) |
+| **Profundidade máxima** | Quantas perguntas em sequência. 0 = sem limite. | Capta mais detalhes e decora o treino. | Árvore simples e fácil de entender. | 0 a 30 (5) |
+| **Mínimo de exemplos por folha** | Quantas linhas cada ponta final precisa ter. | Árvore mais suave. | Árvore pode ajustar casos isolados. | 1 a 50 (5) |
 
-Sem limites, uma árvore acerta 100% do treino e vai mal no teste. Se a nota de treino é muito maior que a do teste, limite a profundidade.
+A árvore **já começa com limite** (5 perguntas em sequência e pelo menos 5 linhas por ponta final), porque sem limite ela decora o treino. Para ver isso acontecer, ponha a profundidade em 0 e o mínimo por folha em 1: a nota de treino vai a 100% e a do teste cai. Se a nota de treino é muito maior que a do teste, limite a profundidade.
 
 Uma árvore é **instável**: tirar ou trocar algumas linhas dos dados pode mudar as perguntas do topo e, com elas, a árvore inteira. Por isso a nota dela oscila bastante entre sorteios com poucos dados. A divisão de cada pergunta é escolhida pelo critério **gini**, que procura deixar cada lado com uma classe só (na regressão, o erro ao quadrado).
 

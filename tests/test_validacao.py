@@ -98,7 +98,10 @@ def calcular_curva(tabela, tipo, modelo=modelos.ARVORE_DECISAO, **mudancas):
 def test_curva_de_aprendizado_tem_cinco_tamanhos_crescentes_e_notas():
     # O Iris vem ordenado por espécie: sem embaralhar, os primeiros treinos teriam 1 classe.
     tabela = exemplo_com_alvo("Iris (espécies de flores)")
-    curva = calcular_curva(tabela, CLASSIFICACAO)
+    # Sem limite, a árvore decora o treino (nota 1,0): é o que o teste confere.
+    curva = calcular_curva(
+        tabela, CLASSIFICACAO, profundidade_maxima=0, minimo_por_folha=1
+    )
     assert len(curva) == 5
     assert curva["Exemplos de treino"].is_monotonic_increasing
     assert curva["Exemplos de treino"].iloc[-1] == 120  # 4/5 de 150 (5 dobras)

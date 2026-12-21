@@ -164,6 +164,31 @@ def test_novos_modelos_acertam_o_iris_e_ganham_do_chute(modelo):
     assert resultado["matriz_confusao"].to_numpy().sum() == 30
 
 
+def test_arvore_nasce_com_limite_e_sem_limite_decora_o_treino():
+    padrao = modelos.parametros_padrao(modelos.ARVORE_DECISAO)
+    assert padrao == {"profundidade_maxima": 5, "minimo_por_folha": 5}
+
+    tabela = exemplo_com_alvo("Calote no crédito (pedidos de empréstimo)")
+    colunas = [c for c in tabela.columns if c != "alvo"]
+    sem_limite = {"profundidade_maxima": 0, "minimo_por_folha": 1}
+
+    def nota_de_treino(parametros):
+        resultado = treinar_modelo(
+            tabela,
+            "alvo",
+            colunas,
+            CLASSIFICACAO,
+            modelos.ARVORE_DECISAO,
+            parametros,
+            0.2,
+            42,
+        )
+        return resultado["notas_treino"]["Acurácia"]
+
+    assert nota_de_treino(sem_limite) == pytest.approx(1.0)
+    assert nota_de_treino(padrao) < 0.99
+
+
 @pytest.mark.parametrize("modelo", NOVOS_MODELOS)
 def test_novos_modelos_fazem_regressao(modelo):
     tabela = exemplo_com_alvo("Demanda de sorvete (vendas por dia)")
