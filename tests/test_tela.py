@@ -834,6 +834,57 @@ def test_apagar_experimento_apaga_o_modelo_salvo_dele(tela):
     assert modelos_salvos.numeros_salvos() == set()
 
 
+def avisos_de_controles_mudados(tela):
+    return [i for i in tela.info if "controles mudaram" in i.value]
+
+
+def test_resultado_novo_nao_traz_o_aviso_de_controles_mudados(tela):
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    assert avisos_de_controles_mudados(tela) == []
+    tela.run()  # qualquer outro clique que não mexe nos controles
+    assert avisos_de_controles_mudados(tela) == []
+
+
+def test_mudar_modelo_depois_de_treinar_avisa_que_o_resultado_ficou_velho(tela):
+    tela.button(key="treinar").click().run()
+    tela.selectbox(key="modelo").set_value("KNN (vizinhos mais próximos)").run()
+    assert not tela.exception
+    assert len(avisos_de_controles_mudados(tela)) == 1
+    # Voltando ao que era, o resultado volta a combinar e o aviso some.
+    tela.selectbox(key="modelo").set_value("Random Forest").run()
+    assert avisos_de_controles_mudados(tela) == []
+
+
+def test_mudar_um_parametro_ou_o_teste_tambem_avisa(tela):
+    tela.button(key="treinar").click().run()
+    tela.slider(key="tamanho_teste").set_value(0.3).run()
+    assert len(avisos_de_controles_mudados(tela)) == 1
+    tela.button(key="treinar").click().run()
+    assert avisos_de_controles_mudados(tela) == []
+
+
+def test_resultado_da_busca_tambem_avisa_quando_os_controles_mudam(tela):
+    tela.radio(key="modo").set_value("Busca de parâmetros").run()
+    caixa = next(c for c in tela.checkbox if c.key.endswith("_variar"))
+    caixa.check().run()
+    tela.button(key="buscar").click().run()
+    assert not tela.exception
+    assert avisos_de_controles_mudados(tela) == []
+    tela.number_input(key="semente").set_value(7).run()
+    assert len(avisos_de_controles_mudados(tela)) == 1
+
+
+def test_assinatura_nao_muda_se_os_controles_mudarem_depois():
+    from laboratorio_ml.tela import pagina_treinar
+
+    escolhas = {"colunas": ["a"], "parametros": {"x": 1}}
+    guardada = pagina_treinar.montar_assinatura("dados", escolhas, 0, None, None)
+    escolhas["colunas"].append("b")
+    escolhas["parametros"]["x"] = 2
+    assert guardada["escolhas"] == {"colunas": ["a"], "parametros": {"x": 1}}
+
+
 def test_nao_deixa_salvar_modelo_de_um_experimento_ja_apagado(tela):
     tela.button(key="treinar").click().run()
     (experimento,) = historico.listar_experimentos()

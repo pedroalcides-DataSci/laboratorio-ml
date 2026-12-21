@@ -1,6 +1,7 @@
 """Validação cruzada: treina várias vezes com divisões diferentes dos dados."""
 
 import warnings
+from collections.abc import Callable
 
 import numpy as np
 import pandas as pd
@@ -59,10 +60,12 @@ def validar_cruzado(
     semente: int,
     repeticoes: int,
     preparacao: dict | None = None,
+    progresso: Callable[[int, int], None] | None = None,
 ) -> dict:
     """Treina o modelo (e o chute) em várias divisões e devolve média e desvio das notas.
 
     Cada dobra serve de teste uma vez. "repeticoes" refaz o sorteio das dobras.
+    "progresso" (se houver) recebe quantos treinos já terminaram e o total.
     """
     entradas, saidas, classes, _ = preparar_dados(tabela, alvo, colunas, tipo_problema)
     if tipo_problema == CLASSIFICACAO:
@@ -76,6 +79,7 @@ def validar_cruzado(
         semente,
         repeticoes,
         preparacao,
+        progresso=progresso,
     )
 
 
@@ -89,6 +93,7 @@ def validar_em_dobras(
     repeticoes: int,
     preparacao: dict | None = None,
     dobras_maximas: int = DOBRAS_PADRAO,
+    progresso: Callable[[int, int], None] | None = None,
 ) -> dict:
     """Faz a validação cruzada em dados já preparados (a busca usa só o treino)."""
     dobras = _escolher_dobras(saidas, tipo_problema, dobras_maximas)
@@ -103,7 +108,12 @@ def validar_em_dobras(
     )
 
     notas_modelo, notas_chute = [], []
-    for indices_treino, indices_teste in divisor.split(entradas, saidas):
+    total = dobras * repeticoes
+    for posicao, (indices_treino, indices_teste) in enumerate(
+        divisor.split(entradas, saidas)
+    ):
+        if progresso:
+            progresso(posicao, total)
         validar_parametros(modelo, parametros, len(indices_treino))
         notas = {}
         for nome in {modelo, REFERENCIA}:
@@ -123,6 +133,8 @@ def validar_em_dobras(
             )
         notas_modelo.append(notas[modelo])
         notas_chute.append(notas[REFERENCIA])
+    if progresso:
+        progresso(total, total)
 
     return {
         "dobras": dobras,

@@ -1,5 +1,7 @@
 """Página para escolher os dados, treinar um modelo e ver o resultado."""
 
+import copy
+
 import pandas as pd
 import streamlit as st
 
@@ -25,6 +27,8 @@ from laboratorio_ml.tela import (
 )
 
 MAXIMO_CLASSES_PLAUSIVEL = 30
+# Os controles do treino que gerou o resultado da tela (ver montar_assinatura).
+CHAVE_ASSINATURA = "assinatura_resultado"
 
 
 def _escolher_dados() -> tuple[str, str, pd.DataFrame] | None:
@@ -117,6 +121,57 @@ def _escolher_validacao() -> int:
     )
 
 
+def _validar_com_progresso(
+    tabela: pd.DataFrame, escolhas: dict, repeticoes: int
+) -> dict:
+    """Faz a validação cruzada mostrando uma barra (ela treina o modelo várias vezes)."""
+    barra = st.progress(0.0, text="Preparando a validação cruzada...")
+
+    def avancar(feitos: int, total: int) -> None:
+        texto = f"Validação cruzada: treino {min(feitos + 1, total)} de {total}..."
+        barra.progress(feitos / total, text=texto)
+
+    sem_teste = {k: v for k, v in escolhas.items() if k != "tamanho_teste"}
+    try:
+        return validacao.validar_cruzado(
+            tabela, **sem_teste, repeticoes=repeticoes, progresso=avancar
+        )
+    finally:
+        barra.empty()
+
+
+def montar_assinatura(
+    identificacao: str,
+    escolhas: dict,
+    repeticoes: int,
+    faixas: dict | None,
+    nota_busca: str | None,
+) -> dict:
+    """Guarda tudo o que muda o resultado: dados, escolhas, validação e busca.
+
+    Serve para saber, mais tarde, se o resultado na tela ainda combina com os controles.
+    A cópia garante que mexer nos controles depois não altera o que foi guardado.
+    """
+    return copy.deepcopy(
+        {
+            "dados": identificacao,
+            "escolhas": escolhas,
+            "repeticoes": repeticoes,
+            "faixas": faixas,
+            "nota_busca": nota_busca,
+        }
+    )
+
+
+def _avisar_se_resultado_desatualizado(assinatura_atual: dict | None) -> None:
+    """Avisa quando os controles não são mais os do resultado que está na tela."""
+    if assinatura_atual != st.session_state.get(CHAVE_ASSINATURA):
+        st.info(
+            "Os controles mudaram desde este resultado. Clique no botão de treinar "
+            "(ou de buscar) para ver o resultado com as escolhas de agora."
+        )
+
+
 def _treinar_e_salvar(
     nome_dados: str, tabela: pd.DataFrame, escolhas: dict, repeticoes: int
 ) -> None:
@@ -126,11 +181,8 @@ def _treinar_e_salvar(
     """
     with st.spinner("Treinando..."):
         resultado = treino.treinar_modelo(tabela, **escolhas)
-        if repeticoes:
-            sem_teste = {k: v for k, v in escolhas.items() if k != "tamanho_teste"}
-            resultado["validacao"] = validacao.validar_cruzado(
-                tabela, **sem_teste, repeticoes=repeticoes
-            )
+    if repeticoes:
+        resultado["validacao"] = _validar_com_progresso(tabela, escolhas, repeticoes)
     numero = historico.salvar_experimento(
         {
             **escolhas,
@@ -436,12 +488,12 @@ def _avisar_copias_do_alvo(tabela: pd.DataFrame, alvo: str, colunas: list[str]) 
         )
 
 
-def _mostrar_escolhas() -> None:
-    """Mostra os passos até o botão de treinar."""
+def _mostrar_escolhas() -> dict | None:
+    """Mostra os passos até o botão de treinar. Devolve a assinatura dos controles."""
     st.subheader("1. Dados")
     escolha = _escolher_dados()
     if escolha is None:
-        return
+        return None
     identificacao, nome_dados, tabela = escolha
     _aplicar_repeticao_aos_dados(identificacao, nome_dados, tabela)
     st.caption(f"{len(tabela)} linhas e {tabela.shape[1]} colunas. Primeiras linhas:")
@@ -522,6 +574,13 @@ def _mostrar_escolhas() -> None:
         "semente": semente,
         "preparacao": escolha_preparacao,
     }
+    assinatura = montar_assinatura(
+        identificacao,
+        escolhas,
+        repeticoes,
+        faixas if modo_busca else None,
+        nota_busca if modo_busca else None,
+    )
     if modo_busca:
         motivo = busca_na_tela.explicar_combinacoes(faixas)
         total = busca.contar_combinacoes(faixas)
@@ -544,23 +603,29 @@ def _mostrar_escolhas() -> None:
                 faixas,
                 nota_busca,
             )
+            st.session_state[CHAVE_ASSINATURA] = assinatura
     elif st.button("Treinar", type="primary", key="treinar"):
         repeticao.cancelar_repeticao()
         st.session_state.pop("busca", None)
         _treinar_e_salvar(nome_dados, tabela, escolhas, repeticoes)
+        st.session_state[CHAVE_ASSINATURA] = assinatura
+    return assinatura
 
 
 def mostrar() -> None:
     """Desenha a página inteira."""
     st.title("Treinar um modelo")
     repeticao.iniciar_se_houver_pedido()
+    assinatura = None
     try:
-        _mostrar_escolhas()
+        assinatura = _mostrar_escolhas()
     except dados.ErroLaboratorio as erro:
         # Sem isto, o resultado do treino anterior pareceria ser deste.
         for chave in ("resultado", "busca", "curva_aprendizado"):
             st.session_state.pop(chave, None)
         st.error(str(erro))
+    if "busca" in st.session_state or "resultado" in st.session_state:
+        _avisar_se_resultado_desatualizado(assinatura)
     if "busca" in st.session_state:
         busca_na_tela.mostrar_resultado(st.session_state["busca"])
     elif "resultado" in st.session_state:

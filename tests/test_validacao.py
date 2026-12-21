@@ -46,6 +46,26 @@ def test_mais_repeticoes_fazem_mais_treinos_e_a_mesma_semente_repete():
     assert validar(tabela, CLASSIFICACAO, repeticoes=3) == tres
 
 
+def test_validacao_avisa_o_progresso_do_zero_ao_total():
+    tabela = exemplo_com_alvo("Iris (espécies de flores)")
+    colunas = [c for c in tabela.columns if c != "alvo"]
+    parametros = modelos.parametros_padrao(modelos.ARVORE_DECISAO)
+    avisos = []
+    validar_cruzado(
+        tabela,
+        "alvo",
+        colunas,
+        CLASSIFICACAO,
+        modelos.ARVORE_DECISAO,
+        parametros,
+        42,
+        2,
+        progresso=lambda feitos, total: avisos.append((feitos, total)),
+    )
+    # 5 dobras × 2 sorteios = 10 treinos: avisa antes de cada um e no fim.
+    assert avisos == [(posicao, 10) for posicao in range(11)]
+
+
 def test_classe_rara_diminui_o_numero_de_dobras():
     tabela = pd.DataFrame({"x": range(30), "alvo": ["a"] * 27 + ["b"] * 3})
     assert validar(tabela, CLASSIFICACAO)["dobras"] == 3

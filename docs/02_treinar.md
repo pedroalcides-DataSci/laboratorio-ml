@@ -61,6 +61,8 @@ Divide os dados em 5 partes (menos, se a classe mais rara não tiver exemplos pa
 - Desvio pequeno: o modelo é estável.
 - Desvio grande: o resultado depende muito do sorteio. Não confie em uma nota só.
 
+Uma barra mostra em qual treino a validação está (por exemplo, "treino 3 de 10").
+
 ### Busca de parâmetros
 
 1. Marque **Variar: ...** nos parâmetros que quer testar.
@@ -77,6 +79,8 @@ Regras:
 - Cada tentativa vira um experimento no Histórico, ligado à mesma busca (coluna **Busca**).
 
 ## Resultado de um treino
+
+Se você mudar qualquer controle depois de treinar (modelo, parâmetro, colunas, teste...), o resultado continua na tela, mas aparece o aviso **"Os controles mudaram desde este resultado"**. Ele sai quando você treina de novo, ou quando volta os controles ao que eram.
 
 - **Notas:** a nota no teste, a nota no treino e a diferença para o chute. Veja **Notas e gráficos**.
 - **Colunas mais importantes:** quais colunas mais ajudam.
