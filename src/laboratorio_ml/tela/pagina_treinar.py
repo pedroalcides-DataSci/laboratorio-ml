@@ -30,16 +30,27 @@ from laboratorio_ml.tela import (
 MAXIMO_CLASSES_PLAUSIVEL = 30
 # Os controles do treino que gerou o resultado da tela (ver montar_assinatura).
 CHAVE_ASSINATURA = "assinatura_resultado"
+# De qual página (exemplo ou CSV) veio o resultado que está na tela.
+CHAVE_FONTE_RESULTADO = "fonte_resultado"
+CHAVES_DO_RESULTADO = ("resultado", "busca", "curva_aprendizado")
+TITULOS = {
+    controles.FONTE_EXEMPLO: "Treinar com um exemplo",
+    controles.FONTE_CSV: "Treinar com o meu CSV",
+}
+INTRODUCOES = {
+    controles.FONTE_EXEMPLO: (
+        "Bases inventadas e sempre iguais, com defeitos de dados reais, para "
+        "experimentar à vontade. Para usar o seu arquivo, abra a página Meu CSV."
+    ),
+    controles.FONTE_CSV: (
+        "Envie o seu arquivo CSV para treinar com os seus dados. Para experimentar "
+        "sem arquivo, abra a página Exemplos."
+    ),
+}
 
 
-def _escolher_dados() -> tuple[str, str, pd.DataFrame] | None:
+def _escolher_dados(fonte: str) -> tuple[str, str, pd.DataFrame] | None:
     """Devolve a identificação, o nome e a tabela, ou None se faltar o CSV."""
-    pendente = repeticao.buscar_pendente()
-    fonte = st.radio(
-        "De onde vêm os dados?",
-        [controles.FONTE_EXEMPLO, controles.FONTE_CSV],
-        key="fonte",
-    )
     if fonte == controles.FONTE_EXEMPLO:
         nome = st.selectbox(
             "Conjunto de exemplo", list(exemplos.EXEMPLOS), key="exemplo"
@@ -47,7 +58,8 @@ def _escolher_dados() -> tuple[str, str, pd.DataFrame] | None:
         st.caption(exemplos.DESCRICOES[nome])
         return nome, nome, exemplos.carregar_exemplo(nome)
 
-    if pendente:
+    pendente = repeticao.buscar_pendente()
+    if pendente and not repeticao.eh_dado_de_exemplo(pendente):
         mensagem = (
             f"Para repetir o experimento Nº {pendente['id']}, envie de novo o arquivo "
             f'"{pendente["dados"]}" (impressão {pendente["impressao_digital"] or "—"}).'
@@ -394,18 +406,19 @@ def _mostrar_repeticao_esperando(pendente: dict, mensagem: str) -> None:
 
 
 def _aplicar_repeticao_aos_dados(
-    identificacao: str, nome_dados: str, tabela: pd.DataFrame
+    fonte: str, identificacao: str, nome_dados: str, tabela: pd.DataFrame
 ) -> None:
     """Se há um experimento para repetir e os dados combinam, preenche alvo e colunas."""
     pendente = repeticao.buscar_pendente()
     if pendente is None:
         return
-    fonte_exemplo = st.session_state["fonte"] == controles.FONTE_EXEMPLO
+    fonte_exemplo = fonte == controles.FONTE_EXEMPLO
     if not repeticao.combina_com_os_dados(pendente, fonte_exemplo, nome_dados):
+        pagina = "Exemplos" if repeticao.eh_dado_de_exemplo(pendente) else "Meu CSV"
         _mostrar_repeticao_esperando(
             pendente,
             f"Há uma repetição do experimento Nº {pendente['id']} esperando os dados "
-            f'"{pendente["dados"]}". Volte a eles ou cancele.',
+            f'"{pendente["dados"]}". Abra a página {pagina} e escolha-os, ou cancele.',
         )
         return
     avisos = repeticao.preencher_alvo_e_colunas(pendente, identificacao, tabela)
@@ -496,14 +509,14 @@ def _avisar_copias_do_alvo(tabela: pd.DataFrame, alvo: str, colunas: list[str]) 
         )
 
 
-def _mostrar_escolhas() -> dict | None:
+def _mostrar_escolhas(fonte: str) -> dict | None:
     """Mostra os passos até o botão de treinar. Devolve a assinatura dos controles."""
     st.subheader("1. Dados")
-    escolha = _escolher_dados()
+    escolha = _escolher_dados(fonte)
     if escolha is None:
         return None
     identificacao, nome_dados, tabela = escolha
-    _aplicar_repeticao_aos_dados(identificacao, nome_dados, tabela)
+    _aplicar_repeticao_aos_dados(fonte, identificacao, nome_dados, tabela)
     st.caption(f"{len(tabela)} linhas e {tabela.shape[1]} colunas. Primeiras linhas:")
     st.dataframe(tabela.head())
     _mostrar_exploracao(identificacao, tabela)
@@ -611,25 +624,41 @@ def _mostrar_escolhas() -> dict | None:
                 faixas,
                 nota_busca,
             )
-            st.session_state[CHAVE_ASSINATURA] = assinatura
+            _guardar_origem_do_resultado(fonte, assinatura)
     elif st.button("Treinar", type="primary", key="treinar"):
         repeticao.cancelar_repeticao()
         st.session_state.pop("busca", None)
         _treinar_e_salvar(nome_dados, tabela, escolhas, repeticoes)
-        st.session_state[CHAVE_ASSINATURA] = assinatura
+        _guardar_origem_do_resultado(fonte, assinatura)
     return assinatura
 
 
-def mostrar() -> None:
-    """Desenha a página inteira."""
-    st.title("Treinar um modelo")
+def _guardar_origem_do_resultado(fonte: str, assinatura: dict) -> None:
+    """Anota os controles e a página do resultado que acabou de ir para a tela."""
+    st.session_state[CHAVE_ASSINATURA] = assinatura
+    st.session_state[CHAVE_FONTE_RESULTADO] = fonte
+
+
+def _esquecer_resultado_de_outra_pagina(fonte: str) -> None:
+    """Tira da tela o resultado feito na outra página (exemplo ou CSV)."""
+    if st.session_state.get(CHAVE_FONTE_RESULTADO) == fonte:
+        return
+    for chave in (*CHAVES_DO_RESULTADO, CHAVE_FONTE_RESULTADO):
+        st.session_state.pop(chave, None)
+
+
+def mostrar(fonte: str) -> None:
+    """Desenha a página inteira, para dados de exemplo ou para um CSV enviado."""
+    st.title(TITULOS[fonte])
+    st.caption(INTRODUCOES[fonte])
+    _esquecer_resultado_de_outra_pagina(fonte)
     repeticao.iniciar_se_houver_pedido()
     assinatura = None
     try:
-        assinatura = _mostrar_escolhas()
+        assinatura = _mostrar_escolhas(fonte)
     except dados.ErroLaboratorio as erro:
         # Sem isto, o resultado do treino anterior pareceria ser deste.
-        for chave in ("resultado", "busca", "curva_aprendizado"):
+        for chave in CHAVES_DO_RESULTADO:
             st.session_state.pop(chave, None)
         st.error(str(erro))
     if "busca" in st.session_state or "resultado" in st.session_state:

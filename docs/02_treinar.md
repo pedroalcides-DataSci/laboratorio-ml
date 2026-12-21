@@ -1,12 +1,10 @@
 # Treinar
 
-A página **Treinar** tem três passos (Dados, O que prever, Modelo), o botão de treinar e o resultado.
+As páginas **Exemplos** e **Meu CSV** são iguais: três passos (Dados, O que prever, Modelo), o botão de treinar e o resultado. A única diferença é de onde vêm os dados. Cada página guarda o seu resultado: ao trocar de uma para a outra, o resultado da primeira sai da tela (ele continua no Histórico).
 
 ## 1. Dados
 
-**De onde vêm os dados?**
-
-- **Dados de exemplo:** conjuntos prontos. Cada um tem uma descrição abaixo do seletor.
+- **Exemplos:** bases inventadas e sempre iguais, prontas para experimentar. Cada uma tem uma descrição abaixo do seletor.
 - **Meu CSV:** seu arquivo. O **Separador** (`;`, `,` ou tabulação) e o **Símbolo decimal** (vírgula ou ponto) começam em **Automático**: o app olha as primeiras linhas do arquivo e descobre sozinho, e uma legenda diz o que ele usou. Se a tabela sair errada (uma coluna só, ou números como texto), escolha o formato certo nas caixas. Veja o formato em **Formato dos dados**.
 
 ### Exemplos disponíveis

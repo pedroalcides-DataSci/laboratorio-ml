@@ -30,7 +30,7 @@ O app avisa se os dados, o alvo ou a impressão digital forem diferentes. Compar
 Escolha o **Número do experimento** para ver a configuração completa, as colunas usadas e as notas.
 
 - **Suas anotações:** escreva o que aprendeu, adicione **etiquetas** (digite para criar uma nova) e marque **Favorito**. Clique em **Salvar anotações**.
-- **Repetir este experimento:** volta à página Treinar com tudo preenchido. Com um exemplo, o treino é igual. Com um CSV, o app pede que você envie o mesmo arquivo de novo (ele não guarda seus arquivos) e avisa se a impressão digital for diferente.
+- **Repetir este experimento:** volta à página de treino com tudo preenchido: **Exemplos** se os dados eram um exemplo, **Meu CSV** se eram um arquivo. Com um exemplo, o treino é igual. Com um CSV, o app pede que você envie o mesmo arquivo de novo (ele não guarda seus arquivos) e avisa se a impressão digital for diferente.
 - **Apagar:** pede confirmação e diz o que será perdido: notas, parâmetros, anotação e etiquetas. **Não dá para desfazer.** Apaga também o modelo salvo desse experimento. Para apagar vários de uma vez, marque as linhas na tabela (caixinha à esquerda, em qualquer ordem) e use **Apagar marcados**: o aviso lista todos os que serão apagados.
 
 Experimentos que usam exemplos que já saíram do laboratório (Breast cancer e Diabetes) continuam na lista, mas não podem ser repetidos.
@@ -56,7 +56,7 @@ Usa um modelo salvo em um arquivo novo, sem o alvo.
 
 ### Salvar o modelo
 
-Na página **Treinar**, depois de um treino, clique em **Salvar este modelo**. O modelo fica em `dados/processados/modelos/`, ligado ao número do experimento.
+Nas páginas **Exemplos** ou **Meu CSV**, depois de um treino, clique em **Salvar este modelo**. O modelo fica em `dados/processados/modelos/`, ligado ao número do experimento.
 
 Depois de salvar, o app mostra o tamanho do arquivo (um Random Forest com muitos dados pode passar de 100 MB).
 

@@ -12,7 +12,7 @@ A tela abre no navegador. Para fechar, aperte `Ctrl+C` no terminal.
 
 ## O que dá para fazer
 
-- **Treinar:** escolha dados de exemplo (cinco bases inventadas, com defeitos de dados reais: demanda de uma loja, falha de máquinas, calote no crédito, preço de imóveis e demanda de sorvete; cada uma vem com uma descrição curta) ou envie um CSV, ajuste os parâmetros e veja as notas no treino e no teste.
+- **Exemplos** e **Meu CSV:** duas páginas de treino iguais, que mudam só a origem dos dados. Em **Exemplos**, escolha uma base pronta (cinco bases inventadas, com defeitos de dados reais: demanda de uma loja, falha de máquinas, calote no crédito, preço de imóveis e demanda de sorvete; cada uma vem com uma descrição curta). Em **Meu CSV**, envie o seu arquivo. Nas duas, ajuste os parâmetros e veja as notas no treino e no teste.
   - **Chute:** todo treino também treina um modelo "bobo" (a classe mais comum, ou a média) e mostra a diferença. Se o seu modelo não passa dele, ainda não aprendeu nada.
   - **Validação cruzada:** marque a caixa para treinar várias vezes com divisões diferentes e ver a nota como média ± variação. É mais lento, mas mais confiável com poucos dados.
   - **Explorar os dados:** antes de treinar, veja o resumo de cada coluna (tipo, vazios, mínimo e máximo), o gráfico de uma coluna e quais colunas andam juntas (correlação). Com classificação, o app avisa se as classes são muito desiguais (nesse caso a acurácia engana, olhe o F1).
@@ -28,7 +28,7 @@ A tela abre no navegador. Para fechar, aperte `Ctrl+C` no terminal.
 - **Histórico:** veja todos os treinos já feitos, com notas e parâmetros. Eles ficam em `dados/processados/historico.db`, só no seu computador.
   - **Filtro "Busca":** mostra só os treinos únicos ou só as tentativas de uma busca.
   - **Comparar:** marque 2 ou mais linhas da tabela para ver um gráfico das notas e as escolhas lado a lado (o que difere fica em laranja).
-  - **Repetir:** o botão "Repetir este experimento" volta para a tela de Treinar com tudo preenchido. Se os dados eram um CSV, é preciso enviar o arquivo de novo.
+  - **Repetir:** o botão "Repetir este experimento" volta para a página certa (Exemplos ou Meu CSV) com tudo preenchido. Se os dados eram um CSV, é preciso enviar o arquivo de novo.
   - **Anotações:** em cada experimento, escreva uma anotação, crie etiquetas, marque como favorito e filtre por elas. Para apagar há uma confirmação que diz o que será perdido, e dá para marcar várias linhas da tabela e apagar todas de uma vez ("Apagar marcados").
   - **Backup:** em "Backup do histórico" você baixa o histórico inteiro (arquivo `.db`) e pode enviar um backup depois. O envio só junta: não apaga nem troca nada, e pula o que já existe.
   - **Baixar:** exporta a tabela em CSV (abre direto no Excel em português).

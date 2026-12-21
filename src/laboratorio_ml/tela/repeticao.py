@@ -5,7 +5,7 @@ import streamlit as st
 
 from laboratorio_ml import config
 from laboratorio_ml.motor import dados, exemplos, modelos, preparacao
-from laboratorio_ml.tela.controles import FONTE_CSV, FONTE_EXEMPLO, MODO_UM_TREINO
+from laboratorio_ml.tela.controles import MODO_UM_TREINO
 
 NOVA = "repeticao_nova"  # pedido que a página Treinar ainda não viu
 PENDENTE = "repeticao_pendente"  # já visto, esperando os dados carregarem
@@ -23,7 +23,7 @@ def iniciar_se_houver_pedido() -> None:
         return
     st.session_state[PENDENTE] = experimento
     preencher_controles_fixos(experimento)
-    preencher_fonte_dados(experimento)
+    preencher_exemplo(experimento)
 
 
 def buscar_pendente() -> dict | None:
@@ -41,7 +41,7 @@ def combina_com_os_dados(pendente: dict, fonte_exemplo: bool, nome_dados: str) -
     Exemplo: tem de ser o mesmo exemplo. CSV: vale qualquer arquivo enviado
     (o nome pode ter mudado), e a impressão digital avisa se o conteúdo mudou.
     """
-    if pendente["dados"] in exemplos.EXEMPLOS:
+    if eh_dado_de_exemplo(pendente):
         return fonte_exemplo and nome_dados == pendente["dados"]
     return not fonte_exemplo
 
@@ -96,13 +96,15 @@ def preencher_controles_fixos(experimento: dict) -> None:
             estado[f"prep_{campo}"] = valor
 
 
-def preencher_fonte_dados(experimento: dict) -> bool:
-    """Escolhe exemplo ou CSV. Devolve True se os dados são um exemplo."""
-    eh_exemplo = experimento["dados"] in exemplos.EXEMPLOS
-    st.session_state["fonte"] = FONTE_EXEMPLO if eh_exemplo else FONTE_CSV
-    if eh_exemplo:
+def eh_dado_de_exemplo(experimento: dict) -> bool:
+    """Diz se o experimento foi feito com um exemplo (e não com um CSV enviado)."""
+    return experimento["dados"] in exemplos.EXEMPLOS
+
+
+def preencher_exemplo(experimento: dict) -> None:
+    """Escolhe o exemplo do experimento, se foi um exemplo (o CSV é enviado de novo)."""
+    if eh_dado_de_exemplo(experimento):
         st.session_state["exemplo"] = experimento["dados"]
-    return eh_exemplo
 
 
 def preencher_alvo_e_colunas(

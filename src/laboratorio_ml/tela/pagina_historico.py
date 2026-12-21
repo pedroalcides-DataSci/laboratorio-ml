@@ -564,4 +564,8 @@ def mostrar() -> None:
             )
         else:
             repeticao.pedir_repeticao(experimento)
-            st.switch_page(navegacao.criar_pagina_treinar())
+            st.switch_page(
+                navegacao.criar_pagina_do_treino(
+                    repeticao.eh_dado_de_exemplo(experimento)
+                )
+            )

@@ -4,7 +4,8 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from laboratorio_ml import config
-from laboratorio_ml.motor import historico, modelos_salvos, preparacao
+from laboratorio_ml.motor import exemplos, historico, modelos_salvos, preparacao
+from laboratorio_ml.tela.controles import FONTE_CSV, FONTE_EXEMPLO
 
 ESPERA_MAXIMA = 60
 
@@ -19,6 +20,25 @@ def tela():
     return AppTest.from_file(
         str(config.CAMINHO_TELA), default_timeout=ESPERA_MAXIMA
     ).run()
+
+
+def abrir_pagina_de_treino(fonte, estado=None):
+    """Abre só a página de treino com exemplos ou com CSV (o menu real não é usado)."""
+
+    def pagina(fonte):
+        from laboratorio_ml.tela import pagina_treinar
+
+        pagina_treinar.mostrar(fonte)
+
+    app = AppTest.from_function(pagina, args=(fonte,), default_timeout=ESPERA_MAXIMA)
+    for chave, valor in (estado or {}).items():
+        app.session_state[chave] = valor
+    return app.run()
+
+
+@pytest.fixture
+def tela_csv():
+    return abrir_pagina_de_treino(FONTE_CSV)
 
 
 def abrir_pagina_historico():
@@ -51,6 +71,55 @@ def test_treinar_mostra_notas_e_aparece_no_historico(tela, exemplo, modelo, nota
     assert pagina.dataframe[0].value["Dados"].tolist() == [exemplo]
 
 
+def test_menu_tem_as_paginas_de_exemplos_e_de_csv_antes_do_historico():
+    def pagina():
+        import streamlit as st
+
+        from laboratorio_ml.tela import navegacao
+
+        paginas = navegacao.criar_paginas()
+        st.session_state["caminhos"] = [p.url_path for p in paginas]
+        st.session_state["titulos"] = [p.title for p in paginas]
+        st.session_state["destinos"] = [
+            navegacao.criar_pagina_do_treino(True).url_path,
+            navegacao.criar_pagina_do_treino(False).url_path,
+        ]
+
+    app = AppTest.from_function(pagina, default_timeout=ESPERA_MAXIMA).run()
+    assert not app.exception
+    assert app.session_state["caminhos"][:3] == ["exemplos", "meu_csv", "historico"]
+    assert app.session_state["titulos"][:2] == ["Exemplos", "Meu CSV"]
+    # É para onde o botão "Repetir este experimento" do Histórico leva.
+    assert app.session_state["destinos"] == ["exemplos", "meu_csv"]
+
+
+def test_pagina_de_exemplos_nao_pede_arquivo_e_a_de_csv_nao_mostra_exemplos(
+    tela, tela_csv
+):
+    assert tela.title[0].value == "Treinar com um exemplo"
+    assert tela.selectbox(key="exemplo")
+    assert not tela.get("file_uploader")
+    assert not [r for r in tela.radio if r.label == "De onde vêm os dados?"]
+
+    assert tela_csv.title[0].value == "Treinar com o meu CSV"
+    assert tela_csv.get("file_uploader")
+    assert "exemplo" not in [s.key for s in tela_csv.selectbox]
+    assert "Envie um arquivo CSV" in tela_csv.info[0].value
+
+
+def test_resultado_feito_numa_pagina_nao_aparece_na_outra(tela_csv):
+    treinar_csv_de_casas(tela_csv)
+    assert tela_csv.session_state["fonte_resultado"] == FONTE_CSV
+    assert len(tela_csv.metric) == 3
+
+    # Como se a pessoa tivesse treinado na página de exemplos e aberto esta.
+    tela_csv.session_state["fonte_resultado"] = FONTE_EXEMPLO
+    tela_csv.run()
+    assert not tela_csv.exception
+    assert "resultado" not in tela_csv.session_state
+    assert not tela_csv.metric
+
+
 def test_mexer_na_tela_sem_clicar_em_treinar_nao_salva(tela):
     tela.button(key="treinar").click().run()
     tela.slider(key="tamanho_teste").set_value(0.3).run()
@@ -67,18 +136,17 @@ def test_treinar_sem_colunas_mostra_erro_e_nao_salva(tela):
     assert historico.listar_experimentos() == []
 
 
-def test_enviar_csv_brasileiro_e_treinar(tela):
+def test_enviar_csv_brasileiro_e_treinar(tela_csv):
     linhas = [
         f"{i},5;{'A' if i % 3 else 'B'};{i * 2 + (i * 7 % 11) * 5},5" for i in range(40)
     ]
     conteudo = "\n".join(["tamanho;região;preço", *linhas]).encode("cp1252")
-    tela.radio(key="fonte").set_value("Meu CSV").run()
-    tela.file_uploader(key="arquivo").set_value(
+    tela_csv.file_uploader(key="arquivo").set_value(
         ("casas.csv", conteudo, "text/csv")
     ).run()
-    tela.button(key="treinar").click().run()
-    assert not tela.exception
-    assert not tela.error
+    tela_csv.button(key="treinar").click().run()
+    assert not tela_csv.exception
+    assert not tela_csv.error
     (experimento,) = historico.listar_experimentos()
     assert len(experimento["impressao_digital"]) == 8
     assert experimento["dados"] == "casas.csv"
@@ -96,7 +164,7 @@ def test_enviar_csv_brasileiro_e_treinar(tela):
     ids=["virgula_e_ponto", "ponto_e_virgula_e_virgula"],
 )
 def test_csv_e_lido_sozinho_em_qualquer_formato_e_a_tela_diz_qual_usou(
-    tela, cabecalho, separador, decimal, nome_formato
+    tela_csv, cabecalho, separador, decimal, nome_formato
 ):
     linhas = [
         separador.join(
@@ -105,26 +173,28 @@ def test_csv_e_lido_sozinho_em_qualquer_formato_e_a_tela_diz_qual_usou(
         for i in range(40)
     ]
     conteudo = "\n".join([cabecalho, *linhas]).encode()
-    tela.radio(key="fonte").set_value("Meu CSV").run()
-    tela.file_uploader(key="arquivo").set_value(("v.csv", conteudo, "text/csv")).run()
-    assert not tela.exception
-    assert not tela.error
-    assert any(nome_formato in c.value.lower() for c in tela.caption)
-    tela.button(key="treinar").click().run()
-    assert not tela.error
+    tela_csv.file_uploader(key="arquivo").set_value(
+        ("v.csv", conteudo, "text/csv")
+    ).run()
+    assert not tela_csv.exception
+    assert not tela_csv.error
+    assert any(nome_formato in c.value.lower() for c in tela_csv.caption)
+    tela_csv.button(key="treinar").click().run()
+    assert not tela_csv.error
     (experimento,) = historico.listar_experimentos()
     assert experimento["colunas"] == ["a", "b"]
     assert experimento["alvo"] == "c"
 
 
-def test_escolher_o_formato_na_mao_nao_mostra_o_aviso_de_automatico(tela):
+def test_escolher_o_formato_na_mao_nao_mostra_o_aviso_de_automatico(tela_csv):
     conteudo = b"a;b\n1;2\n3;4\n5;6\n"
-    tela.radio(key="fonte").set_value("Meu CSV").run()
-    tela.selectbox(key="separador").select("Ponto e vírgula (;)")
-    tela.selectbox(key="decimal").select("Vírgula (1,5)")
-    tela.file_uploader(key="arquivo").set_value(("v.csv", conteudo, "text/csv")).run()
-    assert not tela.exception
-    assert not any("Formato usado" in c.value for c in tela.caption)
+    tela_csv.selectbox(key="separador").select("Ponto e vírgula (;)")
+    tela_csv.selectbox(key="decimal").select("Vírgula (1,5)")
+    tela_csv.file_uploader(key="arquivo").set_value(
+        ("v.csv", conteudo, "text/csv")
+    ).run()
+    assert not tela_csv.exception
+    assert not any("Formato usado" in c.value for c in tela_csv.caption)
 
 
 def test_historico_vazio_mostra_aviso():
@@ -133,19 +203,18 @@ def test_historico_vazio_mostra_aviso():
     assert "Nenhum experimento ainda" in pagina.info[0].value
 
 
-def test_classe_chamada_real_nao_quebra_o_grafico(tela):
+def test_classe_chamada_real_nao_quebra_o_grafico(tela_csv):
     linhas = [f"{i},{'Real' if i % 2 else 'Previsto'}" for i in range(40)]
     conteudo = "\n".join(["tamanho,noticia", *linhas]).encode()
-    tela.radio(key="fonte").set_value("Meu CSV").run()
-    tela.selectbox(key="separador").select("Vírgula (,)")
-    tela.selectbox(key="decimal").select("Ponto (1.5)")
-    tela.file_uploader(key="arquivo").set_value(
+    tela_csv.selectbox(key="separador").select("Vírgula (,)")
+    tela_csv.selectbox(key="decimal").select("Ponto (1.5)")
+    tela_csv.file_uploader(key="arquivo").set_value(
         ("noticias.csv", conteudo, "text/csv")
     ).run()
-    tela.button(key="treinar").click().run()
-    assert not tela.exception
-    assert not tela.error
-    assert len(tela.metric) == 4
+    tela_csv.button(key="treinar").click().run()
+    assert not tela_csv.exception
+    assert not tela_csv.error
+    assert len(tela_csv.metric) == 4
 
 
 def test_historico_tem_botao_de_baixar_csv(tela):
@@ -192,11 +261,16 @@ def test_treino_sem_validacao_cruzada_nao_mostra_media(tela):
     assert experimento["validacao"] == {}
 
 
-def abrir_tela_repetindo(experimento):
-    """Abre a tela como se o botão "Repetir este experimento" tivesse sido clicado."""
-    nova = AppTest.from_file(str(config.CAMINHO_TELA), default_timeout=ESPERA_MAXIMA)
-    nova.session_state["repeticao_nova"] = experimento
-    return nova.run()
+def abrir_tela_repetindo(experimento, fonte=None):
+    """Abre a página de treino como se "Repetir este experimento" tivesse sido clicado.
+
+    Sem a fonte, abre a página certa para o experimento (exemplo ou CSV), como o
+    Histórico faz.
+    """
+    if fonte is None:
+        eh_exemplo = experimento["dados"] in exemplos.EXEMPLOS
+        fonte = FONTE_EXEMPLO if eh_exemplo else FONTE_CSV
+    return abrir_pagina_de_treino(fonte, {"repeticao_nova": experimento})
 
 
 def test_repetir_experimento_de_exemplo_preenche_os_controles(tela):
@@ -235,13 +309,12 @@ def test_repetir_experimento_de_exemplo_preenche_os_controles(tela):
     assert "repeticao_pendente" not in nova.session_state
 
 
-def treinar_csv_de_casas(tela, linhas=40):
+def treinar_csv_de_casas(tela_csv, linhas=40):
     conteudo = montar_csv_de_casas(linhas)
-    tela.radio(key="fonte").set_value("Meu CSV").run()
-    tela.file_uploader(key="arquivo").set_value(
+    tela_csv.file_uploader(key="arquivo").set_value(
         ("casas.csv", conteudo, "text/csv")
     ).run()
-    tela.button(key="treinar").click().run()
+    tela_csv.button(key="treinar").click().run()
     return conteudo
 
 
@@ -253,12 +326,12 @@ def montar_csv_de_casas(linhas, mudar=0):
     return "\n".join(["tamanho;região;preço", *corpo]).encode("cp1252")
 
 
-def test_repetir_experimento_de_csv_pede_o_arquivo_e_confere_a_impressao(tela):
-    conteudo = treinar_csv_de_casas(tela)
+def test_repetir_experimento_de_csv_pede_o_arquivo_e_confere_a_impressao(tela_csv):
+    conteudo = treinar_csv_de_casas(tela_csv)
     (original,) = historico.listar_experimentos()
 
     nova = abrir_tela_repetindo(original)
-    assert nova.radio(key="fonte").value == "Meu CSV"
+    assert nova.title[0].value == "Treinar com o meu CSV"
     assert "envie de novo o arquivo" in nova.info[0].value
     assert not nova.success
 
@@ -271,8 +344,8 @@ def test_repetir_experimento_de_csv_pede_o_arquivo_e_confere_a_impressao(tela):
     assert nova.multiselect[0].value == ["tamanho", "região"]
 
 
-def test_repetir_com_csv_diferente_avisa_que_a_impressao_mudou(tela):
-    treinar_csv_de_casas(tela)
+def test_repetir_com_csv_diferente_avisa_que_a_impressao_mudou(tela_csv):
+    treinar_csv_de_casas(tela_csv)
     (original,) = historico.listar_experimentos()
 
     nova = abrir_tela_repetindo(original)
@@ -283,8 +356,8 @@ def test_repetir_com_csv_diferente_avisa_que_a_impressao_mudou(tela):
     assert "parecem diferentes" in nova.warning[0].value
 
 
-def test_repetir_com_csv_sem_a_coluna_alvo_avisa_e_nao_quebra(tela):
-    treinar_csv_de_casas(tela)
+def test_repetir_com_csv_sem_a_coluna_alvo_avisa_e_nao_quebra(tela_csv):
+    treinar_csv_de_casas(tela_csv)
     (original,) = historico.listar_experimentos()
 
     nova = abrir_tela_repetindo(original)
@@ -320,15 +393,16 @@ def test_limites_do_grafico_de_previsoes_ignoram_a_coluna_de_erro():
     assert graficos.calcular_limites_previsoes(com_erro) == [100.0, 300.0]
 
 
-def test_repetir_csv_nao_vale_para_dados_de_exemplo_e_pode_ser_cancelado(tela):
-    treinar_csv_de_casas(tela)
+def test_repetir_csv_nao_vale_para_dados_de_exemplo_e_pode_ser_cancelado(tela_csv):
+    treinar_csv_de_casas(tela_csv)
     (original,) = historico.listar_experimentos()
 
-    nova = abrir_tela_repetindo(original)
-    nova.radio(key="fonte").set_value("Dados de exemplo").run()
+    # Na página de exemplos, o pedido de repetir um CSV fica esperando.
+    nova = abrir_tela_repetindo(original, FONTE_EXEMPLO)
     assert not nova.exception
     assert not nova.success
     assert "esperando os dados" in nova.info[0].value
+    assert "Abra a página Meu CSV" in nova.info[0].value
     assert "repeticao_pendente" in nova.session_state
 
     nova.button(key="cancelar_repeticao").click().run()
@@ -452,31 +526,35 @@ def test_explorar_os_dados_mostra_resumo_distribuicao_e_correlacao(tela):
     assert contar_graficos(tela) == 3
 
 
-def test_explorar_coluna_de_texto_e_coluna_toda_vazia_nao_quebra(tela):
+def test_explorar_coluna_de_texto_e_coluna_toda_vazia_nao_quebra(tela_csv):
     conteudo = b"n;cidade;vazia;alvo\n" + b"\n".join(
         f"{i};{'A' if i % 2 else 'B'};;{i % 2}".encode() for i in range(30)
     )
-    tela.radio(key="fonte").set_value("Meu CSV").run()
-    tela.file_uploader(key="arquivo").set_value(("t.csv", conteudo, "text/csv")).run()
-    seletor = next(s for s in tela.selectbox if s.label == "Ver a distribuição de")
+    tela_csv.file_uploader(key="arquivo").set_value(
+        ("t.csv", conteudo, "text/csv")
+    ).run()
+    seletor = next(s for s in tela_csv.selectbox if s.label == "Ver a distribuição de")
     for coluna in ["cidade", "vazia", "n"]:
         seletor.select(coluna).run()
-        assert not tela.exception
-        seletor = next(s for s in tela.selectbox if s.label == "Ver a distribuição de")
+        assert not tela_csv.exception
+        seletor = next(
+            s for s in tela_csv.selectbox if s.label == "Ver a distribuição de"
+        )
     assert (
-        any("toda vazia" in c.value for c in tela.caption) is False
+        any("toda vazia" in c.value for c in tela_csv.caption) is False
     )  # voltou para "n"
     seletor.select("vazia").run()
-    assert any("toda vazia" in c.value for c in tela.caption)
+    assert any("toda vazia" in c.value for c in tela_csv.caption)
 
 
-def test_classes_muito_desiguais_mostram_aviso_sobre_acuracia(tela):
+def test_classes_muito_desiguais_mostram_aviso_sobre_acuracia(tela_csv):
     linhas = [f"{i};{'raro' if i < 5 else 'comum'}" for i in range(100)]
     conteudo = "\n".join(["x;alvo", *linhas]).encode()
-    tela.radio(key="fonte").set_value("Meu CSV").run()
-    tela.file_uploader(key="arquivo").set_value(("d.csv", conteudo, "text/csv")).run()
-    assert not tela.exception
-    aviso = " ".join(w.value for w in tela.warning)
+    tela_csv.file_uploader(key="arquivo").set_value(
+        ("d.csv", conteudo, "text/csv")
+    ).run()
+    assert not tela_csv.exception
+    aviso = " ".join(w.value for w in tela_csv.warning)
     assert "Classes desiguais" in aviso
     assert '"comum" tem 95%' in aviso
     assert "acurácia engana" in aviso
@@ -486,15 +564,16 @@ def test_classes_equilibradas_nao_mostram_aviso(tela):
     assert not [w for w in tela.warning if "Classes desiguais" in w.value]
 
 
-def test_alvo_com_muitos_valores_diferentes_sugere_regressao(tela):
+def test_alvo_com_muitos_valores_diferentes_sugere_regressao(tela_csv):
     linhas = [f"{i};{i}" for i in range(60)]
     conteudo = "\n".join(["x;alvo", *linhas]).encode()
-    tela.radio(key="fonte").set_value("Meu CSV").run()
-    tela.file_uploader(key="arquivo").set_value(("m.csv", conteudo, "text/csv")).run()
-    classificacao = next(r for r in tela.radio if r.label == "Tipo de problema")
+    tela_csv.file_uploader(key="arquivo").set_value(
+        ("m.csv", conteudo, "text/csv")
+    ).run()
+    classificacao = next(r for r in tela_csv.radio if r.label == "Tipo de problema")
     classificacao.set_value("Classificação").run()
-    assert not tela.exception
-    assert any("60 valores diferentes" in w.value for w in tela.warning)
+    assert not tela_csv.exception
+    assert any("60 valores diferentes" in w.value for w in tela_csv.warning)
 
 
 def preparar_busca(
@@ -614,19 +693,20 @@ def test_curva_some_quando_treina_de_novo(tela):
     assert "curva_aprendizado" not in tela.session_state
 
 
-def test_curva_com_erro_mostra_mensagem_e_nao_quebra(tela):
+def test_curva_com_erro_mostra_mensagem_e_nao_quebra(tela_csv):
     # Poucas linhas: o menor treino da curva fica com menos linhas que os 50 vizinhos.
     linhas = [f"{i};{'a' if i % 2 else 'b'}" for i in range(100)]
     conteudo = "\n".join(["x;alvo", *linhas]).encode()
-    tela.radio(key="fonte").set_value("Meu CSV").run()
-    tela.file_uploader(key="arquivo").set_value(("c.csv", conteudo, "text/csv")).run()
-    tela.selectbox(key="modelo").select("KNN (vizinhos mais próximos)").run()
-    tela.slider(key="KNN (vizinhos mais próximos)_vizinhos").set_value(50).run()
-    tela.button(key="treinar").click().run()
-    assert not tela.exception
-    tela.button(key="curva").click().run()
-    assert not tela.exception
-    assert any("vizinhos" in e.value for e in tela.error)
+    tela_csv.file_uploader(key="arquivo").set_value(
+        ("c.csv", conteudo, "text/csv")
+    ).run()
+    tela_csv.selectbox(key="modelo").select("KNN (vizinhos mais próximos)").run()
+    tela_csv.slider(key="KNN (vizinhos mais próximos)_vizinhos").set_value(50).run()
+    tela_csv.button(key="treinar").click().run()
+    assert not tela_csv.exception
+    tela_csv.button(key="curva").click().run()
+    assert not tela_csv.exception
+    assert any("vizinhos" in e.value for e in tela_csv.error)
 
 
 def test_o_exemplo_mostra_uma_descricao_curta(tela):
@@ -991,19 +1071,22 @@ def test_nao_deixa_salvar_modelo_de_um_experimento_ja_apagado(tela):
     assert modelos_salvos.numeros_salvos() == set()
 
 
-def test_coluna_que_copia_o_alvo_fica_de_fora_e_aviso_aparece_se_for_escolhida(tela):
+def test_coluna_que_copia_o_alvo_fica_de_fora_e_aviso_aparece_se_for_escolhida(
+    tela_csv,
+):
     linhas = [f"{i};{i % 5};{(i % 5) * 10}" for i in range(40)]
     conteudo = "\n".join(["numero;nota;nota_x10", *linhas]).encode("utf-8")
-    tela.radio(key="fonte").set_value("Meu CSV").run()
-    tela.file_uploader(key="arquivo").set_value(("n.csv", conteudo, "text/csv")).run()
-    escolha = next(s for s in tela.selectbox if s.label.startswith("Alvo"))
+    tela_csv.file_uploader(key="arquivo").set_value(
+        ("n.csv", conteudo, "text/csv")
+    ).run()
+    escolha = next(s for s in tela_csv.selectbox if s.label.startswith("Alvo"))
     escolha.select("nota").run()
-    colunas = next(m for m in tela.multiselect if m.label.startswith("Colunas"))
+    colunas = next(m for m in tela_csv.multiselect if m.label.startswith("Colunas"))
     assert colunas.value == ["numero"]
-    assert any("Deixadas de fora" in c.value for c in tela.caption)
-    assert not any("parece(m) uma cópia" in w.value for w in tela.warning)
+    assert any("Deixadas de fora" in c.value for c in tela_csv.caption)
+    assert not any("parece(m) uma cópia" in w.value for w in tela_csv.warning)
     colunas.set_value(["numero", "nota_x10"]).run()
-    assert any("parece(m) uma cópia" in w.value for w in tela.warning)
+    assert any("parece(m) uma cópia" in w.value for w in tela_csv.warning)
 
 
 def test_repetir_experimento_antigo_de_exemplo_aceita_o_nome_alvo_antigo(tela):

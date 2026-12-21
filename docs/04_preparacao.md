@@ -1,6 +1,6 @@
 # Preparação dos dados
 
-Antes de chegar ao modelo, os dados passam por três tratamentos: números vazios, escala dos números e textos. Você escolhe cada um em **Preparação dos dados** (passo 3 da página Treinar).
+Antes de chegar ao modelo, os dados passam por três tratamentos: números vazios, escala dos números e textos. Você escolhe cada um em **Preparação dos dados** (passo 3 das páginas Exemplos e Meu CSV).
 
 A preparação aprende só com os dados de **treino**. O teste é tratado com as regras aprendidas no treino, como aconteceria com dados novos. Isso evita vazamento.
 
