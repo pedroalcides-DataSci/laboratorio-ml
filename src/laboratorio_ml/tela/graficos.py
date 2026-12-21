@@ -63,7 +63,7 @@ def criar_grafico_importancia(
         alt.Chart(tabela)
         .mark_bar(cornerRadiusEnd=4)
         .encode(
-            x=alt.X("Importância:Q"),
+            x=alt.X("Importância:Q", title="Importância"),
             color=alt.Color(
                 "Importância:Q",
                 scale=alt.Scale(range=[cores["fraco"], cores["forte"]]),
@@ -82,7 +82,8 @@ def criar_grafico_importancia(
     traco = (
         alt.Chart(tabela)
         .mark_rule(color=cores["texto"], strokeWidth=1.5)
-        .encode(x="Inicio:Q", x2="Fim:Q", y=y)
+        # Sem o título aqui, o eixo junta os nomes das três colunas.
+        .encode(x=alt.X("Inicio:Q", title="Importância"), x2="Fim:Q", y=y)
     )
     return alt.layer(barras, traco).properties(height=alt.Step(26))
 

@@ -531,17 +531,17 @@ def _avisar_colunas_suspeitas(
         (
             dados.achar_colunas_copia_do_alvo(tabela, alvo, todas),
             AVISO_COPIA_DO_ALVO,
-            "parecerem cópia do alvo (evita vazamento)",
+            "parecem cópia do alvo (evita vazamento)",
         ),
         (
             dados.achar_colunas_com_vazio_suspeito(tabela, alvo, todas),
             AVISO_VAZIO_QUE_ENTREGA,
-            "o vazio delas revelar o alvo (evita vazamento)",
+            "o vazio delas revela o alvo (evita vazamento)",
         ),
         (
             dados.achar_colunas_identificador(tabela, todas),
             AVISO_IDENTIFICADOR,
-            "parecerem um número de identificação",
+            "parecem um número de identificação",
         ),
     ]
     for achadas, aviso, motivo in suspeitas:
@@ -550,7 +550,7 @@ def _avisar_colunas_suspeitas(
             st.warning(f"Cuidado: {', '.join(usadas)} {aviso.format(alvo=alvo)}")
         fora = [nome for nome in achadas if nome not in colunas]
         if fora:
-            st.caption(f"Deixadas de fora por {motivo}: {', '.join(fora)}.")
+            st.caption(f"Deixadas de fora porque {motivo}: {', '.join(fora)}.")
 
 
 def _avisar_linhas_repetidas(tabela: pd.DataFrame) -> None:

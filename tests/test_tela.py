@@ -1157,7 +1157,9 @@ def test_coluna_que_copia_o_alvo_fica_de_fora_e_aviso_aparece_se_for_escolhida(
     escolha.select("nota").run()
     colunas = next(m for m in tela_csv.multiselect if m.label.startswith("Colunas"))
     assert colunas.value == ["numero"]
-    assert any("Deixadas de fora" in c.value for c in tela_csv.caption)
+    assert any(
+        "Deixadas de fora porque parecem cópia" in c.value for c in tela_csv.caption
+    )
     assert not any("parece(m) uma cópia" in w.value for w in tela_csv.warning)
     colunas.set_value(["numero", "nota_x10"]).run()
     assert any("parece(m) uma cópia" in w.value for w in tela_csv.warning)
@@ -1249,7 +1251,8 @@ def test_identificador_fica_de_fora_e_aviso_aparece_se_for_escolhido(tela_csv):
     colunas = _enviar_csv(tela_csv, "id;medida;classe", linhas)
     assert colunas.value == ["medida"]
     assert any(
-        "parecerem um número de identificação: id" in c.value for c in tela_csv.caption
+        "porque parecem um número de identificação: id" in c.value
+        for c in tela_csv.caption
     )
     colunas.set_value(["id", "medida"]).run()
     assert any("número de identificação" in w.value for w in tela_csv.warning)
