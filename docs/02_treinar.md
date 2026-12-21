@@ -13,11 +13,11 @@ A página **Treinar** tem três passos (Dados, O que prever, Modelo), o botão d
 
 | Exemplo | Tipo | Para que serve |
 |---|---|---|
-| Iris (espécies de flores) | Classificação | O exemplo clássico e fácil: 3 classes iguais. |
-| Wine (tipos de vinho) | Classificação | Números em escalas muito diferentes. Bom para ver o efeito de padronizar. |
-| Demanda alta ou baixa (dias de uma loja) | Classificação | Tem uma coluna de texto e números vazios. Bom para treinar a preparação dos dados. |
+| Demanda alta ou baixa (dias de uma loja) | Classificação | Um bom primeiro treino: tem uma coluna de texto e números vazios, para treinar a preparação dos dados. |
+| Falha de máquinas (sensores de uma fábrica) | Classificação | 3 classes (normal, superaquecimento, desgaste), com as falhas raras. Alguns sensores não respondem, e `rpm` e `umidade_pct` não influenciam nada. Bom para ver o ranking de importância. |
+| Calote no crédito (pedidos de empréstimo) | Classificação | Só 10% dão calote: a acurácia engana, então olhe o Recall e o F1. Tem textos e campos em branco. |
+| Preço de imóveis (anúncios de venda) | Regressão | O bairro e a área mandam. Números em escalas muito diferentes (área, metrô, preço) e casas sem andar. Bom para ver o efeito de padronizar. |
 | Demanda de sorvete (vendas por dia) | Regressão | Dias fortes variam mais que dias fracos. |
-| Inventados (make_friedman1) | Regressão | Só as 5 primeiras colunas importam. Bom para ver o ranking de importância achá-las. |
 
 ### Explorar os dados
 

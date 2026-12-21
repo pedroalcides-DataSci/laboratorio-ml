@@ -12,7 +12,7 @@ A tela abre no navegador. Para fechar, aperte `Ctrl+C` no terminal.
 
 ## O que dá para fazer
 
-- **Treinar:** escolha dados de exemplo (Iris, Wine, duas bases inventadas de demanda e uma de dados sintéticos; cada uma vem com uma descrição curta) ou envie um CSV, ajuste os parâmetros e veja as notas no treino e no teste.
+- **Treinar:** escolha dados de exemplo (cinco bases inventadas, com defeitos de dados reais: demanda de uma loja, falha de máquinas, calote no crédito, preço de imóveis e demanda de sorvete; cada uma vem com uma descrição curta) ou envie um CSV, ajuste os parâmetros e veja as notas no treino e no teste.
   - **Chute:** todo treino também treina um modelo "bobo" (a classe mais comum, ou a média) e mostra a diferença. Se o seu modelo não passa dele, ainda não aprendeu nada.
   - **Validação cruzada:** marque a caixa para treinar várias vezes com divisões diferentes e ver a nota como média ± variação. É mais lento, mas mais confiável com poucos dados.
   - **Explorar os dados:** antes de treinar, veja o resumo de cada coluna (tipo, vazios, mínimo e máximo), o gráfico de uma coluna e quais colunas andam juntas (correlação). Com classificação, o app avisa se as classes são muito desiguais (nesse caso a acurácia engana, olhe o F1).
@@ -23,7 +23,7 @@ A tela abre no navegador. Para fechar, aperte `Ctrl+C` no terminal.
   - **Curva de aprendizado:** depois de um treino, o botão "Calcular curva de aprendizado" mostra a nota com 20%, 40%... 100% dos dados. Serve para saber se o modelo decorou os exemplos ou se mais dados ajudariam. É lenta, por isso só calcula quando você pedir.
   - **Documentação:** a página **Documentação** do menu explica como usar cada ferramenta, o que cada parâmetro faz, as boas práticas e o formato dos dados de cada tela. Os textos ficam em `docs/` (um arquivo `.md` por aba).
   - **Sem vazamento:** o alvo nunca entra nas colunas do treino. Colunas que parecem uma cópia dele (quase a mesma coisa em outra forma, como `nota` e `nota_x10`) ficam de fora por padrão, e aparece um aviso se você as escolher.
-  - **Nome da coluna a prever nos exemplos:** cada exemplo tem uma última coluna com nome próprio (`especie`, `tipo_de_vinho`, `demanda`, `vendas`, `resposta`), e não mais uma coluna chamada `alvo`, que parecia uma variável comum. Experimentos antigos que citam `alvo` continuam abrindo e podem ser repetidos.
+  - **Nome da coluna a prever nos exemplos:** cada exemplo tem uma última coluna com nome próprio (`demanda`, `situacao`, `pagamento`, `preco_mil`, `vendas`), e não mais uma coluna chamada `alvo`, que parecia uma variável comum. Experimentos antigos que citam `alvo` continuam abrindo e podem ser repetidos.
   - **Salvar e usar o modelo:** no resultado de um treino, "Salvar este modelo" guarda o modelo em `dados/processados/modelos/`. Na página **Prever** você escolhe um modelo salvo, envia um CSV novo com as mesmas colunas e baixa o CSV com a coluna `previsao`. O app só abre modelos que ele mesmo salvou, nunca um arquivo de modelo enviado por alguém, porque esses arquivos podem executar código.
 - **Histórico:** veja todos os treinos já feitos, com notas e parâmetros. Eles ficam em `dados/processados/historico.db`, só no seu computador.
   - **Filtro "Busca":** mostra só os treinos únicos ou só as tentativas de uma busca.

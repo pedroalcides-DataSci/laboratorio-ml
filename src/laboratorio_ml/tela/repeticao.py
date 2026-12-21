@@ -4,7 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from laboratorio_ml import config
-from laboratorio_ml.motor import dados, modelos, preparacao
+from laboratorio_ml.motor import dados, exemplos, modelos, preparacao
 from laboratorio_ml.tela.controles import FONTE_CSV, FONTE_EXEMPLO, MODO_UM_TREINO
 
 NOVA = "repeticao_nova"  # pedido que a página Treinar ainda não viu
@@ -41,7 +41,7 @@ def combina_com_os_dados(pendente: dict, fonte_exemplo: bool, nome_dados: str) -
     Exemplo: tem de ser o mesmo exemplo. CSV: vale qualquer arquivo enviado
     (o nome pode ter mudado), e a impressão digital avisa se o conteúdo mudou.
     """
-    if pendente["dados"] in dados.EXEMPLOS:
+    if pendente["dados"] in exemplos.EXEMPLOS:
         return fonte_exemplo and nome_dados == pendente["dados"]
     return not fonte_exemplo
 
@@ -98,7 +98,7 @@ def preencher_controles_fixos(experimento: dict) -> None:
 
 def preencher_fonte_dados(experimento: dict) -> bool:
     """Escolhe exemplo ou CSV. Devolve True se os dados são um exemplo."""
-    eh_exemplo = experimento["dados"] in dados.EXEMPLOS
+    eh_exemplo = experimento["dados"] in exemplos.EXEMPLOS
     st.session_state["fonte"] = FONTE_EXEMPLO if eh_exemplo else FONTE_CSV
     if eh_exemplo:
         st.session_state["exemplo"] = experimento["dados"]
@@ -113,14 +113,14 @@ def preencher_alvo_e_colunas(
     Devolve os avisos (arquivo diferente, colunas que faltam).
     """
     avisos = []
-    nome_antigo = dados.NOME_ANTIGO_DO_ALVO in [
+    nome_antigo = exemplos.NOME_ANTIGO_DO_ALVO in [
         experimento["alvo"],
         *experimento["colunas"],
     ]
-    experimento = dados.traduzir_nome_antigo_do_alvo(experimento, tabela)
+    experimento = exemplos.traduzir_nome_antigo_do_alvo(experimento, tabela)
     codigo = dados.calcular_impressao_digital(tabela)
     # Exemplo antigo: só o nome da coluna a prever mudou, os valores são os mesmos.
-    mudou_so_o_nome = nome_antigo and experimento["dados"] in dados.EXEMPLOS
+    mudou_so_o_nome = nome_antigo and experimento["dados"] in exemplos.EXEMPLOS
     if (
         experimento["impressao_digital"]
         and codigo != experimento["impressao_digital"]

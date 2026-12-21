@@ -36,7 +36,7 @@ Quais modelos dependem da escala:
 | **KNN** | **Muito.** Uma coluna com números grandes domina as distâncias. |
 | **Linear** | **Sim.** A regularização trata todos os pesos igual, o que só é justo com colunas na mesma escala. |
 
-O padrão é **padronizar**, porque ajuda KNN e Linear e não atrapalha as árvores. Teste no Wine: o KNN melhora muito.
+O padrão é **padronizar**, porque ajuda KNN e Linear e não atrapalha as árvores. Teste no Calote: com o KNN, o F1 sobe de cerca de 0,52 para 0,66 só por padronizar.
 
 ## Textos
 

@@ -33,7 +33,7 @@ def abrir_pagina_historico():
 @pytest.mark.parametrize(
     ("exemplo", "modelo", "notas"),
     [
-        ("Iris (espécies de flores)", "Random Forest", 4),
+        ("Falha de máquinas (sensores de uma fábrica)", "Random Forest", 4),
         ("Demanda de sorvete (vendas por dia)", "XGBoost", 3),
     ],
 )
@@ -200,29 +200,33 @@ def abrir_tela_repetindo(experimento):
 
 
 def test_repetir_experimento_de_exemplo_preenche_os_controles(tela):
-    tela.selectbox(key="exemplo").select("Wine (tipos de vinho)")
+    tela.selectbox(key="exemplo").select("Calote no crédito (pedidos de empréstimo)")
     tela.selectbox(key="modelo").select("XGBoost").run()
     tela.slider(key="XGBoost_taxa_aprendizado").set_value(0.1)
     tela.slider(key="tamanho_teste").set_value(0.3)
     tela.number_input(key="semente").set_value(7)
     tela.checkbox(key="validacao").check().run()
     tela.slider(key="repeticoes").set_value(2).run()
-    tela.multiselect[0].set_value(["alcohol", "malic_acid"]).run()
+    tela.multiselect[0].set_value(["idade", "renda_mensal"]).run()
     tela.button(key="treinar").click().run()
     (original,) = historico.listar_experimentos()
 
     nova = abrir_tela_repetindo(original)
     assert not nova.exception
-    assert not nova.warning
+    # O calote tem classes desiguais de propósito: só esse aviso é esperado.
+    assert not [w for w in nova.warning if "Classes desiguais" not in w.value]
     assert "Nº 1 carregada" in nova.success[0].value
-    assert nova.selectbox(key="exemplo").value == "Wine (tipos de vinho)"
+    assert (
+        nova.selectbox(key="exemplo").value
+        == "Calote no crédito (pedidos de empréstimo)"
+    )
     assert nova.selectbox(key="modelo").value == "XGBoost"
     assert nova.slider(key="XGBoost_taxa_aprendizado").value == 0.1
     assert nova.slider(key="tamanho_teste").value == 0.3
     assert nova.number_input(key="semente").value == 7
     assert nova.checkbox(key="validacao").value is True
     assert nova.slider(key="repeticoes").value == 2
-    assert nova.multiselect[0].value == ["alcohol", "malic_acid"]
+    assert nova.multiselect[0].value == ["idade", "renda_mensal"]
 
     # Treinar de novo dá o mesmo resultado, e o pedido já foi consumido.
     nova.button(key="treinar").click().run()
@@ -443,7 +447,7 @@ def test_explorar_os_dados_mostra_resumo_distribuicao_e_correlacao(tela):
     assert not tela.exception
     resumo = tela.dataframe[1].value  # a primeira é a prévia dos dados
     assert "% vazios" in resumo.columns
-    assert len(resumo) == 5
+    assert len(resumo) == 7
     # distribuição da coluna escolhida, correlação e balanço das classes
     assert contar_graficos(tela) == 3
 
@@ -494,7 +498,7 @@ def test_alvo_com_muitos_valores_diferentes_sugere_regressao(tela):
 
 
 def preparar_busca(
-    tela, exemplo="Iris (espécies de flores)", modelo="Árvore de decisão"
+    tela, exemplo="Demanda alta ou baixa (dias de uma loja)", modelo="Árvore de decisão"
 ):
     tela.selectbox(key="exemplo").select(exemplo)
     tela.selectbox(key="modelo").select(modelo).run()
@@ -611,6 +615,11 @@ def test_curva_some_quando_treina_de_novo(tela):
 
 
 def test_curva_com_erro_mostra_mensagem_e_nao_quebra(tela):
+    # Poucas linhas: o menor treino da curva fica com menos linhas que os 50 vizinhos.
+    linhas = [f"{i};{'a' if i % 2 else 'b'}" for i in range(100)]
+    conteudo = "\n".join(["x;alvo", *linhas]).encode()
+    tela.radio(key="fonte").set_value("Meu CSV").run()
+    tela.file_uploader(key="arquivo").set_value(("c.csv", conteudo, "text/csv")).run()
     tela.selectbox(key="modelo").select("KNN (vizinhos mais próximos)").run()
     tela.slider(key="KNN (vizinhos mais próximos)_vizinhos").set_value(50).run()
     tela.button(key="treinar").click().run()
@@ -627,11 +636,11 @@ def test_o_exemplo_mostra_uma_descricao_curta(tela):
 
 
 def test_repetir_experimento_de_exemplo_aposentado_explica_e_nao_troca_de_pagina():
-    from laboratorio_ml.motor.dados import EXEMPLOS_APOSENTADOS
+    from laboratorio_ml.motor.exemplos import APOSENTADOS
 
     historico.salvar_experimento(
         {
-            "dados": EXEMPLOS_APOSENTADOS[1],
+            "dados": APOSENTADOS[1],
             "linhas": 442,
             "colunas": ["bmi"],
             "alvo": "alvo",
@@ -998,16 +1007,21 @@ def test_coluna_que_copia_o_alvo_fica_de_fora_e_aviso_aparece_se_for_escolhida(t
 
 
 def test_repetir_experimento_antigo_de_exemplo_aceita_o_nome_alvo_antigo(tela):
-    tela.selectbox(key="exemplo").select("Wine (tipos de vinho)").run()
+    tela.selectbox(key="exemplo").select(
+        "Demanda alta ou baixa (dias de uma loja)"
+    ).run()
     tela.button(key="treinar").click().run()
     (original,) = historico.listar_experimentos()
     antigo = original | {
         "alvo": "alvo",
-        "colunas": ["alcohol", "malic_acid"],
+        "colunas": ["promocao", "chuva_mm"],
         "impressao_digital": "00000000",  # o código de antes de renomear a coluna
     }
     nova = abrir_tela_repetindo(antigo)
     assert not nova.exception
     assert not nova.warning
-    assert nova.selectbox(key="alvo_Wine (tipos de vinho)").value == "tipo_de_vinho"
-    assert nova.multiselect[0].value == ["alcohol", "malic_acid"]
+    assert (
+        nova.selectbox(key="alvo_Demanda alta ou baixa (dias de uma loja)").value
+        == "demanda"
+    )
+    assert nova.multiselect[0].value == ["promocao", "chuva_mm"]

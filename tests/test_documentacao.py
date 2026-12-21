@@ -4,7 +4,15 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from laboratorio_ml import config
-from laboratorio_ml.motor import busca, dados, modelos, preparacao, treino, validacao
+from laboratorio_ml.motor import (
+    busca,
+    dados,
+    exemplos,
+    modelos,
+    preparacao,
+    treino,
+    validacao,
+)
 from laboratorio_ml.tela import pagina_documentacao
 
 
@@ -67,7 +75,7 @@ def test_toda_nota_e_todo_exemplo_estao_documentados(texto_dos_docs):
     for notas in treino.METRICAS.values():
         for nota in notas:
             assert nota in texto_dos_docs, nota
-    for exemplo in dados.EXEMPLOS:
+    for exemplo in exemplos.EXEMPLOS:
         assert exemplo in texto_dos_docs, exemplo
 
 

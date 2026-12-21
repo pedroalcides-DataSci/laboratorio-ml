@@ -16,7 +16,7 @@ def _abrir_modelo_guardado(numero: int, marca: tuple[int, int]) -> dict:
 
 
 def _rotular_modelo(experimento: dict) -> str:
-    """Texto da lista de modelos: Nº 5 · Random Forest em Iris (2026-12-20 10:30)."""
+    """Texto da lista de modelos: Nº 5 · Random Forest em Calote (2026-12-20 10:30)."""
     return (
         f"Nº {experimento['id']} · {experimento['modelo']} em {experimento['dados']} "
         f"({experimento['data_hora'][:16]})"

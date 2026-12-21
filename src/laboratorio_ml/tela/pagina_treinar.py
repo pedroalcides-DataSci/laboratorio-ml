@@ -9,6 +9,7 @@ from laboratorio_ml import config
 from laboratorio_ml.motor import (
     busca,
     dados,
+    exemplos,
     exploracao,
     historico,
     modelos,
@@ -40,9 +41,11 @@ def _escolher_dados() -> tuple[str, str, pd.DataFrame] | None:
         key="fonte",
     )
     if fonte == controles.FONTE_EXEMPLO:
-        nome = st.selectbox("Conjunto de exemplo", list(dados.EXEMPLOS), key="exemplo")
-        st.caption(dados.DESCRICOES[nome])
-        return nome, nome, dados.carregar_exemplo(nome)
+        nome = st.selectbox(
+            "Conjunto de exemplo", list(exemplos.EXEMPLOS), key="exemplo"
+        )
+        st.caption(exemplos.DESCRICOES[nome])
+        return nome, nome, exemplos.carregar_exemplo(nome)
 
     if pendente:
         mensagem = (

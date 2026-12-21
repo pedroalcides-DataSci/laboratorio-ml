@@ -75,7 +75,7 @@ Para prever uma linha, procura as linhas mais parecidas e usa a resposta delas.
 
 O número de vizinhos não pode passar do tamanho do treino. O app avisa se passar.
 
-O KNN usa distâncias. Uma coluna com números grandes (como `proline` no Wine) domina a conta. Use a escala **Padronizar** ou **De 0 a 1**.
+O KNN usa distâncias. Uma coluna com números grandes (como `renda_mensal` no Calote) domina a conta. Use a escala **Padronizar** ou **De 0 a 1**.
 
 ## Referência (chute)
 

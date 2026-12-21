@@ -6,7 +6,14 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
-from laboratorio_ml.motor import dados, historico, modelos, modelos_salvos, preparacao
+from laboratorio_ml.motor import (
+    dados,
+    exemplos,
+    historico,
+    modelos,
+    modelos_salvos,
+    preparacao,
+)
 from laboratorio_ml.tela import (
     exportacao,
     formato,
@@ -549,7 +556,7 @@ def mostrar() -> None:
     _mostrar_detalhes(experimento)
     _mostrar_anotacoes(experimento, listar_etiquetas(todos))
     if st.button("Repetir este experimento", key="repetir", icon=":material/replay:"):
-        if experimento["dados"] in dados.EXEMPLOS_APOSENTADOS:
+        if experimento["dados"] in exemplos.APOSENTADOS:
             st.error(
                 f'Os dados "{experimento["dados"]}" saíram dos exemplos do laboratório, '
                 "então este experimento não pode ser repetido. As notas continuam "
