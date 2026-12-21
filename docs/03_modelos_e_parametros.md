@@ -26,6 +26,8 @@ Cria muitas árvores de decisão em sorteios diferentes dos dados e tira a médi
 | **Mínimo de exemplos por folha** | Quantas linhas, no mínimo, cada ponta final da árvore precisa ter. | O modelo fica mais suave e decora menos. | O modelo pode ajustar até casos isolados e decorar. | 1 a 50 (1) |
 | **Colunas por divisão** | Quantas colunas cada pergunta da árvore considera: raiz quadrada, log2 ou todas. | "todas" deixa as árvores mais parecidas entre si e a floresta perde variedade. | "raiz quadrada" e "log2" dão mais variedade e costumam generalizar melhor. | raiz quadrada |
 
+**Treino perto de 100% é esperado.** Sem limite de profundidade, cada árvore da floresta quase decora o treino, e a nota de treino fica altíssima mesmo quando o modelo é bom. Só a nota do **teste** diz como ele vai se sair. Olhe a distância entre as duas: ela só preocupa quando o teste também cai muito.
+
 ## XGBoost
 
 Cria árvores uma depois da outra. Cada árvore nova corrige os erros das anteriores.
@@ -51,6 +53,8 @@ Uma única árvore de perguntas. É a base do Random Forest e do XGBoost.
 
 Sem limites, uma árvore acerta 100% do treino e vai mal no teste. Se a nota de treino é muito maior que a do teste, limite a profundidade.
 
+Uma árvore é **instável**: tirar ou trocar algumas linhas dos dados pode mudar as perguntas do topo e, com elas, a árvore inteira. Por isso a nota dela oscila bastante entre sorteios com poucos dados. A divisão de cada pergunta é escolhida pelo critério **gini**, que procura deixar cada lado com uma classe só (na regressão, o erro ao quadrado).
+
 ## Linear (logística ou Ridge)
 
 Encontra um peso para cada coluna e soma. Rápido e simples.
@@ -75,7 +79,9 @@ Para prever uma linha, procura as linhas mais parecidas e usa a resposta delas.
 
 O número de vizinhos não pode passar do tamanho do treino. O app avisa se passar.
 
-O KNN usa distâncias. Uma coluna com números grandes (como `renda_mensal` no Calote) domina a conta. Use a escala **Padronizar** ou **De 0 a 1**.
+O KNN usa **distâncias**, então cada coluna a mais entra na conta. Com muitas colunas (principalmente as de 0 e 1 criadas a partir de textos), todas as linhas ficam "longe" umas das outras e os vizinhos deixam de ser parecidos de verdade. Por isso o KNN pede poucas colunas. Com votos de peso igual, um número **ímpar** de vizinhos evita empate entre duas classes.
+
+Uma coluna com números grandes (como `renda_mensal` no Calote) domina a conta. Use a escala **Padronizar** ou **De 0 a 1**.
 
 ## Referência (chute)
 

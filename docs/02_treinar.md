@@ -59,6 +59,8 @@ Divide os dados em 5 partes (menos, se a classe mais rara não tiver exemplos pa
 - Desvio pequeno: o modelo é estável.
 - Desvio grande: o resultado depende muito do sorteio. Não confie em uma nota só.
 
+A validação cruzada usa **todas as linhas** (treino e teste juntos), e cada parte fica de fora uma vez. Por isso ela serve para ver **o quanto a nota é estável**, e não deve guiar a escolha de parâmetros: escolher a configuração que vai melhor nela é "olhar o gabarito". Para escolher parâmetros, use a **Busca de parâmetros**, que usa só o treino.
+
 Uma barra mostra em qual treino a validação está (por exemplo, "treino 3 de 10").
 
 ### Busca de parâmetros
@@ -85,7 +87,7 @@ Se você mudar qualquer controle depois de treinar (modelo, parâmetro, colunas,
 - **Colunas mais importantes:** quais colunas mais ajudam.
 - **Curva ROC** (classificação): qualidade da separação entre as classes.
 - **Previsões:** valores reais contra previstos.
-- **Calcular curva de aprendizado:** mede a nota com 20%, 40%, 60%, 80% e 100% dos dados de treino. É lenta, por isso só roda quando você clica. Mostra se mais dados ajudariam.
+- **Calcular curva de aprendizado:** mede a nota com 20%, 40%, 60%, 80% e 100% das linhas (a tabela inteira, como a validação cruzada). É lenta, por isso só roda quando você clica. Mostra se mais dados ajudariam.
 - **Salvar este modelo:** guarda o modelo para a página **Prever**.
 
 ## Linhas removidas

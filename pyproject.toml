@@ -1,6 +1,6 @@
 [project]
 name = "laboratorio-ml"
-version = "0.5.20"
+version = "0.5.21"
 description = "Laboratório para treinar, comparar e guardar experimentos de machine learning"
 readme = "README.md"
 authors = [

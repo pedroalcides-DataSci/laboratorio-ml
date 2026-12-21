@@ -257,6 +257,10 @@ def _mostrar_validacao(resultado: dict) -> None:
         f"({validado['dobras']} dobras × {validado['repeticoes']} sorteio(s)). "
         "Cada nota é a média ± o quanto ela varia."
     )
+    st.caption(
+        "Ela usa todas as linhas (treino e teste juntos): serve para ver o quanto a "
+        "nota é estável, e não para escolher parâmetros. Para isso, use a busca."
+    )
     notas = validado["notas_modelo"]
     for coluna, (nome, nota) in zip(st.columns(len(notas)), notas.items(), strict=True):
         diferenca = nota["media"] - validado["notas_referencia"][nome]["media"]

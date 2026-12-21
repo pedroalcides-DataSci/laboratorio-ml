@@ -74,7 +74,7 @@ O arquivo baixado tem todas as suas colunas mais:
 | Coluna nova | Quando | O que tem |
 |---|---|---|
 | `previsao` | Sempre | A categoria (classificação) ou o número (regressão). |
-| `probabilidade` | Só na classificação | A confiança do modelo na classe escolhida (0 a 1). |
+| `probabilidade` | Só na classificação | A probabilidade estimada da classe escolhida (0 a 1). Não é calibrada: 0,8 não quer dizer que o modelo acerta 80% das vezes. |
 
 Se o seu arquivo já tem uma coluna `previsao`, a nova se chama `previsao_modelo`.
 

@@ -64,10 +64,11 @@ Mostra o quanto o modelo separa as classes, em todos os limites de decisão.
 - **AUC** é a área sob a curva: 0,5 = chute, 1,0 = perfeito. Aparece na legenda.
 - Com 2 classes, há uma curva. Com mais, uma curva por classe (uma contra todas).
 - Quanto mais a curva se aproxima do canto superior esquerdo, melhor.
+- Com poucos exemplos de uma classe, a curva sobe em **degraus** grandes. Isso não é defeito: cada degrau é um exemplo, e o AUC fica pouco confiável.
 
 ## Curva de aprendizado
 
-Treina o modelo com 20%, 40%, 60%, 80% e 100% dos dados de treino e mede a nota de **treino** e de **validação** (validação cruzada).
+Treina o modelo com 20%, 40%, 60%, 80% e 100% das linhas e mede a nota de **treino** e de **validação** (validação cruzada). Ela usa **todas as linhas** do arquivo (treino e teste juntos), e não só o treino: em cada rodada, uma parte fica de fora para a validação.
 
 | O que você vê | O que significa | O que fazer |
 |---|---|---|

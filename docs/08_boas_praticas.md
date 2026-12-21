@@ -90,7 +90,7 @@ Para repetir um resultado, você precisa dos mesmos **dados**, da mesma **config
 - O arquivo novo tem as mesmas colunas, com os mesmos tipos?
 - Os dados novos se parecem com os do treino (mesma época, mesmo tipo de loja, mesma unidade)? Um modelo treinado em um tipo de dado não vale para outro.
 - Confira as primeiras previsões à mão, antes de usar todas.
-- Olhe a `probabilidade`: previsões com confiança baixa merecem revisão.
+- Olhe a `probabilidade`: previsões com probabilidade baixa merecem revisão. Ela é uma estimativa, não uma garantia: 0,8 não quer dizer que acerta 80% das vezes.
 
 ## Checklist rápido
 

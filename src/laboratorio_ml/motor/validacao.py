@@ -155,7 +155,7 @@ def calcular_curva_aprendizado(
     semente: int,
     preparacao: dict | None = None,
 ) -> pd.DataFrame:
-    """Mede a nota do modelo com 20%, 40%... 100% dos dados de treino.
+    """Mede a nota do modelo com 20%, 40%... 100% das linhas (a tabela inteira).
 
     Devolve uma linha por tamanho, com a nota no treino e na validação (média e
     desvio entre as dobras). A nota é a acurácia (classificação) ou o R² (regressão).

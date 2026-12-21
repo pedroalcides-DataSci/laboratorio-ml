@@ -6,7 +6,7 @@ A preparação aprende só com os dados de **treino**. O teste é tratado com as
 
 ## Números vazios
 
-Células vazias em colunas de números. O modelo não aceita vazios, então o app preenche.
+Células vazias em colunas de números. Alguns modelos (Linear e KNN) não aceitam vazios. O app preenche sempre, para todos os modelos serem comparados com os mesmos dados.
 
 | Opção | O que faz | Use quando |
 |---|---|---|
