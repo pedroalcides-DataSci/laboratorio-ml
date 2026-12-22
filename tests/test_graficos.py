@@ -1,8 +1,15 @@
+import colorsys
+import re
+import tomllib
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
 from laboratorio_ml.motor import exploracao
 from laboratorio_ml.tela import graficos
+
+CAMINHO_CONFIG = Path(__file__).resolve().parent.parent / ".streamlit" / "config.toml"
 
 
 def test_grafico_de_importancia_tem_um_so_nome_no_eixo():
@@ -159,11 +166,56 @@ def test_paletas_de_categorias_tem_o_mesmo_tamanho_e_nenhuma_cor_repetida():
     assert len(set(graficos.CATEGORIAS_ESCURO)) == len(graficos.CATEGORIAS_ESCURO)
 
 
-def test_cor_principal_do_app_e_roxa():
-    # O azul foi tirado do app: a cor "forte" é o roxo, e o azul só vem por último.
-    assert graficos._escolher_cores()["forte"] == "#6d28d9"
-    assert graficos.CATEGORIAS_CLARO[0] == "#6d28d9"
-    assert graficos.CATEGORIAS_ESCURO[0] == "#a78bfa"
+def test_cor_principal_do_app_e_ambar():
+    assert graficos._escolher_cores()["forte"] == "#9C4F0B"
+    assert graficos.CATEGORIAS_CLARO[0] == "#9C4F0B"
+    assert graficos.CATEGORIAS_ESCURO[0] == "#E39B3B"
+
+
+def test_as_seis_categoricas_de_cada_tema_sao_distintas_e_no_formato_hexadecimal():
+    for paleta in (graficos.CATEGORIAS_CLARO, graficos.CATEGORIAS_ESCURO):
+        assert len(paleta) == 6
+        assert len({cor.upper() for cor in paleta}) == 6
+        assert all(re.fullmatch(r"#[0-9A-Fa-f]{6}", cor) for cor in paleta)
+
+
+def _matiz_em_graus(cor: str) -> float:
+    vermelho, verde, azul = (int(cor[i : i + 2], 16) / 255 for i in (1, 3, 5))
+    return colorsys.rgb_to_hsv(vermelho, verde, azul)[0] * 360
+
+
+@pytest.mark.parametrize("escuro", [False, True])
+def test_nenhuma_cor_do_tema_e_roxa_ou_azul(monkeypatch, escuro):
+    monkeypatch.setattr(graficos, "_tema_escuro", lambda: escuro)
+    cores = graficos._escolher_cores()
+    paleta = graficos.CATEGORIAS_ESCURO if escuro else graficos.CATEGORIAS_CLARO
+    for cor in [cores["forte"], cores["fraco"], cores["acerto"], *paleta]:
+        assert not 190 <= _matiz_em_graus(cor) <= 290, cor
+    # O verde-petróleo da correlação negativa (matiz perto de 180) é permitido.
+    assert _matiz_em_graus(cores["negativo"]) < 190
+
+
+def test_limite_de_texto_da_confusao_muda_com_o_tema(monkeypatch):
+    assert graficos.LIMITE_TEXTO_CONFUSAO == {"claro": 0.80, "escuro": 0.65}
+    matriz = pd.DataFrame([[8, 2], [1, 9]], index=["a", "b"], columns=["a", "b"])
+    matriz.index.name, matriz.columns.name = "Real", "Previsto"
+    for escuro, limite in [(False, 0.80), (True, 0.65)]:
+        monkeypatch.setattr(graficos, "_tema_escuro", lambda escuro=escuro: escuro)
+        camadas = graficos.criar_grafico_confusao(matriz).to_dict()["layer"]
+        teste = camadas[-1]["encoding"]["color"]["condition"]["test"]
+        assert teste == f"(datum.Exemplos > {9 * limite})"
+
+
+def test_fundos_do_config_nao_sao_branco_nem_preto_puro():
+    with CAMINHO_CONFIG.open("rb") as arquivo:
+        config_toml = tomllib.load(arquivo)
+    assert config_toml["client"]["toolbarMode"] == "viewer"
+    for tema in ("light", "dark"):
+        for chave in ("backgroundColor", "secondaryBackgroundColor"):
+            assert config_toml["theme"][tema][chave].upper() not in {
+                "#FFFFFF",
+                "#000000",
+            }
 
 
 def _cores_do_json(trecho, chave: str) -> list[str]:
@@ -206,13 +258,14 @@ def test_o_chute_e_cinza_no_grafico_de_comparacao_e_no_da_busca():
         assert graficos._escolher_cores()["erro"] not in cores_das_marcas
 
 
-def test_correlacao_vai_de_laranja_a_roxo_sem_passar_por_rosa():
+def test_correlacao_vai_do_verde_petroleo_ao_ambar_passando_pelo_neutro():
     nomes = ["a", "b"]
     correlacao = pd.DataFrame([[1.0, -0.5], [-0.5, 1.0]], index=nomes, columns=nomes)
     especificacao = graficos.criar_grafico_correlacao(correlacao).to_dict()
     escala = especificacao["layer"][0]["encoding"]["color"]["scale"]
     assert escala["interpolate"] == "lab"
-    assert escala["range"][0] == graficos._escolher_cores()["erro"]
+    assert escala["range"][0] == graficos._escolher_cores()["negativo"]
+    assert escala["range"][1] == graficos._escolher_cores()["neutro"]
     assert escala["range"][2] == graficos._escolher_cores()["forte"]
 
 

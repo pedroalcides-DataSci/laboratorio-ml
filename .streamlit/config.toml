@@ -3,17 +3,102 @@
 address = "localhost"
 showEmailPrompt = false
 
-[client]
-# Esconde o botão "Deploy" (o app é só para este computador)
-toolbarMode = "minimal"
-
 [browser]
 # Não envia estatísticas de uso para o Streamlit
 gatherUsageStats = false
 
-# Cor principal do app (botões, opções marcadas, etiquetas): roxo, um para cada tema.
-[theme.light]
-primaryColor = "#6d28d9"
+[client]
+# "viewer" mostra o menu ⋮ (com a troca de tema Sistema/Claro/Escuro) e esconde
+# o botão "Deploy" e as opções de desenvolvedor. "minimal" escondia o menu inteiro.
+toolbarMode = "viewer"
 
+# Forma e letras (valem para os dois temas)
+[theme]
+font = "sans-serif"
+headingFont = "serif"
+codeFont = "monospace"
+baseFontSize = 15
+headingFontSizes = ["2.25rem", "1.6rem", "1.3rem", "1.1rem", "1rem", "0.9rem"]
+headingFontWeights = [700, 600, 600, 600, 600, 600]
+baseRadius = "0.4rem"
+buttonRadius = "0.4rem"
+showWidgetBorder = true
+showSidebarBorder = true
+
+# Tema claro: papel pergaminho, tinta sépia e âmbar-queimado.
+[theme.light]
+primaryColor = "#9C4F0B"
+backgroundColor = "#F6F1E7"
+secondaryBackgroundColor = "#ECE5D8"
+textColor = "#2B251E"
+borderColor = "#D3C6B0"
+dataframeBorderColor = "#DFD4C2"
+dataframeHeaderBackgroundColor = "#E9E0CF"
+linkColor = "#8A4408"
+codeBackgroundColor = "#ECE5D8"
+codeTextColor = "#6E4416"
+redColor = "#D25A2A"
+redBackgroundColor = "#F3D0C1"
+redTextColor = "#8F3110"
+orangeColor = "#B8611A"
+orangeBackgroundColor = "#F2D5B8"
+orangeTextColor = "#7E3F0E"
+yellowColor = "#9A6B00"
+yellowBackgroundColor = "#EFD99B"
+yellowTextColor = "#5C4300"
+greenColor = "#17603D"
+greenBackgroundColor = "#D2E3CF"
+greenTextColor = "#14532D"
+blueColor = "#3D6B73"
+blueBackgroundColor = "#D3E2DF"
+blueTextColor = "#24525A"
+violetColor = "#8E3B64"
+violetBackgroundColor = "#ECD2DD"
+violetTextColor = "#702A4C"
+grayColor = "#776F65"
+grayBackgroundColor = "#E3DCCF"
+grayTextColor = "#524B44"
+# Cores dos gráficos que não escolhem cor própria (hoje nenhum gráfico do app;
+# ficam para manter o padrão se um gráfico novo usar as cores do tema).
+chartCategoricalColors = ["#9C4F0B", "#901A57", "#3F945B", "#495B03", "#B54B69", "#938010"]
+chartSequentialColors = ["#F1DDBF", "#EAC8A1", "#E2B483", "#D9A066", "#C58449", "#B16A2C", "#9C4F0B", "#864309", "#713708", "#5C2C05"]
+chartDivergingColors = ["#0F4F53", "#165D61", "#1D6A6F", "#6A9392", "#BEC7BD", "#DCBFA5", "#BB7E4F", "#954B0A", "#783B08", "#5C2C05"]
+
+# Tema escuro: grafite quente (não é preto) e âmbar.
 [theme.dark]
-primaryColor = "#7c3aed"
+# Mais escuro que o âmbar dos gráficos porque o texto do botão principal é sempre
+# branco: com #E39B3B o "Treinar" ficava com 2,3:1.
+primaryColor = "#A65F08"
+backgroundColor = "#1E1B17"
+secondaryBackgroundColor = "#2A2621"
+textColor = "#ECE5D8"
+borderColor = "#433C33"
+dataframeBorderColor = "#3A342C"
+dataframeHeaderBackgroundColor = "#2E2A24"
+linkColor = "#EDB15C"
+codeBackgroundColor = "#2A2621"
+codeTextColor = "#E8C48C"
+redColor = "#FFA07A"
+redBackgroundColor = "#43271F"
+redTextColor = "#FFAD8F"
+orangeColor = "#EE9450"
+orangeBackgroundColor = "#46301F"
+orangeTextColor = "#F7B07A"
+yellowColor = "#E0B53C"
+yellowBackgroundColor = "#3F3418"
+yellowTextColor = "#F0CC6A"
+greenColor = "#3E9A66"
+greenBackgroundColor = "#1F3527"
+greenTextColor = "#8DD3A6"
+blueColor = "#7FB3B5"
+blueBackgroundColor = "#22343A"
+blueTextColor = "#9CCDD0"
+violetColor = "#D98AB0"
+violetBackgroundColor = "#3E2833"
+violetTextColor = "#EBA5C6"
+grayColor = "#9C9489"
+grayBackgroundColor = "#322E29"
+grayTextColor = "#C9C1B5"
+chartCategoricalColors = ["#E39B3B", "#DB6397", "#2A824A", "#92AA50", "#AE4564", "#8D7A11"]
+chartSequentialColors = ["#3A2A18", "#4F361A", "#64421B", "#7A4E1C", "#9C6726", "#BF8030", "#E39B3B", "#EBAD5C", "#F1BF7C", "#F6D29C"]
+chartDivergingColors = ["#A7DEDB", "#87CCC9", "#66BAB7", "#548682", "#404B45", "#594630", "#A67538", "#E6A147", "#EFB972", "#F6D29C"]

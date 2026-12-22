@@ -8,23 +8,23 @@ import streamlit as st
 
 MAXIMO_COLUNAS_NO_GRAFICO = 15
 
-# Cores para categorias (uma por classe), na ordem: roxo, âmbar, vinho, oliva,
-# grafite e azul. Cada cor tem pelo menos 3:1 de contraste com o fundo e as vizinhas
-# se distinguem mesmo com daltonismo (conferido por conta, nos dois temas). O laranja
-# fica de fora porque, no app, laranja quer dizer erro. Com mais de 6 classes as
+# Cores para categorias (uma por classe), na ordem: âmbar, framboesa, verde, oliva,
+# rosa-antigo e mostarda. Claras e escuras se alternam para separar no daltonismo
+# (conferido nos dois temas). Cada cor tem pelo menos 3:1 de contraste com o fundo.
+# Vermelho/laranja (erro) e cinza (chute) ficam de fora. Com mais de 6 classes as
 # cores se repetem (a legenda e a dica ao passar o mouse dizem qual é qual).
 CATEGORIAS_CLARO = [
-    "#6d28d9", "#d97706", "#9d174d", "#4d7c0f", "#44403c", "#0369a1",
+    "#9C4F0B", "#901A57", "#3F945B", "#495B03", "#B54B69", "#938010",
 ]  # fmt: skip
 CATEGORIAS_ESCURO = [
-    "#a78bfa", "#fbbf24", "#f472b6", "#a3c45a", "#78716c", "#56b4e9",
+    "#E39B3B", "#DB6397", "#2A824A", "#92AA50", "#AE4564", "#8D7A11",
 ]  # fmt: skip
 
 # Acima destes valores, o número dentro da célula troca para o texto "sobre_forte"
 # (positivo, negativo). Os valores são o ponto em que os dois textos têm o mesmo
 # contraste, medido em cada tema.
-LIMITE_TEXTO_CORRELACAO = {"claro": (0.78, 0.90), "escuro": (0.65, 0.88)}
-LIMITE_TEXTO_CONFUSAO = 0.85  # fração do maior valor da matriz
+LIMITE_TEXTO_CORRELACAO = {"claro": (0.77, 0.77), "escuro": (0.58, 0.60)}
+LIMITE_TEXTO_CONFUSAO = {"claro": 0.80, "escuro": 0.65}  # fração do maior valor
 
 
 def _tema_escuro() -> bool:
@@ -34,30 +34,32 @@ def _tema_escuro() -> bool:
 def _escolher_cores() -> dict[str, str]:
     """Devolve as cores que combinam com o tema claro ou escuro da tela.
 
-    forte = cor principal (roxo); fraco = começo da rampa de importância;
-    apoio = cinza das linhas de referência (o "chute"); sobre_forte = cor do texto
-    por cima de uma célula forte.
+    forte = cor principal (âmbar); negativo = verde-petróleo da correlação;
+    fraco = começo da rampa de importância; apoio = cinza das linhas de referência
+    (o "chute"); sobre_forte = cor do texto por cima de uma célula forte.
     """
     if _tema_escuro():
         return {
-            "neutro": "#2b2e38",
-            "acerto": "#1a9e7a",  # verde-azulado
-            "erro": "#e0581f",  # laranja (distingue de verde mesmo no daltonismo)
-            "fraco": "#6d4fc2",
-            "forte": "#a78bfa",
-            "texto": "#efefef",
-            "sobre_forte": "#171614",
-            "apoio": "#9c9c9c",
+            "neutro": "#34302A",
+            "acerto": "#3E9A66",  # verde
+            "erro": "#FFA07A",  # laranja-salmão (mais claro que o verde: separa no daltonismo)
+            "negativo": "#5DB6B3",  # verde-petróleo (correlação negativa)
+            "fraco": "#7A4E1C",
+            "forte": "#E39B3B",  # âmbar
+            "texto": "#ECE5D8",
+            "sobre_forte": "#1E1B17",
+            "apoio": "#9C9489",  # cinza do chute
         }
     return {
-        "neutro": "#f2f2f2",
-        "acerto": "#0b7a5c",
-        "erro": "#c2410c",
-        "fraco": "#8b5cf6",
-        "forte": "#6d28d9",
-        "texto": "#191919",
-        "sobre_forte": "#ffffff",
-        "apoio": "#666666",
+        "neutro": "#E8E1D3",
+        "acerto": "#17603D",
+        "erro": "#D25A2A",
+        "negativo": "#1F6E73",
+        "fraco": "#D9A066",
+        "forte": "#9C4F0B",
+        "texto": "#2B251E",
+        "sobre_forte": "#FBF8F2",
+        "apoio": "#776F65",
     }
 
 
@@ -179,12 +181,13 @@ def criar_grafico_confusao(matriz: pd.DataFrame) -> alt.LayerChart:
         .encode(opacity=forca)
         for resultado, chave in [("Acerto", "acerto"), ("Erro", "erro")]
     ]
-    # Nos quadros bem fortes o texto troca para a cor "sobre_forte" (branco no tema
+    # Nos quadros bem fortes o texto troca para a cor "sobre_forte" (claro no tema
     # claro, escuro no escuro), para o número continuar legível.
+    limite_texto = LIMITE_TEXTO_CONFUSAO["escuro" if _tema_escuro() else "claro"]
     numeros = base.mark_text(fontSize=15).encode(
         text="Exemplos:Q",
         color=alt.condition(
-            alt.datum.Exemplos > maximo * LIMITE_TEXTO_CONFUSAO,
+            alt.datum.Exemplos > maximo * limite_texto,
             alt.value(cores["sobre_forte"]),
             alt.value(cores["texto"]),
         ),
@@ -482,7 +485,7 @@ def criar_grafico_distribuicao(valores: pd.Series, eh_numero: bool) -> alt.Chart
 
 @_no_formato_brasileiro
 def criar_grafico_correlacao(correlacao: pd.DataFrame) -> alt.LayerChart:
-    """Mapa de cores: roxo = andam juntas, laranja = uma sobe e a outra cai."""
+    """Mapa de cores: âmbar = andam juntas, verde-petróleo = uma sobe e a outra cai."""
     cores = _escolher_cores()
     nomes = correlacao.columns.tolist()
     tabela = correlacao.stack().reset_index()
@@ -505,11 +508,11 @@ def criar_grafico_correlacao(correlacao: pd.DataFrame) -> alt.LayerChart:
     quadros = base.mark_rect().encode(
         color=alt.Color(
             "Correlação:Q",
-            # interpolate="lab": a rampa vai direto de laranja a roxo, passando pelo
-            # cinza, sem virar rosa ou magenta no meio.
+            # interpolate="lab": a rampa vai direto do verde-petróleo ao âmbar, passando
+            # pelo bege neutro, sem cores estranhas no meio.
             scale=alt.Scale(
                 domain=[-1, 0, 1],
-                range=[cores["erro"], cores["neutro"], cores["forte"]],
+                range=[cores["negativo"], cores["neutro"], cores["forte"]],
                 interpolate="lab",
             ),
             legend=alt.Legend(title="Correlação"),

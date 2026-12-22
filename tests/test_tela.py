@@ -124,6 +124,11 @@ def test_analisar_colunas_junta_os_detectores_e_a_sugestao():
     assert analise["repetidas"] == 0
 
 
+def test_barra_lateral_avisa_onde_trocar_o_tema(tela):
+    legendas = [legenda.value for legenda in tela.sidebar.caption]
+    assert any("Tema claro ou escuro" in legenda for legenda in legendas)
+
+
 def test_menu_tem_as_paginas_de_exemplos_e_de_csv_antes_do_historico():
     def pagina():
         import streamlit as st

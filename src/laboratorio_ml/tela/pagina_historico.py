@@ -22,9 +22,9 @@ from laboratorio_ml.tela import (
     repeticao,
 )
 
-# Destaque das linhas que diferem na comparação: o roxo do app, bem transparente.
-COR_DESTAQUE_CLARO = "rgba(109, 40, 217, 0.15)"
-COR_DESTAQUE_ESCURO = "rgba(167, 139, 250, 0.20)"
+# Destaque das linhas que diferem na comparação: o âmbar do app, transparente.
+COR_DESTAQUE_CLARO = "rgba(156, 79, 11, 0.24)"
+COR_DESTAQUE_ESCURO = "rgba(227, 155, 59, 0.24)"
 
 ORIGEM_TESTE = "Teste"
 ORIGEM_VALIDACAO = "Validação cruzada"
@@ -417,7 +417,7 @@ def montar_dados_comparacao(
 
 
 def _destacar_linhas_diferentes(tabela: pd.DataFrame):
-    """Pinta de roxo claro as linhas em que os experimentos diferem."""
+    """Pinta de âmbar claro as linhas em que os experimentos diferem."""
     diferentes = encontrar_linhas_diferentes(tabela)
     cor_do_destaque = (
         COR_DESTAQUE_ESCURO if st.context.theme.type == "dark" else COR_DESTAQUE_CLARO
@@ -469,7 +469,7 @@ def _mostrar_comparacao(experimentos: list[dict]) -> None:
                 "nota varia na validação cruzada. Em MAE e RMSE, menor é melhor."
             )
 
-    st.markdown("**Escolhas lado a lado** (linhas em roxo = diferem)")
+    st.markdown("**Escolhas lado a lado** (linhas em âmbar = diferem)")
     tabela = montar_tabela_comparacao(experimentos)
     st.dataframe(
         _destacar_linhas_diferentes(tabela),

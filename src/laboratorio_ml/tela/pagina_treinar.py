@@ -489,8 +489,8 @@ def _mostrar_exploracao(identificacao: str, tabela: pd.DataFrame) -> None:
             return
         st.altair_chart(graficos.criar_grafico_correlacao(correlacao))
         st.caption(
-            "Perto de 1 (roxo): as duas colunas sobem juntas. Perto de -1 (laranja): "
-            "uma sobe quando a outra cai. Perto de 0: sem relação em linha reta. "
+            "Perto de 1 (âmbar): as duas colunas sobem juntas. Perto de -1 "
+            "(verde-petróleo): uma sobe quando a outra cai. Perto de 0: sem relação em linha reta. "
             "Correlação não prova que uma coluna causa a outra."
         )
 
