@@ -1,5 +1,7 @@
 """Gráficos dos resultados, feitos com o Altair (já vem com o Streamlit)."""
 
+import functools
+
 import altair as alt
 import pandas as pd
 import streamlit as st
@@ -48,6 +50,33 @@ def _eixo_com_todos_os_nomes(**opcoes) -> alt.Axis:
     return alt.Axis(labelOverlap=False, **opcoes)
 
 
+# Números no jeito brasileiro: 1.000,5 (e não 1,000.5).
+FORMATO_NUMEROS = {
+    "decimal": ",",
+    "thousands": ".",
+    "grouping": [3],
+    "currency": ["R$ ", ""],
+}
+FOLGA_DIREITA = 20  # pixels: sem ela, o último número do eixo encosta na borda
+
+
+def _no_formato_brasileiro(criar_grafico):
+    """Decorador: números com vírgula decimal e uma folga na borda direita.
+
+    Vale para todo `criar_grafico_*`, e assim um gráfico novo não esquece disso.
+    """
+
+    @functools.wraps(criar_grafico)
+    def criar_grafico_formatado(*argumentos, **opcoes):
+        grafico = criar_grafico(*argumentos, **opcoes)
+        return grafico.configure(locale={"number": FORMATO_NUMEROS}).properties(
+            padding={"right": FOLGA_DIREITA}
+        )
+
+    return criar_grafico_formatado
+
+
+@_no_formato_brasileiro
 def criar_grafico_importancia(
     importancia: pd.Series, desvio: pd.Series | None = None
 ) -> alt.LayerChart | alt.Chart:
@@ -99,6 +128,7 @@ def criar_grafico_importancia(
     return alt.layer(barras, traco).properties(height=alt.Step(26))
 
 
+@_no_formato_brasileiro
 def criar_grafico_confusao(matriz: pd.DataFrame) -> alt.LayerChart:
     """Quadro de acertos (verde) e erros (laranja): cor forte = mais exemplos."""
     cores = _escolher_cores()
@@ -147,6 +177,7 @@ def calcular_limites_previsoes(previsoes: pd.DataFrame) -> list[float]:
     return [float(valores.min().min()), float(valores.max().max())]
 
 
+@_no_formato_brasileiro
 def criar_grafico_previsoes(previsoes: pd.DataFrame) -> alt.LayerChart:
     """Pontos de real × previsto. Na linha tracejada, a previsão seria perfeita.
 
@@ -182,6 +213,7 @@ def criar_grafico_previsoes(previsoes: pd.DataFrame) -> alt.LayerChart:
     return (linha + pontos).properties(height=380)
 
 
+@_no_formato_brasileiro
 def criar_grafico_comparacao(
     comparacao: pd.DataFrame, nome_nota: str
 ) -> alt.LayerChart:
@@ -220,6 +252,7 @@ def criar_grafico_comparacao(
     return (barras + variacao + chute).properties(height=alt.Step(36))
 
 
+@_no_formato_brasileiro
 def criar_grafico_busca(
     tentativas: pd.DataFrame,
     nome_parametro: str,
@@ -264,6 +297,7 @@ def criar_grafico_busca(
     return (referencia + pontos + linha).properties(height=240)
 
 
+@_no_formato_brasileiro
 def criar_grafico_curva_aprendizado(
     curva: pd.DataFrame, nome_medida: str
 ) -> alt.LayerChart:
@@ -333,6 +367,7 @@ def criar_grafico_curva_aprendizado(
     )
 
 
+@_no_formato_brasileiro
 def criar_grafico_roc(curva: pd.DataFrame) -> alt.LayerChart:
     """Uma linha por classe. Quanto mais perto do canto de cima à esquerda, melhor."""
     cores = _escolher_cores()
@@ -384,6 +419,7 @@ def criar_grafico_roc(curva: pd.DataFrame) -> alt.LayerChart:
     return (diagonal + linhas).properties(height=380)
 
 
+@_no_formato_brasileiro
 def criar_grafico_distribuicao(valores: pd.Series, eh_numero: bool) -> alt.Chart:
     """Histograma para números, ou barras com os valores mais comuns para textos."""
     cores = _escolher_cores()
@@ -422,6 +458,7 @@ def criar_grafico_distribuicao(valores: pd.Series, eh_numero: bool) -> alt.Chart
     )
 
 
+@_no_formato_brasileiro
 def criar_grafico_correlacao(correlacao: pd.DataFrame) -> alt.LayerChart:
     """Mapa de cores: azul = andam juntas, laranja = uma sobe e a outra cai."""
     cores = _escolher_cores()
@@ -469,6 +506,7 @@ def criar_grafico_correlacao(correlacao: pd.DataFrame) -> alt.LayerChart:
     return alt.layer(*camadas).properties(height=alt.Step(34))
 
 
+@_no_formato_brasileiro
 def criar_grafico_classes(contagem: pd.DataFrame) -> alt.Chart:
     """Barras com a quantidade de exemplos de cada classe."""
     cores = _escolher_cores()

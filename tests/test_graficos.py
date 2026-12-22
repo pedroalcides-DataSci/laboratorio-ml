@@ -85,3 +85,50 @@ def test_correlacao_garante_altura_para_cada_linha():
     correlacao = pd.DataFrame(0.0, index=nomes, columns=nomes)
     altura = graficos.criar_grafico_correlacao(correlacao).to_dict()["height"]
     assert altura == {"step": 34}
+
+
+def _montar_graficos_de_numeros() -> dict[str, object]:
+    previsoes = pd.DataFrame({"Real": [1.0, 2.0, 3.0], "Previsto": [1.1, 1.9, 3.2]})
+    curva = pd.DataFrame(
+        {
+            "Exemplos de treino": [100, 200],
+            "Treino": [0.9, 0.92],
+            "Treino (desvio)": [0.01, 0.01],
+            "Validação": [0.8, 0.85],
+            "Validação (desvio)": [0.02, 0.02],
+        }
+    )
+    roc = pd.DataFrame(
+        {
+            "Classe": ["a", "a", "a"],
+            "AUC": [0.9, 0.9, 0.9],
+            "Falsos positivos": [0.0, 0.5, 1.0],
+            "Verdadeiros positivos": [0.0, 0.8, 1.0],
+        }
+    )
+    tentativas = pd.DataFrame({"Valor": [1, 5, 10], "Nota": [0.5, 0.6, 0.55]})
+    numeros = pd.Series([1.0, 2.5, 3.0], name="idade")
+    return {
+        "previsões": graficos.criar_grafico_previsoes(previsoes),
+        "curva de aprendizado": graficos.criar_grafico_curva_aprendizado(curva, "F1"),
+        "ROC": graficos.criar_grafico_roc(roc),
+        "busca com números": graficos.criar_grafico_busca(
+            tentativas, "profundidade", "F1", 0.5, True
+        ),
+        "distribuição de números": graficos.criar_grafico_distribuicao(
+            numeros, eh_numero=True
+        ),
+    }
+
+
+def _montar_todos_os_graficos() -> dict[str, object]:
+    return {**_montar_graficos_de_categorias(), **_montar_graficos_de_numeros()}
+
+
+@pytest.mark.parametrize("nome", list(_montar_todos_os_graficos()))
+def test_todos_os_graficos_usam_virgula_decimal_e_tem_folga_na_direita(nome):
+    # Sem isto os eixos mostravam "0.5" e "1,000", e o último número era cortado.
+    especificacao = _montar_todos_os_graficos()[nome].to_dict()
+    assert especificacao["config"]["locale"]["number"]["decimal"] == ","
+    assert especificacao["config"]["locale"]["number"]["thousands"] == "."
+    assert especificacao["padding"]["right"] > 0
