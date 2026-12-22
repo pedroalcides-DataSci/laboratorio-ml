@@ -33,7 +33,7 @@ Escolha o **Número do experimento** para ver a configuração completa, as colu
 - **Repetir este experimento:** volta à página de treino com tudo preenchido: **Exemplos** se os dados eram um exemplo, **Meu CSV** se eram um arquivo. Com um exemplo, o treino é igual. Com um CSV, o app pede que você envie o mesmo arquivo de novo (ele não guarda seus arquivos) e avisa se a impressão digital for diferente.
 - **Apagar:** pede confirmação e diz o que será perdido: notas, parâmetros, anotação e etiquetas. **Não dá para desfazer.** Apaga também o modelo salvo desse experimento. Para apagar vários de uma vez, marque as linhas na tabela (caixinha à esquerda, em qualquer ordem) e use **Apagar marcados**: o aviso lista todos os que serão apagados.
 
-Experimentos que usam exemplos que já saíram do laboratório (Breast cancer e Diabetes) continuam na lista, mas não podem ser repetidos.
+Experimentos que usam exemplos que já saíram do laboratório (por exemplo, Breast cancer, Diabetes, Iris e Wine) continuam na lista, mas não podem ser repetidos.
 
 ### Backup do histórico
 
