@@ -188,9 +188,11 @@ def montar_csv(experimentos: list[dict]) -> bytes:
 
 def montar_configuracao(experimento: dict) -> dict[str, str]:
     """Os parâmetros e as escolhas de um experimento, com rótulos prontos para mostrar."""
-    regras = modelos.PARAMETROS[experimento["modelo"]]
+    # Um backup de outra versão pode trazer modelo ou parâmetro que esta não conhece:
+    # nesse caso mostra o nome e o valor guardados, em vez de quebrar a página.
+    regras = modelos.PARAMETROS.get(experimento["modelo"], {})
     configuracao = {
-        regras[nome]["rotulo"]: valor
+        regras.get(nome, {}).get("rotulo", nome): valor
         for nome, valor in experimento["parametros"].items()
     }
     for campo, valor in experimento["preparacao"].items():

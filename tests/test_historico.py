@@ -163,6 +163,27 @@ def test_configuracao_com_escolha_de_preparacao_desconhecida_nao_quebra():
     assert pagina_historico.montar_configuracao(salvo)["campo_antigo"] == "algo"
 
 
+def test_backup_com_modelo_desconhecido_nao_quebra_a_configuracao_nem_a_comparacao():
+    historico.salvar_experimento(
+        EXPERIMENTO | {"modelo": "SVM (versão futura)", "parametros": {"kernel": "rbf"}}
+    )
+    historico.salvar_experimento(EXPERIMENTO)
+    experimentos = historico.listar_experimentos()
+    desconhecido = next(e for e in experimentos if e["modelo"].startswith("SVM"))
+    assert pagina_historico.montar_configuracao(desconhecido)["kernel"] == "rbf"
+    tabela = pagina_historico.montar_tabela_comparacao(experimentos)
+    assert list(tabela.columns) == [f"Nº {e['id']}" for e in experimentos]
+
+
+def test_backup_com_parametro_desconhecido_mostra_o_nome_guardado():
+    parametros = EXPERIMENTO["parametros"] | {"criterio": "gini"}
+    historico.salvar_experimento(EXPERIMENTO | {"parametros": parametros})
+    (salvo,) = historico.listar_experimentos()
+    configuracao = pagina_historico.montar_configuracao(salvo)
+    assert configuracao["criterio"] == "gini"
+    assert configuracao["Número de árvores"] == "100"
+
+
 def test_treino_unico_fica_sem_busca_e_cada_busca_ganha_um_numero():
     historico.salvar_experimento(EXPERIMENTO)
     assert historico.proximo_grupo_busca() == 1
