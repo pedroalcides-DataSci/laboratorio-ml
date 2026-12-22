@@ -407,7 +407,8 @@ def criar_grafico_roc(curva: pd.DataFrame) -> alt.LayerChart:
                 sort=ordem,
                 scale=alt.Scale(domain=ordem, range=paleta),
                 # Uma curva por linha: em duas colunas a legenda era cortada.
-                legend=alt.Legend(title=None, orient="bottom", columns=1),
+                # labelLimit=0: sem limite, senão "(AUC 0,925)" era cortado com "…".
+                legend=alt.Legend(title=None, orient="bottom", columns=1, labelLimit=0),
             ),
             tooltip=[
                 "Curva:N",

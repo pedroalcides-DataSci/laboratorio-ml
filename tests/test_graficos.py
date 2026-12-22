@@ -132,3 +132,22 @@ def test_todos_os_graficos_usam_virgula_decimal_e_tem_folga_na_direita(nome):
     assert especificacao["config"]["locale"]["number"]["decimal"] == ","
     assert especificacao["config"]["locale"]["number"]["thousands"] == "."
     assert especificacao["padding"]["right"] > 0
+
+
+def test_legenda_da_roc_nao_corta_o_nome_da_curva():
+    roc = pd.DataFrame(
+        {
+            "Classe": ["superaquecimento"] * 3,
+            "AUC": [0.851] * 3,
+            "Falsos positivos": [0.0, 0.5, 1.0],
+            "Verdadeiros positivos": [0.0, 0.8, 1.0],
+        }
+    )
+    camadas = graficos.criar_grafico_roc(roc).to_dict()["layer"]
+    legendas = [
+        camada["encoding"]["color"]["legend"]
+        for camada in camadas
+        if "legend" in camada["encoding"].get("color", {})
+    ]
+    assert legendas
+    assert all(legenda["labelLimit"] == 0 for legenda in legendas)
