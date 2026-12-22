@@ -217,6 +217,7 @@ def _treinar_e_salvar(
     st.session_state["base_curva"] = (tabela, escolhas)
     resultado["numero"] = numero
     resultado["nome_dados"] = nome_dados
+    resultado["alvo"] = escolhas["alvo"]
     st.session_state.pop("curva_aprendizado", None)
     st.session_state["titulo_resultado"] = (
         f"Experimento {numero}: {escolhas['modelo']} em {nome_dados}"
@@ -313,7 +314,9 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
             detalhes = resultado["previsoes"]
             st.markdown("**Real × previsto (dados de teste)**")
             st.caption("Verde = previsão perto do real, laranja = longe.")
-            st.altair_chart(graficos.criar_grafico_previsoes(detalhes))
+            st.altair_chart(
+                graficos.criar_grafico_previsoes(detalhes, resultado.get("alvo"))
+            )
     with direita:
         st.markdown("**Colunas mais importantes para o modelo**")
         st.caption(

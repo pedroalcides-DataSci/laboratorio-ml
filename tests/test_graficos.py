@@ -123,6 +123,27 @@ def test_distribuicao_de_textos_comuns_continua_por_quantidade():
     assert _valores_da_distribuicao(textos) == ["sol", "chuva", "segunda"]
 
 
+def _titulos_dos_eixos(nome_alvo: str | None) -> dict[str, set]:
+    previsoes = pd.DataFrame({"Real": [1.0, 2.0, 3.0], "Previsto": [1.1, 1.9, 3.2]})
+    camadas = graficos.criar_grafico_previsoes(previsoes, nome_alvo).to_dict()["layer"]
+    return {
+        lado: {camada["encoding"][lado]["title"] for camada in camadas}
+        for lado in ("x", "y")
+    }
+
+
+def test_real_x_previsto_mostra_o_nome_do_alvo_nos_dois_eixos():
+    # As duas camadas têm o mesmo título; com títulos diferentes o eixo os juntaria.
+    assert _titulos_dos_eixos("preco_mil") == {
+        "x": {"Real (preco_mil)"},
+        "y": {"Previsto (preco_mil)"},
+    }
+
+
+def test_real_x_previsto_sem_nome_do_alvo_continua_com_titulos_simples():
+    assert _titulos_dos_eixos(None) == {"x": {"Real"}, "y": {"Previsto"}}
+
+
 def test_correlacao_garante_altura_para_cada_linha():
     nomes = [f"coluna_{numero}" for numero in range(12)]
     correlacao = pd.DataFrame(0.0, index=nomes, columns=nomes)

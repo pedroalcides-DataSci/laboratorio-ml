@@ -1,3 +1,4 @@
+import json
 import os
 from types import SimpleNamespace
 
@@ -564,6 +565,21 @@ def test_classificacao_mostra_tres_graficos_novos_e_regressao_so_dois(tela):
     assert not tela.exception
     # Regressão: distribuição e correlação (exploração) + real × previsto e importância.
     assert contar_graficos(tela) == 4
+
+
+def test_regressao_mostra_o_nome_do_alvo_nos_eixos_do_real_x_previsto(tela):
+    tela.selectbox(key="exemplo").select("Demanda de sorvete (vendas por dia)").run()
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    alvo = tela.session_state["resultado"]["alvo"]
+    graficos_da_tela = [json.loads(g.proto.spec) for g in tela.get("vega_lite_chart")]
+    titulos = {
+        camada["encoding"]["x"].get("title")
+        for grafico in graficos_da_tela
+        for camada in grafico.get("layer", [])
+        if "x" in camada.get("encoding", {})
+    }
+    assert f"Real ({alvo})" in titulos
 
 
 def test_chute_nao_mostra_grafico_de_importancia_mas_mostra_a_curva_roc(tela):

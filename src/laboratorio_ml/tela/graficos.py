@@ -221,26 +221,35 @@ def calcular_limites_previsoes(previsoes: pd.DataFrame) -> list[float]:
 
 
 @_no_formato_brasileiro
-def criar_grafico_previsoes(previsoes: pd.DataFrame) -> alt.LayerChart:
+def criar_grafico_previsoes(
+    previsoes: pd.DataFrame, nome_alvo: str | None = None
+) -> alt.LayerChart:
     """Pontos de real × previsto. Na linha tracejada, a previsão seria perfeita.
 
     A cor mostra o tamanho do erro: verde = perto do real, laranja = longe.
+    Com o nome do alvo, os eixos dizem o que está sendo medido (e a unidade dele).
     """
     cores = _escolher_cores()
     limites = calcular_limites_previsoes(previsoes)
     previsoes = previsoes.assign(Erro=(previsoes["Real"] - previsoes["Previsto"]).abs())
     escala = alt.Scale(domain=limites, nice=True, zero=False)
+    # As duas camadas precisam do mesmo título, senão o eixo junta os dois.
+    sufixo = f" ({nome_alvo})" if nome_alvo else ""
+    titulo_x, titulo_y = f"Real{sufixo}", f"Previsto{sufixo}"
     linha = (
         alt.Chart(pd.DataFrame({"Real": limites, "Previsto": limites}))
         .mark_line(color=cores["apoio"], strokeDash=[6, 4], strokeWidth=2)
-        .encode(x=alt.X("Real:Q", scale=escala), y=alt.Y("Previsto:Q", scale=escala))
+        .encode(
+            x=alt.X("Real:Q", scale=escala, title=titulo_x),
+            y=alt.Y("Previsto:Q", scale=escala, title=titulo_y),
+        )
     )
     pontos = (
         alt.Chart(previsoes)
         .mark_circle(size=70, opacity=0.75)
         .encode(
-            x=alt.X("Real:Q", scale=escala),
-            y=alt.Y("Previsto:Q", scale=escala),
+            x=alt.X("Real:Q", scale=escala, title=titulo_x),
+            y=alt.Y("Previsto:Q", scale=escala, title=titulo_y),
             color=alt.Color(
                 "Erro:Q",
                 scale=alt.Scale(range=[cores["acerto"], cores["erro"]]),
