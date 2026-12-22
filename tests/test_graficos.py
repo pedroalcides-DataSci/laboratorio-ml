@@ -151,3 +151,76 @@ def test_legenda_da_roc_nao_corta_o_nome_da_curva():
     ]
     assert legendas
     assert all(legenda["labelLimit"] == 0 for legenda in legendas)
+
+
+def test_paletas_de_categorias_tem_o_mesmo_tamanho_e_nenhuma_cor_repetida():
+    assert len(graficos.CATEGORIAS_CLARO) == len(graficos.CATEGORIAS_ESCURO)
+    assert len(set(graficos.CATEGORIAS_CLARO)) == len(graficos.CATEGORIAS_CLARO)
+    assert len(set(graficos.CATEGORIAS_ESCURO)) == len(graficos.CATEGORIAS_ESCURO)
+
+
+def test_cor_principal_do_app_e_roxa():
+    # O azul foi tirado do app: a cor "forte" é o roxo, e o azul só vem por último.
+    assert graficos._escolher_cores()["forte"] == "#6d28d9"
+    assert graficos.CATEGORIAS_CLARO[0] == "#6d28d9"
+    assert graficos.CATEGORIAS_ESCURO[0] == "#a78bfa"
+
+
+def _cores_do_json(trecho, chave: str) -> list[str]:
+    """Todas as cores guardadas sob a chave dada em qualquer ponto do gráfico."""
+    achadas = []
+    if isinstance(trecho, dict):
+        for nome, valor in trecho.items():
+            if nome == chave and isinstance(valor, str):
+                achadas.append(valor)
+            achadas += _cores_do_json(valor, chave)
+    elif isinstance(trecho, list):
+        for item in trecho:
+            achadas += _cores_do_json(item, chave)
+    return achadas
+
+
+def test_o_chute_e_cinza_no_grafico_de_comparacao_e_no_da_busca():
+    apoio = graficos._escolher_cores()["apoio"]
+    comparacao = pd.DataFrame(
+        {
+            "Experimento": ["Nº 1"],
+            "Nota": [0.8],
+            "Desvio": [0.02],
+            "Inicio": [0.78],
+            "Fim": [0.82],
+            "Chute": [0.5],
+        }
+    )
+    tentativas = pd.DataFrame({"Valor": [1, 5], "Nota": [0.5, 0.6]})
+    graficos_com_chute = [
+        graficos.criar_grafico_comparacao(comparacao, "F1"),
+        graficos.criar_grafico_busca(tentativas, "profundidade", "F1", 0.5, True),
+    ]
+    for grafico in graficos_com_chute:
+        marcas = grafico.to_dict()["layer"]
+        cores_das_marcas = {
+            cor for marca in marcas for cor in _cores_do_json(marca["mark"], "color")
+        }
+        assert apoio in cores_das_marcas
+        assert graficos._escolher_cores()["erro"] not in cores_das_marcas
+
+
+def test_correlacao_vai_de_laranja_a_roxo_sem_passar_por_rosa():
+    nomes = ["a", "b"]
+    correlacao = pd.DataFrame([[1.0, -0.5], [-0.5, 1.0]], index=nomes, columns=nomes)
+    especificacao = graficos.criar_grafico_correlacao(correlacao).to_dict()
+    escala = especificacao["layer"][0]["encoding"]["color"]["scale"]
+    assert escala["interpolate"] == "lab"
+    assert escala["range"][0] == graficos._escolher_cores()["erro"]
+    assert escala["range"][2] == graficos._escolher_cores()["forte"]
+
+
+def test_numeros_das_celulas_fortes_trocam_para_a_cor_que_contrasta():
+    cores = graficos._escolher_cores()
+    nomes = ["a", "b"]
+    correlacao = pd.DataFrame([[1.0, 0.1], [0.1, 1.0]], index=nomes, columns=nomes)
+    camadas = graficos.criar_grafico_correlacao(correlacao).to_dict()["layer"]
+    condicao = camadas[1]["encoding"]["color"]
+    assert condicao["value"] == cores["texto"]
+    assert condicao["condition"]["value"] == cores["sobre_forte"]

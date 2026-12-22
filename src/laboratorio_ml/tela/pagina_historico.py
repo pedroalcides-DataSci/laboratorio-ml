@@ -22,6 +22,10 @@ from laboratorio_ml.tela import (
     repeticao,
 )
 
+# Destaque das linhas que diferem na comparação: o roxo do app, bem transparente.
+COR_DESTAQUE_CLARO = "rgba(109, 40, 217, 0.15)"
+COR_DESTAQUE_ESCURO = "rgba(167, 139, 250, 0.20)"
+
 ORIGEM_TESTE = "Teste"
 ORIGEM_VALIDACAO = "Validação cruzada"
 
@@ -379,15 +383,14 @@ def montar_dados_comparacao(
 
 
 def _destacar_linhas_diferentes(tabela: pd.DataFrame):
-    """Pinta de laranja claro as linhas em que os experimentos diferem."""
+    """Pinta de roxo claro as linhas em que os experimentos diferem."""
     diferentes = encontrar_linhas_diferentes(tabela)
+    cor_do_destaque = (
+        COR_DESTAQUE_ESCURO if st.context.theme.type == "dark" else COR_DESTAQUE_CLARO
+    )
     return tabela.style.apply(
         lambda linha: (
-            [
-                "background-color: rgba(224, 88, 31, 0.22)"
-                if linha.name in diferentes
-                else ""
-            ]
+            [f"background-color: {cor_do_destaque}" if linha.name in diferentes else ""]
             * len(linha)
         ),
         axis=1,
@@ -428,11 +431,11 @@ def _mostrar_comparacao(experimentos: list[dict]) -> None:
         else:
             st.altair_chart(graficos.criar_grafico_comparacao(comparacao, nome_nota))
             st.caption(
-                "Traço laranja = chute (modelo de referência). Linha escura = o quanto a "
+                "Traço cinza = chute (modelo de referência). Linha escura = o quanto a "
                 "nota varia na validação cruzada. Em MAE e RMSE, menor é melhor."
             )
 
-    st.markdown("**Escolhas lado a lado** (linhas em laranja = diferem)")
+    st.markdown("**Escolhas lado a lado** (linhas em roxo = diferem)")
     st.dataframe(
         _destacar_linhas_diferentes(montar_tabela_comparacao(experimentos)),
         height="content",

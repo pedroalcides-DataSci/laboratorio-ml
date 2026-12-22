@@ -41,7 +41,7 @@ A tela abre no navegador. Para fechar, aperte `Ctrl+C` no terminal.
   - **Salvar e usar o modelo:** no resultado de um treino, "Salvar este modelo" guarda o modelo em `dados/processados/modelos/`. Na página **Prever** você escolhe um modelo salvo, envia um CSV novo com as mesmas colunas e baixa o CSV com a coluna `previsao`. O app só abre modelos que ele mesmo salvou, nunca um arquivo de modelo enviado por alguém, porque esses arquivos podem executar código.
 - **Histórico:** veja todos os treinos já feitos, com notas e parâmetros. Eles ficam em `dados/processados/historico.db`, só no seu computador.
   - **Filtro "Busca":** mostra só os treinos únicos ou só as tentativas de uma busca.
-  - **Comparar:** marque 2 ou mais linhas da tabela para ver um gráfico das notas e as escolhas lado a lado (o que difere fica em laranja).
+  - **Comparar:** marque 2 ou mais linhas da tabela para ver um gráfico das notas e as escolhas lado a lado (o que difere fica em roxo).
   - **Repetir:** o botão "Repetir este experimento" volta para a página certa (Exemplos ou Meu CSV) com tudo preenchido. Se os dados eram um CSV, é preciso enviar o arquivo de novo.
   - **Anotações:** em cada experimento, escreva uma anotação, crie etiquetas, marque como favorito e filtre por elas. Para apagar há uma confirmação que diz o que será perdido, e dá para marcar várias linhas da tabela e apagar todas de uma vez ("Apagar marcados").
   - **Backup:** em "Backup do histórico" você baixa o histórico inteiro (arquivo `.db`) e pode enviar um backup depois. O envio só junta: não apaga nem troca nada, e pula o que já existe.

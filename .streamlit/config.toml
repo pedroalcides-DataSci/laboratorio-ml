@@ -6,3 +6,10 @@ showEmailPrompt = false
 [browser]
 # Não envia estatísticas de uso para o Streamlit
 gatherUsageStats = false
+
+# Cor principal do app (botões, opções marcadas, etiquetas): roxo, um para cada tema.
+[theme.light]
+primaryColor = "#6d28d9"
+
+[theme.dark]
+primaryColor = "#7c3aed"

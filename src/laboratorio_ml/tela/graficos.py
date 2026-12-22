@@ -8,35 +8,55 @@ import streamlit as st
 
 MAXIMO_COLUNAS_NO_GRAFICO = 15
 
-# Cores para categorias (uma por classe). Paleta de Okabe-Ito, pensada para quem tem
-# daltonismo, em duas versões: tons mais escuros no tema claro, mais vivos no escuro.
+# Cores para categorias (uma por classe), na ordem: roxo, âmbar, vinho, oliva,
+# grafite e azul. Cada cor tem pelo menos 3:1 de contraste com o fundo e as vizinhas
+# se distinguem mesmo com daltonismo (conferido por conta, nos dois temas). O laranja
+# fica de fora porque, no app, laranja quer dizer erro. Com mais de 6 classes as
+# cores se repetem (a legenda e a dica ao passar o mouse dizem qual é qual).
 CATEGORIAS_CLARO = [
-    "#0072b2", "#e69f00", "#009e73", "#d55e00", "#cc79a7", "#56b4e9", "#8c8c00", "#555555",
+    "#6d28d9", "#d97706", "#9d174d", "#4d7c0f", "#44403c", "#0369a1",
 ]  # fmt: skip
 CATEGORIAS_ESCURO = [
-    "#56b4e9", "#e69f00", "#2fc79a", "#f0e442", "#cc79a7", "#ff8a4c", "#6c9bff", "#b8b8b8",
+    "#a78bfa", "#fbbf24", "#f472b6", "#a3c45a", "#78716c", "#56b4e9",
 ]  # fmt: skip
+
+# Acima destes valores, o número dentro da célula troca para o texto "sobre_forte"
+# (positivo, negativo). Os valores são o ponto em que os dois textos têm o mesmo
+# contraste, medido em cada tema.
+LIMITE_TEXTO_CORRELACAO = {"claro": (0.78, 0.90), "escuro": (0.65, 0.88)}
+LIMITE_TEXTO_CONFUSAO = 0.85  # fração do maior valor da matriz
+
+
+def _tema_escuro() -> bool:
+    return st.context.theme.type == "dark"
 
 
 def _escolher_cores() -> dict[str, str]:
-    """Devolve as cores que combinam com o tema claro ou escuro da tela."""
-    if st.context.theme.type == "dark":
+    """Devolve as cores que combinam com o tema claro ou escuro da tela.
+
+    forte = cor principal (roxo); fraco = começo da rampa de importância;
+    apoio = cinza das linhas de referência (o "chute"); sobre_forte = cor do texto
+    por cima de uma célula forte.
+    """
+    if _tema_escuro():
         return {
             "neutro": "#2b2e38",
             "acerto": "#1a9e7a",  # verde-azulado
             "erro": "#e0581f",  # laranja (distingue de verde mesmo no daltonismo)
-            "fraco": "#2b4a7a",
-            "forte": "#6cb2ff",
+            "fraco": "#6d4fc2",
+            "forte": "#a78bfa",
             "texto": "#efefef",
+            "sobre_forte": "#171614",
             "apoio": "#9c9c9c",
         }
     return {
         "neutro": "#f2f2f2",
         "acerto": "#0b7a5c",
         "erro": "#c2410c",
-        "fraco": "#a9c8f0",
-        "forte": "#1d4ed8",
+        "fraco": "#8b5cf6",
+        "forte": "#6d28d9",
         "texto": "#191919",
+        "sobre_forte": "#ffffff",
         "apoio": "#666666",
     }
 
@@ -159,12 +179,13 @@ def criar_grafico_confusao(matriz: pd.DataFrame) -> alt.LayerChart:
         .encode(opacity=forca)
         for resultado, chave in [("Acerto", "acerto"), ("Erro", "erro")]
     ]
-    # Texto branco nos quadros fortes, para continuar legível.
+    # Nos quadros bem fortes o texto troca para a cor "sobre_forte" (branco no tema
+    # claro, escuro no escuro), para o número continuar legível.
     numeros = base.mark_text(fontSize=15).encode(
         text="Exemplos:Q",
         color=alt.condition(
-            alt.datum.Exemplos > maximo * 0.6,
-            alt.value("#ffffff"),
+            alt.datum.Exemplos > maximo * LIMITE_TEXTO_CONFUSAO,
+            alt.value(cores["sobre_forte"]),
             alt.value(cores["texto"]),
         ),
     )
@@ -217,7 +238,7 @@ def criar_grafico_previsoes(previsoes: pd.DataFrame) -> alt.LayerChart:
 def criar_grafico_comparacao(
     comparacao: pd.DataFrame, nome_nota: str
 ) -> alt.LayerChart:
-    """Uma barra por experimento. Traço escuro = variação da validação; laranja = chute."""
+    """Uma barra por experimento. Traço escuro = variação da validação; cinza = chute."""
     cores = _escolher_cores()
     base = alt.Chart(comparacao).encode(
         y=alt.Y(
@@ -246,7 +267,7 @@ def criar_grafico_comparacao(
     )
     chute = (
         base.transform_filter("isValid(datum.Chute)")
-        .mark_tick(color=cores["erro"], thickness=3, size=26)
+        .mark_tick(color=cores["apoio"], thickness=3, size=26)
         .encode(x="Chute:Q")
     )
     return (barras + variacao + chute).properties(height=alt.Step(36))
@@ -291,7 +312,7 @@ def criar_grafico_busca(
     )
     referencia = (
         alt.Chart(pd.DataFrame({"Chute": [chute]}))
-        .mark_rule(color=cores["erro"], strokeDash=[6, 4], strokeWidth=2)
+        .mark_rule(color=cores["apoio"], strokeDash=[6, 4], strokeWidth=2)
         .encode(y="Chute:Q")
     )
     return (referencia + pontos + linha).properties(height=240)
@@ -302,7 +323,7 @@ def criar_grafico_curva_aprendizado(
     curva: pd.DataFrame, nome_medida: str
 ) -> alt.LayerChart:
     """Nota no treino e na validação por quantidade de exemplos, com faixa de variação."""
-    paleta = CATEGORIAS_ESCURO if st.context.theme.type == "dark" else CATEGORIAS_CLARO
+    paleta = CATEGORIAS_ESCURO if _tema_escuro() else CATEGORIAS_CLARO
     partes = [
         pd.DataFrame(
             {
@@ -371,7 +392,7 @@ def criar_grafico_curva_aprendizado(
 def criar_grafico_roc(curva: pd.DataFrame) -> alt.LayerChart:
     """Uma linha por classe. Quanto mais perto do canto de cima à esquerda, melhor."""
     cores = _escolher_cores()
-    paleta = CATEGORIAS_ESCURO if st.context.theme.type == "dark" else CATEGORIAS_CLARO
+    paleta = CATEGORIAS_ESCURO if _tema_escuro() else CATEGORIAS_CLARO
     curva = curva.assign(
         Curva=[
             f"{classe} (AUC {auc:.3f})".replace(".", ",")
@@ -461,7 +482,7 @@ def criar_grafico_distribuicao(valores: pd.Series, eh_numero: bool) -> alt.Chart
 
 @_no_formato_brasileiro
 def criar_grafico_correlacao(correlacao: pd.DataFrame) -> alt.LayerChart:
-    """Mapa de cores: azul = andam juntas, laranja = uma sobe e a outra cai."""
+    """Mapa de cores: roxo = andam juntas, laranja = uma sobe e a outra cai."""
     cores = _escolher_cores()
     nomes = correlacao.columns.tolist()
     tabela = correlacao.stack().reset_index()
@@ -484,21 +505,28 @@ def criar_grafico_correlacao(correlacao: pd.DataFrame) -> alt.LayerChart:
     quadros = base.mark_rect().encode(
         color=alt.Color(
             "Correlação:Q",
+            # interpolate="lab": a rampa vai direto de laranja a roxo, passando pelo
+            # cinza, sem virar rosa ou magenta no meio.
             scale=alt.Scale(
                 domain=[-1, 0, 1],
                 range=[cores["erro"], cores["neutro"], cores["forte"]],
+                interpolate="lab",
             ),
             legend=alt.Legend(title="Correlação"),
         )
     )
     camadas = [quadros]
     if len(nomes) <= 10:  # com mais colunas os números não cabem
+        limite_positivo, limite_negativo = LIMITE_TEXTO_CORRELACAO[
+            "escuro" if _tema_escuro() else "claro"
+        ]
         camadas.append(
             base.mark_text(fontSize=12).encode(
                 text=alt.Text("Correlação:Q", format=".2f"),
                 color=alt.condition(
-                    "abs(datum['Correlação']) > 0.6",
-                    alt.value("#ffffff"),
+                    f"datum['Correlação'] > {limite_positivo} "
+                    f"|| datum['Correlação'] < -{limite_negativo}",
+                    alt.value(cores["sobre_forte"]),
                     alt.value(cores["texto"]),
                 ),
             )
