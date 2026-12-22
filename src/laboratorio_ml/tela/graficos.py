@@ -547,11 +547,11 @@ def criar_grafico_classes(contagem: pd.DataFrame) -> alt.Chart:
         alt.Chart(tabela)
         .mark_bar(color=cores["forte"], opacity=0.85, cornerRadiusEnd=4)
         .encode(
-            x=alt.X("Exemplos:Q"),
+            x=alt.X("Exemplos:Q", title="Quantidade de exemplos"),
             y=alt.Y(
                 "Classe:N",
                 sort=None,
-                title=None,
+                title="Classe",
                 axis=_eixo_com_todos_os_nomes(labelLimit=220),
             ),
             tooltip=[

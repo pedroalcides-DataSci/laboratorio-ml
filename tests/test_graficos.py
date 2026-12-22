@@ -87,6 +87,13 @@ def test_graficos_de_categorias_nao_escondem_nomes_no_eixo(nome):
     assert all(eixo.get("labelOverlap") is False for eixo in eixos)
 
 
+def test_grafico_de_classes_diz_o_que_cada_eixo_conta():
+    contagem = exploracao.contar_classes(pd.Series(["pagou", "calote", "pagou"]))
+    codificacao = graficos.criar_grafico_classes(contagem).to_dict()["encoding"]
+    assert codificacao["y"]["title"] == "Classe"
+    assert codificacao["x"]["title"] == "Quantidade de exemplos"
+
+
 def test_correlacao_garante_altura_para_cada_linha():
     nomes = [f"coluna_{numero}" for numero in range(12)]
     correlacao = pd.DataFrame(0.0, index=nomes, columns=nomes)
