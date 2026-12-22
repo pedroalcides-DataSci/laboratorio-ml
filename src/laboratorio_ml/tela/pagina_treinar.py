@@ -414,7 +414,7 @@ def _mostrar_curva_de_aprendizado(tipo_problema: str) -> None:
     )
 
 
-def _mostrar_repeticao_esperando(pendente: dict, mensagem: str) -> None:
+def _mostrar_repeticao_esperando(mensagem: str) -> None:
     """Avisa que há uma repetição esperando os dados certos, com opção de cancelar."""
     st.info(mensagem)
     if st.button("Cancelar a repetição", key="cancelar_repeticao"):
@@ -433,7 +433,6 @@ def _aplicar_repeticao_aos_dados(
     if not repeticao.combina_com_os_dados(pendente, fonte_exemplo, nome_dados):
         pagina = "Exemplos" if repeticao.eh_dado_de_exemplo(pendente) else "Meu CSV"
         _mostrar_repeticao_esperando(
-            pendente,
             f"Há uma repetição do experimento Nº {pendente['id']} esperando os dados "
             f'"{pendente["dados"]}". Abra a página {pagina} e escolha-os, ou cancele.',
         )
