@@ -9,6 +9,7 @@ import os
 import pickle
 import platform
 import warnings
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -232,34 +233,35 @@ def _achar_dados_estranhos(perfil: dict, entradas: pd.DataFrame) -> pd.Series:
         valores = entradas[coluna]
         if "categorias" in regra:
             fora = ~valores.isin(regra["categorias"])
-            frases = valores.map(
-                lambda valor, coluna=coluna: (
-                    f"{coluna}: vazio (o treino não tinha vazios)"
-                    if valor == TEXTO_VAZIO
-                    else f'{coluna}: categoria nova "{valor}"'
-                )
-            )
+            origem = valores
+            frase = partial(_frase_de_categoria_nova, coluna)
         elif regra:
-            numeros = pd.to_numeric(valores, errors="coerce")
-            fora = (numeros < regra["minimo"]) | (numeros > regra["maximo"])
+            origem = pd.to_numeric(valores, errors="coerce")
+            fora = (origem < regra["minimo"]) | (origem > regra["maximo"])
             faixa = (
                 f"{_texto_do_numero(regra['minimo'])} a "
                 f"{_texto_do_numero(regra['maximo'])}"
             )
-            frases = numeros.map(
-                lambda valor, coluna=coluna, faixa=faixa: (
-                    f"{coluna} = {_texto_do_numero(valor)}, fora do que o modelo viu "
-                    f"({faixa})"
-                )
-            )
+            frase = partial(_frase_de_numero_fora_da_faixa, coluna, faixa)
         else:
             continue
+        # A frase só é montada para as linhas com problema (a maioria costuma estar ok).
         for posicao in np.flatnonzero(fora.to_numpy()):
-            avisos.setdefault(int(posicao), []).append(frases.iloc[posicao])
-    return pd.Series(
-        ["; ".join(avisos.get(posicao, [])) for posicao in range(len(entradas))],
-        index=entradas.index,
-    )
+            avisos.setdefault(int(posicao), []).append(frase(origem.iloc[posicao]))
+    textos = np.full(len(entradas), "", dtype=object)
+    for posicao, frases in avisos.items():
+        textos[posicao] = "; ".join(frases)
+    return pd.Series(textos, index=entradas.index)
+
+
+def _frase_de_categoria_nova(coluna: str, valor: object) -> str:
+    if valor == TEXTO_VAZIO:
+        return f"{coluna}: vazio (o treino não tinha vazios)"
+    return f'{coluna}: categoria nova "{valor}"'
+
+
+def _frase_de_numero_fora_da_faixa(coluna: str, faixa: str, valor: float) -> str:
+    return f"{coluna} = {_texto_do_numero(valor)}, fora do que o modelo viu ({faixa})"
 
 
 def _calcular_previsao(pacote: dict, entradas: pd.DataFrame) -> tuple:

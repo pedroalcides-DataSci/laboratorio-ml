@@ -242,6 +242,26 @@ def test_prever_avisa_de_categoria_nova_e_de_numero_fora_da_faixa():
     assert len(previsoes) == 4  # a previsão sai mesmo assim, agora com o aviso
 
 
+def test_frase_de_aviso_so_e_montada_para_as_linhas_com_problema(monkeypatch):
+    pacote = treinar_com_texto_e_numero()
+    novas = pd.DataFrame({"bairro": ["Centro"] * 500, "area": [100.0] * 500})
+    novas.loc[7, "area"] = 20000.0
+    chamadas = []
+    original = modelos_salvos._texto_do_numero
+
+    def contando(valor):
+        chamadas.append(valor)
+        return original(valor)
+
+    monkeypatch.setattr(modelos_salvos, "_texto_do_numero", contando)
+    previsoes = modelos_salvos.prever(pacote, novas)
+    avisos = previsoes[previsoes.attrs["coluna_aviso"]]
+    assert (avisos != "").sum() == 1
+    assert avisos.iloc[7].startswith("area = 20000")
+    # 2 chamadas para escrever a faixa e 1 para a única linha fora dela (não 500)
+    assert len(chamadas) == 3
+
+
 def test_sem_nada_estranho_nao_ha_coluna_de_aviso():
     pacote = treinar_com_texto_e_numero()
     novas = pd.DataFrame({"bairro": ["Centro", "Vila"], "area": [100.0, 150.0]})
