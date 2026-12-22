@@ -573,7 +573,7 @@ def _mostrar_escolhas(fonte: str) -> dict | None:
     identificacao, nome_dados, tabela = escolha
     _aplicar_repeticao_aos_dados(fonte, identificacao, nome_dados, tabela)
     st.caption(f"{len(tabela)} linhas e {tabela.shape[1]} colunas. Primeiras linhas:")
-    st.dataframe(tabela.head())
+    st.dataframe(formato.formatar_tabela_livre(tabela.head()))
     _mostrar_exploracao(identificacao, tabela)
 
     st.subheader("2. O que prever")

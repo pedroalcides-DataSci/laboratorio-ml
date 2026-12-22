@@ -527,6 +527,19 @@ def test_explorar_os_dados_mostra_resumo_distribuicao_e_correlacao(tela):
     assert contar_graficos(tela) == 3
 
 
+def test_previa_dos_dados_usa_virgula_e_traco_no_lugar_de_none(tela_csv):
+    linhas = [f"{'' if i == 0 else str(1000 + i) + ',5'};{i % 2}" for i in range(30)]
+    conteudo = "\n".join(["renda;alvo", *linhas]).encode()
+    tela_csv.file_uploader(key="arquivo").set_value(
+        ("t.csv", conteudo, "text/csv")
+    ).run()
+    assert not tela_csv.exception
+    previa = tela_csv.dataframe[0].value
+    assert previa.loc[0, "renda"] == "—"
+    assert previa.loc[1, "renda"] == "1001,5"
+    assert "None" not in previa.to_string()
+
+
 def test_explorar_coluna_de_texto_e_coluna_toda_vazia_nao_quebra(tela_csv):
     conteudo = b"n;cidade;vazia;alvo\n" + b"\n".join(
         f"{i};{'A' if i % 2 else 'B'};;{i % 2}".encode() for i in range(30)

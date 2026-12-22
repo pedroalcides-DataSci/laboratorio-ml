@@ -38,17 +38,23 @@ def resumir_colunas(tabela: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(linhas)
 
 
+def _escrever_numero(valor: float | None) -> str:
+    """Número no jeito brasileiro, sem zeros sobrando: 179.100 e 4.502,13."""
+    if valor is None or pd.isna(valor):
+        return "—"
+    texto = f"{valor:,.3f}".rstrip("0").rstrip(".")
+    # O formato do Python usa "1,234.5": troca as duas marcas de lugar.
+    return texto.translate(str.maketrans(",.", ".,"))
+
+
 def formatar_resumo(resumo: pd.DataFrame) -> pd.DataFrame:
-    """Deixa o resumo pronto para a tela: vírgula decimal e "—" onde não há número."""
-
-    def formatar(valor: float | None) -> str:
-        if valor is None or pd.isna(valor):
-            return "—"
-        return f"{valor:.3f}".replace(".", ",")
-
+    """Deixa o resumo pronto para a tela: números com vírgula e "—" onde não há número."""
     pronto = resumo.copy()
+    pronto["% vazios"] = [
+        f"{valor:.1f}".replace(".", ",") for valor in resumo["% vazios"]
+    ]
     for coluna in ("Mínimo", "Média", "Máximo"):
-        pronto[coluna] = [formatar(valor) for valor in resumo[coluna]]
+        pronto[coluna] = [_escrever_numero(valor) for valor in resumo[coluna]]
     return pronto
 
 

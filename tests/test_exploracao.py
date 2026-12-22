@@ -28,9 +28,30 @@ def test_resumo_para_a_tela_usa_virgula_e_traco_no_lugar_de_none():
     tabela = pd.DataFrame({"idade": [10.0, 20.5, 31.0], "cidade": ["A", "B", "A"]})
     pronto = exploracao.formatar_resumo(exploracao.resumir_colunas(tabela))
     pronto = pronto.set_index("Coluna")
-    assert pronto.loc["idade", "Média"] == "20,500"
+    assert pronto.loc["idade", "Média"] == "20,5"
     assert pronto.loc["cidade", ["Mínimo", "Média", "Máximo"]].tolist() == ["—"] * 3
     assert "None" not in pronto.to_string()
+
+
+def test_resumo_para_a_tela_usa_milhar_e_tira_zeros_sobrando():
+    tabela = pd.DataFrame(
+        {"preco": [179100.0, 4502.13, 1000.0], "taxa": [0.04, 0.5, 5.0]}
+    )
+    pronto = exploracao.formatar_resumo(exploracao.resumir_colunas(tabela))
+    pronto = pronto.set_index("Coluna")
+    assert pronto.loc["preco", "Máximo"] == "179.100"
+    assert pronto.loc["preco", "Mínimo"] == "1.000"
+    assert pronto.loc["preco", "Média"] == "61.534,043"
+    assert pronto.loc["taxa", "Mínimo"] == "0,04"
+    assert pronto.loc["taxa", "Máximo"] == "5"
+
+
+def test_resumo_para_a_tela_mostra_vazios_sempre_com_uma_casa_e_virgula():
+    tabela = pd.DataFrame({"a": [1.0, np.nan, 3.0, 4.0], "b": [1.0, 2.0, 3.0, 4.0]})
+    pronto = exploracao.formatar_resumo(exploracao.resumir_colunas(tabela))
+    pronto = pronto.set_index("Coluna")
+    assert pronto.loc["a", "% vazios"] == "25,0"
+    assert pronto.loc["b", "% vazios"] == "0,0"
 
 
 def test_correlacao_perfeita_e_inversa():
