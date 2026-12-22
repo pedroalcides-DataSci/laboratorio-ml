@@ -8,6 +8,7 @@ from streamlit.testing.v1 import AppTest
 
 from laboratorio_ml import config
 from laboratorio_ml.motor import exemplos, historico, modelos_salvos, preparacao
+from laboratorio_ml.tela import exportacao
 from laboratorio_ml.tela.controles import FONTE_CSV, FONTE_EXEMPLO
 
 ESPERA_MAXIMA = 60
@@ -952,6 +953,19 @@ def test_tabela_do_prever_tem_probabilidade_com_tres_casas_e_aviso_largo(tela):
     assert tabela["aviso"].str.contains("fora").any()
     configuracao = pagina.dataframe[-1].proto.columns
     assert '"width":"large"' in configuracao.replace(" ", "")
+
+
+def test_prever_so_monta_o_csv_de_download_quando_a_pessoa_clica(tela, monkeypatch):
+    chamadas = []
+    montar_original = exportacao.montar_csv_para_excel
+
+    def montar_contando(tabela):
+        chamadas.append(len(tabela))
+        return montar_original(tabela)
+
+    monkeypatch.setattr(exportacao, "montar_csv_para_excel", montar_contando)
+    prever_pela_tela(salvar_um_modelo(tela), linhas_estranhas=False)
+    assert chamadas == []
 
 
 def test_prever_nao_avisa_quando_as_linhas_sao_como_as_do_treino(tela):

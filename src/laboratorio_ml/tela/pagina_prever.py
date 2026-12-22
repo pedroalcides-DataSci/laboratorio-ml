@@ -81,7 +81,7 @@ def _prever_e_mostrar(pacote: dict, numero: int, tabela, nome_arquivo: str) -> N
         )
     st.download_button(
         "Baixar previsões (CSV)",
-        data=exportacao.montar_csv_para_excel(previsoes),
+        data=lambda: exportacao.montar_csv_para_excel(previsoes),  # só ao clicar
         file_name=f"previsoes_{nome_arquivo.removesuffix('.csv')}.csv",
         mime="text/csv",
         icon=":material/download:",
