@@ -1,7 +1,9 @@
 import os
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from laboratorio_ml import config
@@ -818,19 +820,20 @@ def test_botao_apagar_marcados_so_aparece_com_linha_marcada(tela):
     assert "apagar_marcados" not in [b.key for b in pagina.button]
 
 
-def test_botao_apagar_marcados_aparece_com_linhas_marcadas_e_nao_apaga_sozinho(tela):
+def test_botao_apagar_marcados_aparece_com_linhas_marcadas_e_nao_apaga_sozinho(
+    tela, monkeypatch
+):
     treinar_dois_experimentos(tela)
 
-    # O AppTest não marca linhas da tabela; as marcações são simuladas aqui.
+    # O AppTest não marca linhas da tabela; as marcações são simuladas aqui. A troca
+    # do st.dataframe usa o monkeypatch, que a desfaz no fim do teste (sem ele, os
+    # testes seguintes ficavam com uma tabela falsa).
+    selecao = SimpleNamespace(selection=SimpleNamespace(rows=[0, 1]))
+    monkeypatch.setattr(st, "dataframe", lambda *args, **kwargs: selecao)
+
     def pagina():
-        from types import SimpleNamespace
-
-        import streamlit as st
-
         from laboratorio_ml.tela import pagina_historico
 
-        selecao = SimpleNamespace(selection=SimpleNamespace(rows=[0, 1]))
-        st.dataframe = lambda *args, **kwargs: selecao
         pagina_historico.mostrar()
 
     app = AppTest.from_function(pagina, default_timeout=ESPERA_MAXIMA).run()
