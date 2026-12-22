@@ -39,6 +39,15 @@ def _escolher_cores() -> dict[str, str]:
     }
 
 
+def _eixo_com_todos_os_nomes(**opcoes) -> alt.Axis:
+    """Eixo de categorias que nunca esconde nomes.
+
+    O tema do Streamlit liga `labelOverlap` em todos os eixos e o gráfico pula nomes
+    que acha que se encostam. Aqui cada nome importa, então a regra é desligada.
+    """
+    return alt.Axis(labelOverlap=False, **opcoes)
+
+
 def criar_grafico_importancia(
     importancia: pd.Series, desvio: pd.Series | None = None
 ) -> alt.LayerChart | alt.Chart:
@@ -58,7 +67,9 @@ def criar_grafico_importancia(
     )
     tabela["Inicio"] = tabela["Importância"] - tabela["Desvio"]
     tabela["Fim"] = tabela["Importância"] + tabela["Desvio"]
-    y = alt.Y("Coluna:N", sort=None, title=None, axis=alt.Axis(labelLimit=220))
+    y = alt.Y(
+        "Coluna:N", sort=None, title=None, axis=_eixo_com_todos_os_nomes(labelLimit=220)
+    )
     barras = (
         alt.Chart(tabela)
         .mark_bar(cornerRadiusEnd=4)
@@ -98,8 +109,12 @@ def criar_grafico_confusao(matriz: pd.DataFrame) -> alt.LayerChart:
     )
     maximo = float(tabela["Exemplos"].max())
     base = alt.Chart(tabela).encode(
-        x=alt.X("Previsto:N", sort=classes, axis=alt.Axis(labelAngle=0, orient="top")),
-        y=alt.Y("Real:N", sort=classes),
+        x=alt.X(
+            "Previsto:N",
+            sort=classes,
+            axis=_eixo_com_todos_os_nomes(labelAngle=0, orient="top"),
+        ),
+        y=alt.Y("Real:N", sort=classes, axis=_eixo_com_todos_os_nomes()),
         tooltip=["Real:N", "Previsto:N", "Exemplos:Q", "Resultado:N"],
     )
     # A mesma escala de força nos dois grupos, para a intensidade ser comparável.
@@ -173,7 +188,12 @@ def criar_grafico_comparacao(
     """Uma barra por experimento. Traço escuro = variação da validação; laranja = chute."""
     cores = _escolher_cores()
     base = alt.Chart(comparacao).encode(
-        y=alt.Y("Experimento:N", sort=None, title=None, axis=alt.Axis(labelLimit=260))
+        y=alt.Y(
+            "Experimento:N",
+            sort=None,
+            title=None,
+            axis=_eixo_com_todos_os_nomes(labelLimit=260),
+        )
     )
     # Barras meio transparentes: assim a linha de variação aparece por cima delas.
     barras = base.mark_bar(
@@ -218,12 +238,13 @@ def criar_grafico_busca(
         if maior_e_melhor
         else tentativas.groupby("Valor", as_index=False)["Nota"].min()
     )
-    x = alt.X(
-        f"Valor:{tipo_x}",
-        title=nome_parametro,
-        sort=ordem,
-        axis=alt.Axis(labelAngle=0, labelLimit=120),
+    # Valores de texto são categorias: todos os nomes têm de aparecer.
+    eixo_x = (
+        alt.Axis(labelAngle=0, labelLimit=120)
+        if numerico
+        else _eixo_com_todos_os_nomes(labelAngle=0, labelLimit=120)
     )
+    x = alt.X(f"Valor:{tipo_x}", title=nome_parametro, sort=ordem, axis=eixo_x)
     y = alt.Y("Nota:Q", title=nome_nota, scale=alt.Scale(zero=False, nice=True))
     pontos = (
         alt.Chart(tentativas)
@@ -393,7 +414,7 @@ def criar_grafico_distribuicao(valores: pd.Series, eh_numero: bool) -> alt.Chart
                 "Valor:N",
                 sort=None,
                 title=str(valores.name),
-                axis=alt.Axis(labelLimit=220),
+                axis=_eixo_com_todos_os_nomes(labelLimit=220),
             ),
             tooltip=["Valor:N", "Exemplos:Q"],
         )
@@ -412,9 +433,14 @@ def criar_grafico_correlacao(correlacao: pd.DataFrame) -> alt.LayerChart:
             "Com:N",
             sort=nomes,
             title=None,
-            axis=alt.Axis(labelAngle=-45, labelLimit=140),
+            axis=_eixo_com_todos_os_nomes(labelAngle=-45, labelLimit=140),
         ),
-        y=alt.Y("Coluna:N", sort=nomes, title=None, axis=alt.Axis(labelLimit=140)),
+        y=alt.Y(
+            "Coluna:N",
+            sort=nomes,
+            title=None,
+            axis=_eixo_com_todos_os_nomes(labelLimit=140),
+        ),
         tooltip=["Coluna:N", "Com:N", alt.Tooltip("Correlação:Q", format=".2f")],
     )
     quadros = base.mark_rect().encode(
@@ -439,7 +465,8 @@ def criar_grafico_correlacao(correlacao: pd.DataFrame) -> alt.LayerChart:
                 ),
             )
         )
-    return alt.layer(*camadas).properties(height=max(260, 34 * len(nomes)))
+    # Cada linha tem uma altura garantida (34 px), em vez de dividir uma altura total.
+    return alt.layer(*camadas).properties(height=alt.Step(34))
 
 
 def criar_grafico_classes(contagem: pd.DataFrame) -> alt.Chart:
@@ -451,7 +478,12 @@ def criar_grafico_classes(contagem: pd.DataFrame) -> alt.Chart:
         .mark_bar(color=cores["forte"], opacity=0.85, cornerRadiusEnd=4)
         .encode(
             x=alt.X("Exemplos:Q"),
-            y=alt.Y("Classe:N", sort=None, title=None, axis=alt.Axis(labelLimit=220)),
+            y=alt.Y(
+                "Classe:N",
+                sort=None,
+                title=None,
+                axis=_eixo_com_todos_os_nomes(labelLimit=220),
+            ),
             tooltip=[
                 "Classe:N",
                 "Exemplos:Q",
