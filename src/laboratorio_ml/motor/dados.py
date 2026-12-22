@@ -46,7 +46,12 @@ TEXTOS_QUE_VIRAM_VAZIO = (
 )  # fmt: skip
 # Números no padrão brasileiro: "1.234,5". Sozinho, "1.234" é ambíguo (milhar ou decimal).
 NUMERO_BRASILEIRO = r"[-+]?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?"
-PROVA_DE_MILHAR = r"[-+]?\d{1,3}(?:(?:\.\d{3})+,\d+|(?:\.\d{3}){2,})"
+# "1.500": com vírgula como decimal só pode ser milhar. Não começa com 0 ("0.500" é decimal).
+MILHAR_SEM_VIRGULA = r"[-+]?[1-9]\d{0,2}\.\d{3}"
+PROVA_DE_MILHAR = (
+    r"[-+]?\d{1,3}(?:(?:\.\d{3})+,\d+|(?:\.\d{3}){2,})|" + MILHAR_SEM_VIRGULA
+)
+DECIMAL_COM_ZERO = r"[-+]?0\.\d+"
 
 
 class ErroLaboratorio(Exception):
@@ -101,6 +106,8 @@ def detectar_decimal_csv(conteudo: bytes, separador: str) -> str:
     """Descobre se os números têm vírgula ("1,5") ou ponto ("1.5") como decimal.
 
     Com separador ",", o decimal só pode ser ponto. Sem pistas, devolve ",".
+    Um número como "1.500" (3 algarismos depois do ponto) não conta como pista de
+    ponto: num CSV com ";" ele quase sempre é 1500 com ponto de milhar.
     """
     if separador == ",":
         return "."
@@ -112,6 +119,8 @@ def detectar_decimal_csv(conteudo: bytes, separador: str) -> str:
                 r"[-+]?\d{1,3}(\.\d{3})+,\d+", campo
             ):
                 com_virgula += 1
+            elif re.fullmatch(MILHAR_SEM_VIRGULA, campo):
+                continue  # ambíguo: não vota
             elif re.fullmatch(r"[-+]?\d+\.\d+", campo):
                 com_ponto += 1
     return "." if com_ponto > com_virgula else DECIMAL_PADRAO
@@ -123,6 +132,8 @@ def _tem_numeros_com_milhar(valores: pd.Series) -> bool:
         return False
     textos = valores.dropna().astype(str).str.strip()
     if textos.empty or not textos.str.fullmatch(NUMERO_BRASILEIRO).all():
+        return False
+    if textos.str.fullmatch(DECIMAL_COM_ZERO).any():  # "0.500" é decimal, não milhar
         return False
     return bool(textos.str.fullmatch(PROVA_DE_MILHAR).any())
 

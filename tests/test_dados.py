@@ -255,12 +255,33 @@ def test_numeros_com_ponto_de_milhar_viram_numeros_sem_estragar_o_decimal():
     tabela = dados.ler_csv(b"a;b;c\n1.234,5;1.5;1.234\n7;2.25;5.678", ";", ",")
     assert tabela["a"].tolist() == [1234.5, 7.0]
     assert tabela["b"].tolist() == ["1.5", "2.25"]  # sem vírgula não vira 15
-    assert tabela["c"].tolist() == ["1.234", "5.678"]  # ambíguo: fica como texto
+    # com vírgula como decimal, o ponto só pode ser milhar
+    assert tabela["c"].tolist() == [1234, 5678]
 
 
 def test_decimal_detectado_e_virgula_mesmo_com_milhar():
     conteudo = b"x;y\n1.234,50;a\n2.000,00;b\n3.100,25;c"
     assert dados.detectar_decimal_csv(conteudo, ";") == ","
+
+
+def test_precos_com_milhar_e_sem_virgula_nao_viram_decimais_no_modo_automatico():
+    conteudo = b"produto;preco\na;1.500\nb;12.000\nc;2.350\nd;980\n"
+    assert dados.detectar_decimal_csv(conteudo, ";") == ","
+    tabela = dados.ler_csv(conteudo, ";", ",")
+    assert tabela["preco"].tolist() == [1500, 12000, 2350, 980]
+    mudancas = dados.listar_mudancas_da_leitura(conteudo, ";", ",")
+    assert "preco" in " ".join(mudancas) and "milhar" in " ".join(mudancas)
+
+
+def test_decimal_com_ponto_continua_sendo_achado_se_outra_coluna_prova():
+    conteudo = b"a;b\n1.500;0.5\n2.350;1.25\n"
+    assert dados.detectar_decimal_csv(conteudo, ";") == "."
+
+
+def test_zero_ponto_tres_casas_e_decimal_e_nao_milhar():
+    assert dados.detectar_decimal_csv(b"a;b\n0.500;1\n0.250;2\n", ";") == "."
+    tabela = dados.ler_csv(b"a;b\n0.500;1\n1.500;2\n", ";", ",")
+    assert tabela["a"].tolist() == ["0.500", "1.500"]  # mistura: não adivinha
 
 
 def test_nomes_com_espaco_nas_pontas_sao_limpos_mas_sem_criar_repetidos():
