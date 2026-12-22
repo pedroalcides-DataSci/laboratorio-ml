@@ -17,6 +17,18 @@ def formatar_diferenca(diferenca: float) -> str:
     return f"{diferenca:+.3f}".replace(".", ",")
 
 
+def formatar_porcentagem(fracao: float) -> str:
+    """Escreve uma fração como porcentagem: 0,2 vira 20% e 0,125 vira 12,5%."""
+    return f"{fracao * 100:.1f}".rstrip("0").rstrip(".").replace(".", ",") + "%"
+
+
+def formatar_valor_de_configuracao(valor: object) -> str:
+    """Escreve um valor da configuração para mostrar: números decimais com vírgula."""
+    if isinstance(valor, float):
+        return _formatar_valor_livre(valor)
+    return str(valor)
+
+
 def formatar_media_e_desvio(nota: dict) -> str:
     """Escreve a nota da validação como 0,912 ± 0,031."""
     return f"{formatar_numero(nota['media'])} ± {formatar_numero(nota['desvio'])}"
@@ -65,15 +77,18 @@ def formatar_tabela_livre(tabela: pd.DataFrame) -> pd.DataFrame:
 
 
 def alinhar_numeros_a_direita(
-    tabela: pd.DataFrame, colunas_extras: tuple[str, ...] = ()
+    tabela: pd.DataFrame,
+    colunas_extras: tuple[str, ...] = (),
+    largura: str | None = None,
 ) -> dict:
     """Configuração de colunas para `st.dataframe`: números escritos como texto à direita.
 
     Os números viram texto para ganhar vírgula e "—", e texto fica à esquerda; esta
     configuração devolve o alinhamento de número. `tabela` é a original (com números).
+    `largura` ("small", "medium" ou "large") vale para essas colunas.
     """
     nomes = [c for c in tabela.columns if pd.api.types.is_float_dtype(tabela[c])]
     return {
-        nome: st.column_config.TextColumn(alignment="right")
+        nome: st.column_config.TextColumn(alignment="right", width=largura)
         for nome in [*nomes, *colunas_extras]
     }

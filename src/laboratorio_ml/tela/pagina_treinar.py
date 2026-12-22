@@ -625,6 +625,7 @@ def _mostrar_escolhas(fonte: str) -> dict | None:
             config.TAMANHO_TESTE_MAXIMO,
             config.TAMANHO_TESTE_PADRAO,
             0.05,
+            format="percent",
             key="tamanho_teste",
         )
         semente = st.number_input(

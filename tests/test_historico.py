@@ -146,6 +146,16 @@ def test_preparacao_escolhida_e_salva_e_aparece_na_configuracao():
     assert configuracao["Números vazios"] == "Preencher com a mediana"
 
 
+def test_configuracao_mostra_decimais_com_virgula_e_o_teste_em_porcentagem():
+    parametros = EXPERIMENTO["parametros"] | {"taxa_aprendizado": 0.25}
+    historico.salvar_experimento(EXPERIMENTO | {"parametros": parametros})
+    (salvo,) = historico.listar_experimentos()
+    configuracao = pagina_historico.montar_configuracao(salvo)
+    assert configuracao["Parte usada no teste"] == "20%"
+    assert "0,25" in configuracao.values()
+    assert "0.25" not in configuracao.values()
+
+
 def test_configuracao_com_escolha_de_preparacao_desconhecida_nao_quebra():
     historico.salvar_experimento(EXPERIMENTO)
     (salvo,) = historico.listar_experimentos()

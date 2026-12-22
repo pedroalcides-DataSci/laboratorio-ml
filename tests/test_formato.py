@@ -14,6 +14,18 @@ def test_formatar_diferenca_mostra_o_sinal():
     assert formato.formatar_diferenca(-0.5) == "-0,500"
 
 
+def test_formatar_porcentagem_tira_zeros_e_usa_virgula():
+    assert formato.formatar_porcentagem(0.2) == "20%"
+    assert formato.formatar_porcentagem(0.125) == "12,5%"
+    assert formato.formatar_porcentagem(0.1) == "10%"
+
+
+def test_formatar_valor_de_configuracao_so_mexe_nos_decimais():
+    assert formato.formatar_valor_de_configuracao(0.25) == "0,25"
+    assert formato.formatar_valor_de_configuracao(100) == "100"
+    assert formato.formatar_valor_de_configuracao("raiz quadrada") == "raiz quadrada"
+
+
 def test_formatar_media_e_desvio():
     nota = {"media": 0.912, "desvio": 0.0312}
     assert formato.formatar_media_e_desvio(nota) == "0,912 ± 0,031"

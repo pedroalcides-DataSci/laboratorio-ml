@@ -53,8 +53,10 @@ def _ordenar_rotulos_de_busca(rotulos: set[str]) -> list[str]:
 def _filtrar_experimentos(experimentos: list[dict]) -> list[dict]:
     """Mostra os filtros e devolve os experimentos escolhidos (vazio = todos)."""
     experimentos = [e | {"rotulo_busca": rotulo_busca(e)} for e in experimentos]
+    # "Dados" ganha mais espaço: o nome de um arquivo costuma ser longo
+    larguras = [3] + [2] * (len(FILTROS) - 1)
     for area, (rotulo, campo) in zip(
-        st.columns(len(FILTROS)), FILTROS.items(), strict=True
+        st.columns(larguras), FILTROS.items(), strict=True
     ):
         opcoes = {experimento[campo] for experimento in experimentos}
         opcoes = (
@@ -123,6 +125,20 @@ def chave_da_tabela(experimentos: list[dict]) -> str:
     return f"tabela_historico_{hash(tuple(e['id'] for e in experimentos))}"
 
 
+def _configurar_colunas_da_lista(tabela: pd.DataFrame) -> dict:
+    """Largura das colunas da lista (para nomes não saírem cortados) e notas à direita."""
+    colunas = formato.alinhar_numeros_a_direita(tabela, largura="medium")
+    colunas["Dados"] = st.column_config.TextColumn(width="large")
+    colunas["Modelo"] = st.column_config.TextColumn(width="medium")
+    return colunas
+
+
+def _larguras_da_comparacao(tabela: pd.DataFrame) -> dict:
+    """Colunas largas na comparação lado a lado; com 4 ou mais, médias (para caber)."""
+    largura = "large" if len(tabela.columns) <= 3 else "medium"
+    return {nome: st.column_config.TextColumn(width=largura) for nome in tabela.columns}
+
+
 def _montar_tabela(experimentos: list[dict]) -> pd.DataFrame:
     """Uma linha por experimento, com as notas do teste e do treino."""
     linhas = []
@@ -185,12 +201,17 @@ def montar_configuracao(experimento: dict) -> dict[str, str]:
         configuracao[regra["rotulo"]] = regra["valores"].get(valor, valor)
     if experimento.get("grupo_busca"):
         configuracao["Busca de parâmetros"] = f"Nº {experimento['grupo_busca']}"
-    configuracao["Parte usada no teste"] = experimento["tamanho_teste"]
+    configuracao["Parte usada no teste"] = formato.formatar_porcentagem(
+        experimento["tamanho_teste"]
+    )
     configuracao["Semente"] = experimento["semente"]
     configuracao["Linhas usadas"] = experimento["linhas"]
     if experimento["validacao"]:
         configuracao["Validação cruzada"] = formatar_validacao(experimento)
-    return {nome: str(valor) for nome, valor in configuracao.items()}
+    return {
+        nome: formato.formatar_valor_de_configuracao(valor)
+        for nome, valor in configuracao.items()
+    }
 
 
 def _mostrar_detalhes(experimento: dict) -> None:
@@ -447,9 +468,11 @@ def _mostrar_comparacao(experimentos: list[dict]) -> None:
             )
 
     st.markdown("**Escolhas lado a lado** (linhas em roxo = diferem)")
+    tabela = montar_tabela_comparacao(experimentos)
     st.dataframe(
-        _destacar_linhas_diferentes(montar_tabela_comparacao(experimentos)),
+        _destacar_linhas_diferentes(tabela),
         height="content",
+        column_config=_larguras_da_comparacao(tabela),
     )
 
 
@@ -524,8 +547,10 @@ def mostrar() -> None:
             f'Os dados "{nome}" aparecem com conteúdos diferentes (coluna Impressão). '
             "Não compare as notas desses experimentos."
         )
+    tabela_da_lista = _montar_tabela(experimentos)
     selecao = st.dataframe(
-        formato.formatar_tabela_de_notas(_montar_tabela(experimentos)),
+        formato.formatar_tabela_de_notas(tabela_da_lista),
+        column_config=_configurar_colunas_da_lista(tabela_da_lista),
         hide_index=True,
         on_select="rerun",
         selection_mode="multi-row",
