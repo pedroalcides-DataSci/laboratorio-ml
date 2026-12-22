@@ -358,9 +358,9 @@ def contar_linhas_repetidas(tabela: pd.DataFrame) -> int:
     return int(tabela.duplicated().sum())
 
 
-def sugerir_colunas(tabela: pd.DataFrame, alvo: str) -> list[str]:
-    """Devolve as colunas úteis, sem o alvo, sem cópias dele e sem identificadores."""
-    candidatas = [
+def _achar_colunas_candidatas(tabela: pd.DataFrame, alvo: str) -> list[str]:
+    """Colunas que podem entrar no modelo: números, ou textos com poucos valores."""
+    return [
         coluna
         for coluna in tabela.columns
         if coluna != alvo
@@ -369,12 +369,36 @@ def sugerir_colunas(tabela: pd.DataFrame, alvo: str) -> list[str]:
             or tabela[coluna].nunique() <= MAXIMO_VALORES_COLUNA_TEXTO
         )
     ]
-    suspeitas = (
-        achar_colunas_copia_do_alvo(tabela, alvo, candidatas)
-        + achar_colunas_com_vazio_suspeito(tabela, alvo, candidatas)
-        + achar_colunas_identificador(tabela, candidatas)
-    )
-    return [coluna for coluna in candidatas if coluna not in suspeitas]
+
+
+def sugerir_colunas(tabela: pd.DataFrame, alvo: str) -> list[str]:
+    """Devolve as colunas úteis, sem o alvo, sem cópias dele e sem identificadores."""
+    return analisar_colunas(tabela, alvo)["sugeridas"]
+
+
+def analisar_colunas(tabela: pd.DataFrame, alvo: str) -> dict:
+    """Roda os detectores uma vez só e junta o que a tela de treino precisa saber.
+
+    Devolve as colunas "copia" do alvo, com "vazio" que entrega o alvo e de
+    "identificador", as "sugeridas" (as úteis) e quantas linhas "repetidas" há.
+    """
+    todas = [coluna for coluna in tabela.columns if coluna != alvo]
+    copia = achar_colunas_copia_do_alvo(tabela, alvo, todas)
+    vazio = achar_colunas_com_vazio_suspeito(tabela, alvo, todas)
+    identificador = achar_colunas_identificador(tabela, todas)
+    suspeitas = {*copia, *vazio, *identificador}
+    sugeridas = [
+        coluna
+        for coluna in _achar_colunas_candidatas(tabela, alvo)
+        if coluna not in suspeitas
+    ]
+    return {
+        "copia": copia,
+        "vazio": vazio,
+        "identificador": identificador,
+        "sugeridas": sugeridas,
+        "repetidas": contar_linhas_repetidas(tabela),
+    }
 
 
 def calcular_impressao_digital(tabela: pd.DataFrame) -> str:

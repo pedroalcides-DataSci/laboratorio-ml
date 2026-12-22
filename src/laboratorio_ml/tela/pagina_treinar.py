@@ -28,6 +28,8 @@ from laboratorio_ml.tela import (
 )
 
 MAXIMO_CLASSES_PLAUSIVEL = 30
+# Quantas tabelas analisadas ficam guardadas na memória (cada uma ocupa pouco).
+ANALISES_GUARDADAS = 4
 # Os controles do treino que gerou o resultado da tela (ver montar_assinatura).
 CHAVE_ASSINATURA = "assinatura_resultado"
 # De qual página (exemplo ou CSV) veio o resultado que está na tela.
@@ -446,11 +448,23 @@ def _aplicar_repeticao_aos_dados(
         st.warning(aviso)
 
 
+@st.cache_data(show_spinner=False, max_entries=ANALISES_GUARDADAS)
+def _explorar_guardado(tabela: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Resumo e correlação da tabela, guardados para não refazer a cada clique."""
+    return exploracao.resumir_colunas(tabela), exploracao.calcular_correlacao(tabela)
+
+
+@st.cache_data(show_spinner=False, max_entries=ANALISES_GUARDADAS)
+def _analisar_colunas_guardado(tabela: pd.DataFrame, alvo: str) -> dict:
+    """Suspeitas, colunas sugeridas e linhas repetidas, guardadas por tabela e alvo."""
+    return dados.analisar_colunas(tabela, alvo)
+
+
 def _mostrar_exploracao(identificacao: str, tabela: pd.DataFrame) -> None:
     """Resumo das colunas, distribuição de uma coluna e correlação entre os números."""
     with st.expander("Explorar os dados"):
         st.markdown("**Resumo das colunas**")
-        resumo = exploracao.resumir_colunas(tabela)
+        resumo, correlacao = _explorar_guardado(tabela)
         st.dataframe(
             exploracao.formatar_resumo(resumo),
             hide_index=True,
@@ -470,7 +484,6 @@ def _mostrar_exploracao(identificacao: str, tabela: pd.DataFrame) -> None:
                 )
             )
 
-        correlacao = exploracao.calcular_correlacao(tabela)
         st.markdown("**Correlação entre as colunas de números**")
         if correlacao.empty:
             st.caption("São necessárias pelo menos 2 colunas de números.")
@@ -524,24 +537,21 @@ AVISO_IDENTIFICADOR = (
 )
 
 
-def _avisar_colunas_suspeitas(
-    tabela: pd.DataFrame, alvo: str, colunas: list[str]
-) -> None:
+def _avisar_colunas_suspeitas(analise: dict, alvo: str, colunas: list[str]) -> None:
     """Avisa sobre colunas que entregam a resposta ou que o modelo só decoraria."""
-    todas = [nome for nome in tabela.columns if nome != alvo]
     suspeitas = [
         (
-            dados.achar_colunas_copia_do_alvo(tabela, alvo, todas),
+            analise["copia"],
             AVISO_COPIA_DO_ALVO,
             "parecem cópia do alvo (evita vazamento)",
         ),
         (
-            dados.achar_colunas_com_vazio_suspeito(tabela, alvo, todas),
+            analise["vazio"],
             AVISO_VAZIO_QUE_ENTREGA,
             "o vazio delas revela o alvo (evita vazamento)",
         ),
         (
-            dados.achar_colunas_identificador(tabela, todas),
+            analise["identificador"],
             AVISO_IDENTIFICADOR,
             "parecem um número de identificação",
         ),
@@ -555,10 +565,9 @@ def _avisar_colunas_suspeitas(
             st.caption(f"Deixadas de fora porque {motivo}: {', '.join(fora)}.")
 
 
-def _avisar_linhas_repetidas(tabela: pd.DataFrame) -> None:
+def _avisar_linhas_repetidas(repetidas: int, total_de_linhas: int) -> None:
     """Avisa quando há muitas linhas idênticas, que podem inflar a nota do teste."""
-    repetidas = dados.contar_linhas_repetidas(tabela)
-    if repetidas / len(tabela) >= dados.LIMITE_LINHAS_REPETIDAS:
+    if repetidas / total_de_linhas >= dados.LIMITE_LINHAS_REPETIDAS:
         st.warning(
             f"{repetidas} linhas são idênticas a outra no arquivo (em todas as colunas). "
             "Uma delas pode cair no treino e a outra no teste, e a nota do teste fica "
@@ -600,14 +609,15 @@ def _mostrar_escolhas(fonte: str) -> dict | None:
     )
     if tipo_problema == dados.CLASSIFICACAO:
         _mostrar_balanco_das_classes(tabela[alvo])
+    analise = _analisar_colunas_guardado(tabela, alvo)
     colunas = st.multiselect(
         "Colunas que o modelo pode usar",
         [nome for nome in nomes if nome != alvo],
-        default=dados.sugerir_colunas(tabela, alvo),
+        default=analise["sugeridas"],
         key=f"colunas_{chave}",
     )
-    _avisar_colunas_suspeitas(tabela, alvo, colunas)
-    _avisar_linhas_repetidas(tabela)
+    _avisar_colunas_suspeitas(analise, alvo, colunas)
+    _avisar_linhas_repetidas(analise["repetidas"], len(tabela))
 
     st.subheader("3. Modelo")
     modelo = st.selectbox("Modelo", list(modelos.PARAMETROS), key="modelo")

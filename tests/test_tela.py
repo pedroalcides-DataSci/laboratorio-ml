@@ -2,13 +2,22 @@ import os
 from types import SimpleNamespace
 
 import numpy as np
+import pandas as pd
 import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from laboratorio_ml import config
-from laboratorio_ml.motor import exemplos, historico, modelos_salvos, preparacao
-from laboratorio_ml.tela import exportacao
+from laboratorio_ml.motor import (
+    dados,
+    exemplos,
+    exploracao,
+    historico,
+    modelos,
+    modelos_salvos,
+    preparacao,
+)
+from laboratorio_ml.tela import exportacao, pagina_treinar
 from laboratorio_ml.tela.controles import FONTE_CSV, FONTE_EXEMPLO
 
 ESPERA_MAXIMA = 60
@@ -73,6 +82,46 @@ def test_treinar_mostra_notas_e_aparece_no_historico(tela, exemplo, modelo, nota
     assert not pagina.exception
     assert pagina.dataframe[0].value["Modelo"].tolist() == [modelo]
     assert pagina.dataframe[0].value["Dados"].tolist() == [exemplo]
+
+
+def test_tela_de_treino_nao_refaz_as_analises_a_cada_clique(monkeypatch):
+    pagina_treinar._analisar_colunas_guardado.clear()
+    pagina_treinar._explorar_guardado.clear()
+    chamadas = []
+    analisar_original = dados.analisar_colunas
+    explorar_original = exploracao.resumir_colunas
+
+    def analisar_contando(tabela, alvo):
+        chamadas.append("colunas")
+        return analisar_original(tabela, alvo)
+
+    def resumir_contando(tabela):
+        chamadas.append("resumo")
+        return explorar_original(tabela)
+
+    monkeypatch.setattr(dados, "analisar_colunas", analisar_contando)
+    monkeypatch.setattr(exploracao, "resumir_colunas", resumir_contando)
+    pagina = abrir_pagina_de_treino(FONTE_EXEMPLO)
+    pagina.selectbox(key="modelo").select(modelos.ARVORE_DECISAO).run()
+    pagina.slider(key="tamanho_teste").set_value(0.3).run()
+    assert not pagina.exception
+    assert sorted(chamadas) == ["colunas", "resumo"]  # uma vez cada, nos 3 cliques
+
+
+def test_analisar_colunas_junta_os_detectores_e_a_sugestao():
+    tabela = pd.DataFrame(
+        {
+            "linha": range(1, 31),
+            "util": [1.0, 2.0, 3.0] * 10,
+            "alvo": ["a", "b"] * 15,
+        }
+    )
+    tabela["repetida"] = tabela["alvo"]
+    analise = dados.analisar_colunas(tabela, "alvo")
+    assert analise["identificador"] == ["linha"]
+    assert analise["copia"] == ["repetida"]
+    assert analise["sugeridas"] == dados.sugerir_colunas(tabela, "alvo") == ["util"]
+    assert analise["repetidas"] == 0
 
 
 def test_menu_tem_as_paginas_de_exemplos_e_de_csv_antes_do_historico():
