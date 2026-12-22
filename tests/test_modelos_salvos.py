@@ -328,7 +328,10 @@ def test_modelo_antigo_sem_impressao_abre_e_e_marcado():
 def test_apagar_modelo_remove_o_arquivo_e_a_impressao():
     treinar_e_salvar(IRIS, CLASSIFICACAO)
     modelos_salvos.apagar_modelo(1)
-    assert list(modelos_salvos._pasta().glob("modelo_1.*")) == []
+    # Confere os dois arquivos exatos, e não um glob: no Windows, outro programa cria
+    # por um instante um "MODELO_1.PKL.tmp" que o glob "modelo_1.*" pegaria sem querer.
+    assert not modelos_salvos._caminho(1).exists()
+    assert not modelos_salvos._caminho_da_impressao(1).exists()
 
 
 def test_versoes_avisam_so_de_mudanca_grande_fora_do_scikit_learn():
