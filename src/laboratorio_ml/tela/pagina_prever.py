@@ -1,5 +1,6 @@
 """Página para usar um modelo salvo em um CSV novo."""
 
+import pandas as pd
 import streamlit as st
 
 from laboratorio_ml.motor import dados, historico, modelos_salvos
@@ -70,8 +71,9 @@ def _prever_e_mostrar(pacote: dict, numero: int, tabela, nome_arquivo: str) -> N
     st.caption(f"{len(previsoes)} linhas previstas.")
     _avisar_dados_estranhos(previsoes)
     st.dataframe(
-        formato.formatar_tabela_livre(previsoes.head(LINHAS_NA_TELA)),
+        _preparar_tabela_para_a_tela(previsoes.head(LINHAS_NA_TELA)),
         hide_index=True,
+        column_config=_configurar_colunas(previsoes),
     )
     if len(previsoes) > LINHAS_NA_TELA:
         st.caption(
@@ -85,6 +87,24 @@ def _prever_e_mostrar(pacote: dict, numero: int, tabela, nome_arquivo: str) -> N
         icon=":material/download:",
         key="baixar_previsoes",
     )
+
+
+def _preparar_tabela_para_a_tela(previsoes: pd.DataFrame) -> pd.DataFrame:
+    """Vírgula decimal e "—" na tabela; a probabilidade sempre com 3 casas (0,600)."""
+    pronta = formato.formatar_tabela_livre(previsoes)
+    coluna = previsoes.attrs.get("coluna_probabilidade")
+    if coluna is not None:
+        pronta[coluna] = [formato.formatar_numero(valor) for valor in previsoes[coluna]]
+    return pronta
+
+
+def _configurar_colunas(previsoes: pd.DataFrame) -> dict:
+    """Números à direita e a coluna de aviso larga, para a frase caber inteira."""
+    aviso = previsoes.attrs.get("coluna_aviso")
+    configuracao = formato.alinhar_numeros_a_direita(previsoes)
+    if aviso is not None:
+        configuracao[aviso] = st.column_config.TextColumn(width="large")
+    return configuracao
 
 
 def _avisar_dados_estranhos(previsoes) -> None:

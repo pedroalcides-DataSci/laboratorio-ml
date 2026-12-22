@@ -942,6 +942,15 @@ def test_prever_avisa_das_linhas_com_dados_fora_do_que_o_modelo_viu(tela):
     assert aviso.startswith("1 de 3 linhas")
 
 
+def test_tabela_do_prever_tem_probabilidade_com_tres_casas_e_aviso_largo(tela):
+    pagina = prever_pela_tela(salvar_um_modelo(tela), linhas_estranhas=True)
+    tabela = pagina.dataframe[-1].value
+    assert all(len(texto.split(",")[1]) == 3 for texto in tabela["probabilidade"])
+    assert tabela["aviso"].str.contains("fora").any()
+    configuracao = pagina.dataframe[-1].proto.columns
+    assert '"width":"large"' in configuracao.replace(" ", "")
+
+
 def test_prever_nao_avisa_quando_as_linhas_sao_como_as_do_treino(tela):
     numero = salvar_um_modelo(tela)
     pacote = modelos_salvos.carregar_modelo(numero)

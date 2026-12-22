@@ -42,3 +42,10 @@ def test_tabela_livre_nao_corta_casas_nem_deixa_zero_sobrando():
     pronta = formato.formatar_tabela_livre(tabela)
     assert pronta["preco"].tolist() == ["12,3456", "7", formato.SEM_VALOR]
     assert pronta["cidade"].tolist() == ["A", "B", formato.SEM_VALOR]
+
+
+def test_alinhar_numeros_a_direita_pega_so_as_colunas_com_casas():
+    tabela = pd.DataFrame({"nota": [0.5, 1.5], "n": [1, 2], "texto": ["a", "b"]})
+    configuracao = formato.alinhar_numeros_a_direita(tabela, colunas_extras=("aviso",))
+    assert set(configuracao) == {"nota", "aviso"}
+    assert configuracao["nota"]["alignment"] == "right"

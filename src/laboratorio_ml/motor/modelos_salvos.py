@@ -295,6 +295,7 @@ def prever(pacote: dict, tabela: pd.DataFrame) -> pd.DataFrame:
         while nome_probabilidade in resultado.columns:
             nome_probabilidade += "_modelo"
         resultado[nome_probabilidade] = probabilidades.max(axis=1).round(4)
+        resultado.attrs["coluna_probabilidade"] = nome_probabilidade
     else:
         resultado[nome] = np.asarray(previsto, dtype=float)
     _acrescentar_aviso(resultado, pacote, entradas)

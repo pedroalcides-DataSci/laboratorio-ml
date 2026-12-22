@@ -340,3 +340,9 @@ def test_versoes_avisam_so_de_mudanca_grande_fora_do_scikit_learn():
     }
     diferentes = modelos_salvos._versoes_diferentes(pacote)
     assert [d.split()[0] for d in diferentes] == ["xgboost"]
+
+
+def test_previsao_guarda_o_nome_da_coluna_de_probabilidade():
+    tabela, pacote = treinar_e_salvar(IRIS, CLASSIFICACAO)
+    previsoes = modelos_salvos.prever(pacote, tabela.drop(columns="alvo"))
+    assert previsoes.attrs["coluna_probabilidade"] == "probabilidade"

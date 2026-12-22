@@ -1,6 +1,7 @@
 """Como os números aparecem na tela: vírgula decimal e "—" quando falta valor."""
 
 import pandas as pd
+import streamlit as st
 
 SEM_VALOR = "—"
 ALGARISMOS_TABELA_LIVRE = 10
@@ -61,3 +62,18 @@ def formatar_tabela_de_notas(tabela: pd.DataFrame) -> pd.DataFrame:
 def formatar_tabela_livre(tabela: pd.DataFrame) -> pd.DataFrame:
     """Para tabelas do usuário: vírgula sem cortar casas, e "—" onde não há valor."""
     return _converter_numeros_em_texto(tabela, _formatar_valor_livre)
+
+
+def alinhar_numeros_a_direita(
+    tabela: pd.DataFrame, colunas_extras: tuple[str, ...] = ()
+) -> dict:
+    """Configuração de colunas para `st.dataframe`: números escritos como texto à direita.
+
+    Os números viram texto para ganhar vírgula e "—", e texto fica à esquerda; esta
+    configuração devolve o alinhamento de número. `tabela` é a original (com números).
+    """
+    nomes = [c for c in tabela.columns if pd.api.types.is_float_dtype(tabela[c])]
+    return {
+        nome: st.column_config.TextColumn(alignment="right")
+        for nome in [*nomes, *colunas_extras]
+    }

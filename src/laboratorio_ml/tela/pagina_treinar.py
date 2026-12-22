@@ -450,9 +450,11 @@ def _mostrar_exploracao(identificacao: str, tabela: pd.DataFrame) -> None:
     """Resumo das colunas, distribuição de uma coluna e correlação entre os números."""
     with st.expander("Explorar os dados"):
         st.markdown("**Resumo das colunas**")
+        resumo = exploracao.resumir_colunas(tabela)
         st.dataframe(
-            exploracao.formatar_resumo(exploracao.resumir_colunas(tabela)),
+            exploracao.formatar_resumo(resumo),
             hide_index=True,
+            column_config=formato.alinhar_numeros_a_direita(resumo),
         )
 
         coluna = st.selectbox(
@@ -573,7 +575,10 @@ def _mostrar_escolhas(fonte: str) -> dict | None:
     identificacao, nome_dados, tabela = escolha
     _aplicar_repeticao_aos_dados(fonte, identificacao, nome_dados, tabela)
     st.caption(f"{len(tabela)} linhas e {tabela.shape[1]} colunas. Primeiras linhas:")
-    st.dataframe(formato.formatar_tabela_livre(tabela.head()))
+    st.dataframe(
+        formato.formatar_tabela_livre(tabela.head()),
+        column_config=formato.alinhar_numeros_a_direita(tabela),
+    )
     _mostrar_exploracao(identificacao, tabela)
 
     st.subheader("2. O que prever")
