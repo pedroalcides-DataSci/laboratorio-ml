@@ -3,6 +3,10 @@
 address = "localhost"
 showEmailPrompt = false
 
+[client]
+# Esconde o botão "Deploy" (o app é só para este computador)
+toolbarMode = "minimal"
+
 [browser]
 # Não envia estatísticas de uso para o Streamlit
 gatherUsageStats = false

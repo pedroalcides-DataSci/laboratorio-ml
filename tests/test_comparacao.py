@@ -74,11 +74,26 @@ def test_avisos_de_base_diferente():
     avisos = pagina.avisar_diferencas_de_base(
         [criar(1), criar(2, dados="vinho", alvo="tipo")]
     )
-    assert len(avisos) == 2
+    assert len(avisos) == 1  # um aviso só, e não um por motivo
+    assert "têm dados e alvos diferentes" in avisos[0]
+    assert "tipos de problema" not in avisos[0]
     mudou = pagina.avisar_diferencas_de_base(
         [criar(1), criar(2, impressao_digital="bbbbbbbb")]
     )
     assert "conteúdo mudou" in mudou[0]
+
+
+def test_aviso_de_base_diferente_concorda_com_o_motivo():
+    (so_dados,) = pagina.avisar_diferencas_de_base([criar(1), criar(2, dados="vinho")])
+    assert "têm dados diferentes" in so_dados
+    (todos,) = pagina.avisar_diferencas_de_base(
+        [
+            criar(1),
+            criar(2, dados="vinho", alvo="tipo", tipo_problema="regressao"),
+        ]
+    )
+    assert "têm dados, alvos e tipos de problema diferentes" in todos
+    assert "notas que os experimentos têm em comum" in todos
 
 
 def test_so_aparecem_as_notas_que_todos_tem():

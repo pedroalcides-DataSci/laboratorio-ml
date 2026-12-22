@@ -301,15 +301,26 @@ def encontrar_linhas_diferentes(tabela: pd.DataFrame) -> list[str]:
 def avisar_diferencas_de_base(experimentos: list[dict]) -> list[str]:
     """Lista os motivos pelos quais comparar as notas pode enganar."""
     avisos = []
-    if len({e["tipo_problema"] for e in experimentos}) > 1:
-        avisos.append(
-            "Os tipos de problema são diferentes: só dá para comparar as notas em comum."
+    diferentes = [
+        rotulo
+        for campo, rotulo in [
+            ("dados", "dados"),
+            ("alvo", "alvos"),
+            ("tipo_problema", "tipos de problema"),
+        ]
+        if len({e[campo] for e in experimentos}) > 1
+    ]
+    if diferentes:
+        lista = diferentes[0]
+        if len(diferentes) > 1:  # "dados, alvos e tipos de problema"
+            lista = f"{', '.join(diferentes[:-1])} e {diferentes[-1]}"
+        aviso = (
+            f"Estes experimentos têm {lista} diferentes. As notas só se comparam "
+            "com os mesmos dados e o mesmo alvo: confira antes de tirar conclusões."
         )
-    for campo, rotulo in [("dados", "os dados"), ("alvo", "o alvo")]:
-        if len({e[campo] for e in experimentos}) > 1:
-            avisos.append(
-                f"Não são {rotulo} iguais. Notas de dados ou alvos diferentes não se comparam."
-            )
+        if "tipos de problema" in diferentes:
+            aviso += " Só dá para comparar as notas que os experimentos têm em comum."
+        avisos.append(aviso)
     impressoes = {
         e["impressao_digital"] for e in experimentos if e["impressao_digital"]
     }
@@ -499,7 +510,9 @@ def mostrar() -> None:
     _mostrar_backup()
     todos = historico.listar_experimentos()
     if not todos:
-        st.info("Nenhum experimento ainda. Treine um modelo na página Treinar.")
+        st.info(
+            "Nenhum experimento ainda. Treine um modelo nas páginas Exemplos ou Meu CSV."
+        )
         return
 
     experimentos = _filtrar_experimentos(todos)
