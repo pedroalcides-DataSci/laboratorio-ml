@@ -94,6 +94,35 @@ def test_grafico_de_classes_diz_o_que_cada_eixo_conta():
     assert codificacao["x"]["title"] == "Quantidade de exemplos"
 
 
+def _valores_da_distribuicao(textos: list[str]) -> list[str]:
+    grafico = graficos.criar_grafico_distribuicao(
+        pd.Series(textos, name="dia"), eh_numero=False
+    )
+    dados = next(iter(grafico.to_dict()["datasets"].values()))
+    return [linha["Valor"] for linha in dados]
+
+
+def test_distribuicao_de_dias_da_semana_segue_o_calendario():
+    # Sem isto, os dias vinham por quantidade ("sexta" antes de "segunda").
+    textos = ["sexta"] * 5 + ["Sábado"] * 4 + ["segunda-feira"] * 3 + ["domingo"] * 2
+    assert _valores_da_distribuicao(textos) == [
+        "segunda-feira",
+        "sexta",
+        "Sábado",
+        "domingo",
+    ]
+
+
+def test_distribuicao_de_dias_em_ingles_abreviados_tambem_segue_o_calendario():
+    textos = ["Fri"] * 3 + ["Mon"] * 2 + ["Wed"]
+    assert _valores_da_distribuicao(textos) == ["Mon", "Wed", "Fri"]
+
+
+def test_distribuicao_de_textos_comuns_continua_por_quantidade():
+    textos = ["sol"] * 3 + ["chuva"] * 2 + ["segunda"]
+    assert _valores_da_distribuicao(textos) == ["sol", "chuva", "segunda"]
+
+
 def test_correlacao_garante_altura_para_cada_linha():
     nomes = [f"coluna_{numero}" for numero in range(12)]
     correlacao = pd.DataFrame(0.0, index=nomes, columns=nomes)

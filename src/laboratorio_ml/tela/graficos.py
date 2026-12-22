@@ -1,12 +1,31 @@
 """Gráficos dos resultados, feitos com o Altair (já vem com o Streamlit)."""
 
 import functools
+import unicodedata
 
 import altair as alt
 import pandas as pd
 import streamlit as st
 
 MAXIMO_COLUNAS_NO_GRAFICO = 15
+
+# Dias da semana (sem acento, minúsculos e sem "-feira") e a posição de cada um:
+# segunda = 0 ... domingo = 6. Aceita português e inglês, por extenso ou abreviado.
+POSICAO_DO_DIA = {
+    nome: posicao
+    for posicao, nomes in enumerate(
+        [
+            ("segunda", "seg", "monday", "mon"),
+            ("terca", "ter", "tuesday", "tue"),
+            ("quarta", "qua", "wednesday", "wed"),
+            ("quinta", "qui", "thursday", "thu"),
+            ("sexta", "sex", "friday", "fri"),
+            ("sabado", "sab", "saturday", "sat"),
+            ("domingo", "dom", "sunday", "sun"),
+        ]
+    )
+    for nome in nomes
+}
 
 # Cores para categorias (uma por classe), na ordem: âmbar, framboesa, verde, oliva,
 # rosa-antigo e mostarda. Claras e escuras se alternam para separar no daltonismo
@@ -444,6 +463,22 @@ def criar_grafico_roc(curva: pd.DataFrame) -> alt.LayerChart:
     return (diagonal + linhas).properties(height=380)
 
 
+def _posicao_do_dia_da_semana(valor: object) -> int | None:
+    """Devolve 0 para segunda ... 6 para domingo, ou None se não for um dia da semana."""
+    texto = unicodedata.normalize("NFKD", str(valor)).encode("ascii", "ignore").decode()
+    texto = texto.lower().strip().rstrip(".").removesuffix("-feira")
+    return POSICAO_DO_DIA.get(texto.removesuffix(" feira"))
+
+
+def ordenar_dias_da_semana(contagem: pd.Series) -> pd.Series:
+    """Põe os dias de segunda a domingo. Se algum valor não for dia, não mexe."""
+    posicoes = [_posicao_do_dia_da_semana(valor) for valor in contagem.index]
+    if len(posicoes) < 2 or None in posicoes:
+        return contagem
+    ordem = sorted(range(len(posicoes)), key=posicoes.__getitem__)
+    return contagem.iloc[ordem]
+
+
 @_no_formato_brasileiro
 def criar_grafico_distribuicao(valores: pd.Series, eh_numero: bool) -> alt.Chart:
     """Histograma para números, ou barras com os valores mais comuns para textos."""
@@ -460,7 +495,7 @@ def criar_grafico_distribuicao(valores: pd.Series, eh_numero: bool) -> alt.Chart
             )
             .properties(height=260)
         )
-    mais_comuns = (
+    mais_comuns = ordenar_dias_da_semana(
         valores.dropna().astype(str).value_counts().head(MAXIMO_COLUNAS_NO_GRAFICO)
     )
     tabela = pd.DataFrame(
