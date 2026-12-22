@@ -1,4 +1,5 @@
 import sqlite3
+import threading
 from contextlib import closing
 
 import pytest
@@ -26,6 +27,48 @@ EXPERIMENTO = {
 @pytest.fixture(autouse=True)
 def usar_banco_temporario(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "CAMINHO_HISTORICO", tmp_path / "nova" / "teste.db")
+
+
+def test_varias_abas_abrindo_um_banco_antigo_ao_mesmo_tempo_nao_quebram(
+    tmp_path, monkeypatch
+):
+    abas = 4
+    erros = []
+    for rodada in range(10):
+        caminho = tmp_path / f"antigo_{rodada}.db"
+        with closing(sqlite3.connect(caminho)) as conexao:
+            conexao.execute(historico.CRIAR_TABELA)  # só as colunas da 1ª versão
+        monkeypatch.setattr(config, "CAMINHO_HISTORICO", caminho)
+        largada = threading.Barrier(abas)
+
+        def abrir(largada=largada):
+            largada.wait()
+            try:
+                historico.listar_experimentos()
+            except sqlite3.Error as erro:
+                erros.append(str(erro))
+
+        threads = [threading.Thread(target=abrir) for _ in range(abas)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+    assert erros == []
+    with closing(sqlite3.connect(caminho)) as conexao:
+        colunas = {
+            linha[1] for linha in conexao.execute("PRAGMA table_info(experimentos)")
+        }
+    assert set(historico.COLUNAS_NOVAS) <= colunas
+
+
+def test_banco_que_nao_abre_nao_deixa_o_arquivo_preso():
+    config.CAMINHO_HISTORICO.parent.mkdir(parents=True)
+    config.CAMINHO_HISTORICO.write_bytes(b"isto nao e um banco sqlite" * 50)
+    with pytest.raises(sqlite3.DatabaseError) as erro:
+        historico.listar_experimentos()
+    # Com a conexão esquecida aberta, o Windows não deixa apagar o arquivo.
+    config.CAMINHO_HISTORICO.unlink()
+    assert erro.value is not None
 
 
 def test_historico_comeca_vazio():

@@ -75,14 +75,34 @@ CREATE TABLE IF NOT EXISTS experimentos (
 """
 
 
-def _atualizar_tabela(conexao: sqlite3.Connection) -> None:
-    """Adiciona ao banco antigo as colunas novas que ainda não existem."""
-    existentes = {
+def _listar_colunas_existentes(conexao: sqlite3.Connection) -> set[str]:
+    return {
         linha["name"] for linha in conexao.execute("PRAGMA table_info(experimentos)")
     }
-    for nome, definicao in COLUNAS_NOVAS.items():
-        if nome not in existentes:
-            conexao.execute(f"ALTER TABLE experimentos ADD COLUMN {nome} {definicao}")
+
+
+def _atualizar_tabela(conexao: sqlite3.Connection) -> None:
+    """Adiciona ao banco antigo as colunas novas que ainda não existem.
+
+    Com duas abas abertas ao mesmo tempo, as duas veriam a coluna faltando e as duas
+    tentariam criá-la (erro "duplicate column name"). Por isso, quando falta coluna,
+    a atualização acontece dentro de uma trava de escrita (BEGIN IMMEDIATE) e a lista
+    de colunas é lida de novo já com a trava: só a primeira aba atualiza.
+    """
+    if COLUNAS_NOVAS.keys() <= _listar_colunas_existentes(conexao):
+        return
+    conexao.execute("BEGIN IMMEDIATE")
+    try:
+        existentes = _listar_colunas_existentes(conexao)
+        for nome, definicao in COLUNAS_NOVAS.items():
+            if nome not in existentes:
+                conexao.execute(
+                    f"ALTER TABLE experimentos ADD COLUMN {nome} {definicao}"
+                )
+        conexao.commit()
+    except BaseException:
+        conexao.rollback()
+        raise
 
 
 def _tabela_existe(conexao: sqlite3.Connection) -> bool:
@@ -107,11 +127,16 @@ def _abrir_banco() -> sqlite3.Connection:
     """Abre o banco e cria ou atualiza a pasta e a tabela quando preciso."""
     config.CAMINHO_HISTORICO.parent.mkdir(parents=True, exist_ok=True)
     conexao = sqlite3.connect(config.CAMINHO_HISTORICO)
-    conexao.row_factory = sqlite3.Row
-    if not _tabela_existe(conexao):
-        _apagar_modelos_orfaos()
-    conexao.execute(CRIAR_TABELA)
-    _atualizar_tabela(conexao)
+    try:
+        conexao.row_factory = sqlite3.Row
+        if not _tabela_existe(conexao):
+            _apagar_modelos_orfaos()
+        conexao.execute(CRIAR_TABELA)
+        _atualizar_tabela(conexao)
+    except BaseException:
+        # Sem isto o arquivo ficaria preso no Windows até o Python limpar a memória.
+        conexao.close()
+        raise
     return conexao
 
 
