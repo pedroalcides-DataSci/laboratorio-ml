@@ -2,29 +2,129 @@
 
 Um lugar para estudar, treinar e comparar modelos de aprendizado de máquina (Random Forest, XGBoost, árvore de decisão, linear, KNN) no seu computador.
 
-## Como instalar (Windows)
+## Como instalar (Windows), passo a passo
 
-1. Instale o **uv**, o programa que baixa o Python e as bibliotecas do projeto. No PowerShell:
+Feito para **Windows 10 ou 11**. No Mac não funciona com a versão atual, porque o pacote do XGBoost usado aqui não existe para Mac.
 
-   ```powershell
-   winget install --id=astral-sh.uv -e
-   ```
+**O que você precisa:** internet e cerca de 1 a 2 GB de espaço livre. **Não** precisa ter Python instalado nem conta no GitHub: o programa **uv** (passo 2) baixa o Python e todas as bibliotecas sozinho.
 
-   Depois, feche e abra o PowerShell. Outras formas de instalar: <https://docs.astral.sh/uv/getting-started/installation/>.
-2. Nesta página do GitHub, clique em **Code** e em **Download ZIP**, e extraia o arquivo.
-3. Abra o PowerShell dentro da pasta extraída e rode o comando abaixo. Na primeira vez, ele baixa o que falta (precisa de internet e demora alguns minutos).
+**Como usar os blocos de código abaixo:** cada bloco cinza é para **copiar e colar** no PowerShell. Cole com **Ctrl+V** (ou com o botão direito do mouse) e aperte **Enter**. Rode **um bloco de cada vez** e leia o "o que acontece" antes de passar ao próximo.
 
-Feito para Windows. No Mac não funciona com a versão atual, porque o pacote do XGBoost usado aqui não existe para Mac.
+### Passo 1. Abrir o PowerShell
 
-## Como rodar
+Aperte a tecla **Windows**, digite `PowerShell` e aperte **Enter**. Abre uma janela de texto: é nela que você vai colar os comandos. Não precisa abrir "como administrador".
+
+### Passo 2. Instalar o uv
+
+O **uv** é o programa que baixa o Python e as bibliotecas do projeto. Cole:
+
+```powershell
+winget install --id=astral-sh.uv -e
+```
+
+**O que acontece:** o Windows baixa e instala o uv. Se aparecer uma pergunta sobre termos de uso, digite `S` (ou `Y`) e aperte Enter.
+
+**Depois, feche a janela do PowerShell e abra outra** (passo 1 de novo). Sem isso, o Windows ainda não conhece o comando `uv`. Na janela nova, confira:
+
+```powershell
+uv --version
+```
+
+**Deu certo se** aparecer algo como `uv 0.13.14 (...)`. Se aparecer "o termo 'uv' não é reconhecido", feche e abra o PowerShell mais uma vez.
+
+> **Se o `winget` não for reconhecido** (acontece em alguns Windows 10 antigos), use o instalador oficial do uv, que não precisa do winget. Cole, aperte Enter, e depois feche e abra o PowerShell:
+>
+> ```powershell
+> powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+> ```
+
+### Passo 3. Baixar o projeto
+
+O bloco abaixo baixa o projeto do GitHub (um arquivo ZIP pequeno), extrai na sua pasta **Documentos** e entra na pasta do projeto:
+
+```powershell
+cd ([Environment]::GetFolderPath("MyDocuments"))
+Invoke-WebRequest -Uri "https://github.com/pedroalcides-DataSci/laboratorio-ml/archive/refs/heads/master.zip" -OutFile "laboratorio-ml.zip"
+Expand-Archive -Path "laboratorio-ml.zip" -DestinationPath "."
+cd "laboratorio-ml-master"
+```
+
+**O que acontece, linha por linha:**
+
+1. vai para a pasta **Documentos**;
+2. baixa o ZIP do projeto;
+3. extrai o ZIP, o que cria a pasta `laboratorio-ml-master`;
+4. entra nessa pasta. **A partir daqui, todos os comandos são dados dentro dela.**
+
+Confira que você está no lugar certo:
+
+```powershell
+dir
+```
+
+**Deu certo se** a lista mostrar `pyproject.toml`, `README.md`, `src` e `docs`. Se não mostrar, rode o `cd "laboratorio-ml-master"` de novo, ou veja a seção "Se algo der errado".
+
+> **Prefere o navegador?** Nesta página do GitHub, clique em **Code** e em **Download ZIP**, extraia o arquivo e abra o PowerShell dentro da pasta extraída (a que tem o arquivo `pyproject.toml`): no Explorador de Arquivos, clique com o botão direito em um espaço vazio da pasta, com a tecla **Shift** apertada, e escolha "Abrir janela do PowerShell aqui" (no Windows 11, "Abrir no Terminal").
+
+### Passo 4. Abrir o laboratório pela primeira vez
+
+Ainda dentro da pasta do projeto, cole:
 
 ```powershell
 uv run laboratorio-ml
 ```
 
-A tela abre no navegador. Para fechar, aperte `Ctrl+C` no terminal.
+**O que acontece na primeira vez** (demora **alguns minutos**, e precisa de internet):
+
+1. o uv baixa o **Python 3.14**, se você ainda não tiver;
+2. cria uma pasta `.venv` dentro do projeto e baixa as bibliotecas (pandas, scikit-learn, XGBoost, Streamlit e Altair). Aparecem várias linhas de texto, e é normal;
+3. abre o seu **navegador** na página `http://localhost:8501`: é o laboratório.
+
+Deixe a janela do PowerShell **aberta** enquanto usa o laboratório: ela é o "motor" do programa. Se o navegador não abrir sozinho, copie `http://localhost:8501` para a barra de endereços dele. Se essa porta já estiver em uso, o terminal mostra o endereço certo (por exemplo, `8502`).
+
+### Passo 5. Fazer o primeiro teste
+
+No navegador:
+
+1. no menu à esquerda, fique em **Exemplos**;
+2. escolha uma base pronta (por exemplo, "Calote no crédito");
+3. role a página até o fim e clique em **Treinar**;
+4. veja as notas, a matriz de confusão e os outros gráficos.
+
+Pronto: o laboratório está funcionando. Para saber o que cada parte faz, abra a página **Documentação** no menu.
 
 O visual tem **tema claro e escuro**. Para trocar, clique no menu **⋮** (canto de cima, à direita), em **Settings**, e escolha o tema (ou deixe seguir o do seu Windows).
+
+### Passo 6. Fechar o laboratório
+
+Volte à janela do PowerShell e aperte **Ctrl+C**. Aparece "Laboratório encerrado." Depois pode fechar a janela.
+
+### Nos próximos dias: abrir de novo
+
+Você **não** repete a instalação. Abra o PowerShell (passo 1) e cole:
+
+```powershell
+cd (Join-Path ([Environment]::GetFolderPath("MyDocuments")) "laboratorio-ml-master")
+uv run laboratorio-ml
+```
+
+**O que acontece:** entra na pasta do projeto e abre o laboratório. Agora leva só alguns segundos, porque tudo já foi baixado.
+
+### Onde ficam os seus dados
+
+Tudo o que você faz fica **só no seu computador**, dentro da pasta do projeto, em `dados`: o histórico de experimentos (`dados\processados\historico.db`) e os modelos salvos (`dados\processados\modelos`). Antes de apagar a pasta do projeto, baixe o histórico na página **Histórico**, em "Backup do histórico".
+
+### Se algo der errado
+
+| O que aparece | O que fazer |
+|---|---|
+| `uv` não é reconhecido | Feche o PowerShell e abra de novo. Se continuar, repita o passo 2. |
+| `winget` não é reconhecido | Use o instalador oficial do uv (a caixa no fim do passo 2). |
+| `Expand-Archive` diz que a pasta já existe | O projeto já foi extraído. Entre nela com `cd "laboratorio-ml-master"`, ou apague a pasta e repita o passo 3. |
+| `uv run` diz que não encontra o projeto | Você não está na pasta certa. Rode `dir`: precisa listar `pyproject.toml`. Entre na pasta com o `cd` do passo 3. |
+| Erro de rede ou de download | Confira a internet e rode `uv run laboratorio-ml` de novo: ele aproveita o que já foi baixado. Em rede de empresa ou escola, o acesso a `github.com` e `pypi.org` pode estar bloqueado. |
+| O navegador não abriu | Abra `http://localhost:8501` (ou o endereço que o terminal mostrar). |
+| Quer desinstalar | Apague a pasta `laboratorio-ml-master` (baixe antes o backup do histórico, se quiser guardá-lo). Para tirar também o uv: `winget uninstall --id=astral-sh.uv`. |
 
 ## O que dá para fazer
 
