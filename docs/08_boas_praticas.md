@@ -43,6 +43,8 @@ Sinais:
 
 Pergunte a cada coluna: **"Eu teria este valor na hora de prever?"** Se não, tire.
 
+Dados que seguem o **tempo** têm um vazamento parecido: se o app sortear as linhas, o modelo vê o dia anterior e o seguinte, e o teste fica fácil demais. Nesse caso escolha **Pelo tempo** em "Como separar treino e teste": o modelo treina com o passado e é testado no futuro.
+
 ## 7. Compare só o que é comparável
 
 Compare experimentos com **os mesmos dados e o mesmo alvo**. Notas de dados diferentes não dizem qual modelo é melhor. O app avisa quando o conteúdo mudou (impressão digital).

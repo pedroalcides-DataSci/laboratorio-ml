@@ -147,3 +147,9 @@ def test_documentacao_explica_o_nome_do_experimento(texto_dos_docs):
 
 def test_documentacao_diz_onde_trocar_o_tema(texto_dos_docs):
     assert "Tema claro ou escuro" in texto_dos_docs
+
+
+def test_documentacao_explica_a_separacao_pelo_tempo(texto_dos_docs):
+    assert "### Separar pelo tempo" in texto_dos_docs
+    assert "janelas no tempo" in texto_dos_docs
+    assert "31/12/2024" in texto_dos_docs

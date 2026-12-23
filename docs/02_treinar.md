@@ -52,10 +52,27 @@ Abra **Explorar os dados** antes de treinar.
 
 | Controle | Faixa | Padrão | Se aumentar |
 |---|---|---|---|
+| **Como separar treino e teste** | Sortear as linhas, ou Pelo tempo | Sortear as linhas | Pelo tempo, o teste são as linhas mais recentes (veja "Separar pelo tempo"). |
 | **Parte dos dados usada no teste** | 0,10 a 0,40 | 0,20 | A nota do teste fica mais confiável, mas sobra menos dado para o modelo aprender. |
 | **Semente** | 0 a 1.000.000 | 42 | Só muda o sorteio. Com o mesmo número, o resultado se repete. |
 | **Validação cruzada** | marcada ou não | desmarcada | Treina várias vezes e mostra média ± desvio. Fica mais lento. |
-| **Repetir o sorteio quantas vezes** | 1 a 5 | 1 | Mais repetições dão uma média mais estável, e levam mais tempo. |
+| **Repetir o sorteio quantas vezes** | 1 a 5 | 1 | Mais repetições dão uma média mais estável, e levam mais tempo. Some quando a separação é pelo tempo, porque não há sorteio. |
+
+### Separar pelo tempo
+
+Por padrão o app **sorteia** as linhas para o treino e o teste. Isso é bom quando as linhas não têm ordem (cada cliente, cada imóvel). Mas, se os dados seguem o **tempo** (vendas por dia, sensores por hora), o sorteio mistura passado e futuro: o modelo vê o dia anterior e o seguinte e "adivinha" o do meio. A nota do teste fica boa demais, e na vida real você vai prever um futuro que o modelo nunca viu (é um tipo de vazamento).
+
+Em **Como separar treino e teste**, escolha **Pelo tempo**:
+
+- O app põe as linhas em ordem de tempo. O modelo treina com o começo, e o **teste são as linhas mais recentes** (o fim).
+- Em **Ordem do tempo**, escolha **A ordem das linhas do arquivo** (as linhas já estão da mais antiga para a mais nova) ou uma coluna de data ou de números (como o ano). As datas podem estar como `2024-12-31` ou `31/12/2024`. Valores vazios ou que não são data nem número geram um aviso, e nada é treinado.
+- A coluna escolhida **só ordena**: ela não entra no modelo. Para usar o mês ou o dia da semana, crie essas colunas no arquivo.
+- A **validação cruzada** anda em **janelas no tempo**: cada janela treina com o passado e testa no trecho seguinte. Como não há sorteio, a opção "Repetir o sorteio" some.
+- A **busca de parâmetros** usa 3 janelas no tempo, só dentro do treino.
+- A **curva de aprendizado** usa uma divisão só (o fim testa) e começa pelas linhas mais recentes do passado. Por isso ela não tem a faixa de variação.
+- Todas as classes precisam aparecer no começo dos dados. Se uma classe só existe nas linhas mais recentes, o app avisa.
+
+Espere notas **mais baixas** do que no sorteio: elas são mais honestas. O Histórico mostra a **Separação treino/teste** de cada experimento, e **Repetir este experimento** refaz a mesma separação.
 
 ### Validação cruzada
 
