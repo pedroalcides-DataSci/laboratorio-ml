@@ -250,8 +250,11 @@ def montar_configuracao(experimento: dict) -> dict[str, str]:
     )
     configuracao["Semente"] = experimento["semente"]
     configuracao["Linhas usadas"] = experimento["linhas"]
-    if experimento["validacao"]:
-        configuracao["Validação cruzada"] = formatar_validacao(experimento)
+    # Uma linha por nota: texto único e longo ficava cortado e escondia o R².
+    for nome, nota in experimento["validacao"].get("notas_modelo", {}).items():
+        configuracao[f"{ORIGEM_VALIDACAO} ({nome})"] = formato.formatar_media_e_desvio(
+            nota
+        )
     return {
         nome: formato.formatar_valor_de_configuracao(valor)
         for nome, valor in configuracao.items()

@@ -452,3 +452,18 @@ def test_banco_ja_existente_mantem_os_modelos_salvos(tmp_path):
     (pasta / "modelo_1.pkl").write_bytes(b"x")
     historico.listar_experimentos()
     assert (pasta / "modelo_1.pkl").exists()
+
+
+def test_configuracao_mostra_uma_linha_de_validacao_por_nota():
+    validacao = {
+        "notas_modelo": {
+            "MAE": {"media": 102.608, "desvio": 10.865},
+            "R²": {"media": 0.883, "desvio": 0.028},
+        }
+    }
+    historico.salvar_experimento(EXPERIMENTO | {"validacao": validacao})
+    (salvo,) = historico.listar_experimentos()
+    configuracao = pagina_historico.montar_configuracao(salvo)
+    assert configuracao["Validação cruzada (MAE)"] == "102,608 ± 10,865"
+    assert configuracao["Validação cruzada (R²)"] == "0,883 ± 0,028"
+    assert "Validação cruzada" not in configuracao
