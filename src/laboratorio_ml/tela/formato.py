@@ -46,9 +46,23 @@ def formatar_tamanho(megabytes: float) -> str:
     return f"{megabytes:.1f} MB".replace(".", ",")
 
 
-def _formatar_valor_livre(valor: float) -> str:
-    """Número com vírgula e sem zeros sobrando: 12,3456 (e 7, não 7,0000)."""
-    return format(valor, f".{ALGARISMOS_TABELA_LIVRE}g").replace(".", ",")
+def _formatar_valor_livre(valor: float, milhar: bool = False) -> str:
+    """Número com vírgula e sem zeros sobrando: 12,3456 (e 7, não 7,0000).
+
+    Com `milhar`, o ponto separa os milhares: 6.135,29.
+    """
+    texto = format(valor, f"{',' if milhar else ''}.{ALGARISMOS_TABELA_LIVRE}g")
+    return texto.translate(str.maketrans(",.", ".,"))
+
+
+def _coluna_tem_casas(valores: pd.Series) -> bool:
+    """Diz se algum valor da coluna tem parte decimal (6135,29), e não só inteiros.
+
+    Só essas colunas ganham ponto de milhar: uma coluna de inteiros pode ser um ano
+    ou um código (2024, 10234), que não se escreve como 2.024.
+    """
+    sem_vazios = valores.dropna()
+    return bool((sem_vazios % 1 != 0).any())
 
 
 def _converter_numeros_em_texto(tabela: pd.DataFrame, formatar) -> pd.DataFrame:
@@ -77,8 +91,20 @@ def formatar_tabela_de_notas(tabela: pd.DataFrame) -> pd.DataFrame:
 
 
 def formatar_tabela_livre(tabela: pd.DataFrame) -> pd.DataFrame:
-    """Para tabelas do usuário: vírgula sem cortar casas, e "—" onde não há valor."""
-    return _converter_numeros_em_texto(tabela, _formatar_valor_livre)
+    """Para tabelas do usuário: vírgula sem cortar casas, e "—" onde não há valor.
+
+    Colunas com casas decimais ganham o ponto de milhar (6.135,29).
+    """
+    pronta = _converter_numeros_em_texto(tabela, _formatar_valor_livre)
+    for coluna in tabela.columns:
+        if pd.api.types.is_float_dtype(tabela[coluna]) and _coluna_tem_casas(
+            tabela[coluna]
+        ):
+            pronta[coluna] = [
+                SEM_VALOR if pd.isna(v) else _formatar_valor_livre(v, milhar=True)
+                for v in tabela[coluna]
+            ]
+    return pronta
 
 
 def _casas_da_coluna(valores: pd.Series) -> int:
@@ -97,8 +123,11 @@ def formatar_tabela_com_casas_iguais(tabela: pd.DataFrame) -> pd.DataFrame:
     for coluna in tabela.columns:
         if pd.api.types.is_float_dtype(tabela[coluna]):
             casas = _casas_da_coluna(tabela[coluna])
+            milhar = "," if casas > 0 else ""
             pronta[coluna] = [
-                SEM_VALOR if pd.isna(valor) else f"{valor:.{casas}f}".replace(".", ",")
+                SEM_VALOR
+                if pd.isna(valor)
+                else f"{valor:{milhar}.{casas}f}".translate(str.maketrans(",.", ".,"))
                 for valor in tabela[coluna]
             ]
     return pronta

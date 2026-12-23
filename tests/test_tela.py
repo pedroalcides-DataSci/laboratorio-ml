@@ -626,7 +626,7 @@ def test_previa_dos_dados_usa_virgula_e_traco_no_lugar_de_none(tela_csv):
     assert not tela_csv.exception
     previa = tela_csv.dataframe[0].value
     assert previa.loc[0, "renda"] == "—"
-    assert previa.loc[1, "renda"] == "1001,5"
+    assert previa.loc[1, "renda"] == "1.001,5"
     assert "None" not in previa.to_string()
 
 

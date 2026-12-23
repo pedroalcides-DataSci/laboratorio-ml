@@ -72,6 +72,25 @@ def test_tabela_com_casas_iguais_usa_as_mesmas_casas_em_cada_coluna():
         }
     )
     pronta = formato.formatar_tabela_com_casas_iguais(tabela)
-    assert pronta["renda"].tolist() == ["6135,29", "3603,40", formato.SEM_VALOR]
+    assert pronta["renda"].tolist() == ["6.135,29", "3.603,40", formato.SEM_VALOR]
     assert pronta["taxa"].tolist() == ["1", "2", "3"]  # sem casas, sem ",0" sobrando
     assert pronta["idade"].tolist() == [32, 56, 45]  # inteiros ficam como estão
+
+
+def test_tabela_livre_poe_milhar_so_em_colunas_com_casas_decimais():
+    tabela = pd.DataFrame(
+        {
+            "renda": [6135.29, 250000.5, np.nan],
+            "ano": [2024.0, 2025.0, np.nan],  # inteiros: não pode virar "2.024"
+        }
+    )
+    pronta = formato.formatar_tabela_livre(tabela)
+    assert pronta["renda"].tolist() == ["6.135,29", "250.000,5", formato.SEM_VALOR]
+    assert pronta["ano"].tolist() == ["2024", "2025", formato.SEM_VALOR]
+
+
+def test_tabela_com_casas_iguais_tambem_poe_milhar_so_com_casas():
+    tabela = pd.DataFrame({"renda": [6135.29, 250000.0], "codigo": [10234.0, 10235.0]})
+    pronta = formato.formatar_tabela_com_casas_iguais(tabela)
+    assert pronta["renda"].tolist() == ["6.135,29", "250.000,00"]
+    assert pronta["codigo"].tolist() == ["10234", "10235"]
