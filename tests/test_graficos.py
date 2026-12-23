@@ -624,3 +624,24 @@ def test_numeros_das_celulas_fortes_trocam_para_a_cor_que_contrasta():
     condicao = camadas[1]["encoding"]["color"]
     assert condicao["value"] == cores["texto"]
     assert condicao["condition"]["value"] == cores["sobre_forte"]
+
+
+def _eixo_x_da_distribuicao(numeros: list[float]) -> dict:
+    grafico = graficos.criar_grafico_distribuicao(
+        pd.Series(numeros, name="idade"), eh_numero=True
+    )
+    return grafico.to_dict()["encoding"]["x"]
+
+
+def test_histograma_de_numeros_inteiros_nao_mostra_casas_no_eixo():
+    # Sem isto, a idade aparecia como "18,0  20,0  22,0" com os rótulos colados.
+    eixo = _eixo_x_da_distribuicao([18, 25, 40, 76, 33])
+    assert eixo["axis"]["format"] == ".0f"
+    assert eixo["bin"]["minstep"] == 1
+    assert eixo["axis"]["tickCount"] <= 10
+
+
+def test_histograma_de_numeros_com_casas_mantem_o_formato_padrao():
+    eixo = _eixo_x_da_distribuicao([18.5, 25.25, 40.0])
+    assert "format" not in eixo["axis"]
+    assert "minstep" not in eixo["bin"]

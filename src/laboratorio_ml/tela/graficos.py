@@ -603,10 +603,15 @@ def criar_grafico_distribuicao(valores: pd.Series, eh_numero: bool) -> alt.Chart
     if eh_numero:
         limpos = valores.replace([float("inf"), float("-inf")], pd.NA).dropna()
         base = alt.Chart(pd.DataFrame({"Valor": limpos.astype(float)}))
+        inteiros = bool((limpos.astype(float) % 1 == 0).all())
+        # Coluna de números inteiros: o eixo não mostra casas (18, e não 18,0) e os
+        # cestos não ficam mais estreitos que 1.
+        eixo_x = alt.Axis(tickCount=8, format=".0f" if inteiros else alt.Undefined)
+        cestos = alt.Bin(maxbins=30, minstep=1 if inteiros else alt.Undefined)
         return (
             base.mark_bar(color=cores["forte"], opacity=0.85, cornerRadiusEnd=2)
             .encode(
-                x=alt.X("Valor:Q", bin=alt.Bin(maxbins=30), title=str(valores.name)),
+                x=alt.X("Valor:Q", bin=cestos, title=str(valores.name), axis=eixo_x),
                 y=alt.Y("count()", title="Exemplos"),
             )
             .properties(height=260)
