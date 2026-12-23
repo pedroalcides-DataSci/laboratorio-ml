@@ -28,6 +28,12 @@ COR_DESTAQUE_ESCURO = "rgba(227, 155, 59, 0.24)"
 
 ORIGEM_TESTE = "Teste"
 ORIGEM_VALIDACAO = "Validação cruzada"
+# Sem dizer a cor das marcas: no tema escuro a linha de variação é clara.
+LEGENDA_DA_COMPARACAO = (
+    "Marca cinza = chute (modelo de referência). Linha fina = o quanto a nota "
+    "varia na validação cruzada. Em MAE e RMSE, menor é melhor."
+)
+TITULO_DA_TABELA_LADO_A_LADO = "**Escolhas lado a lado** (linhas destacadas = diferem)"
 
 FILTROS = {
     "Dados": "dados",
@@ -491,12 +497,9 @@ def _mostrar_comparacao(experimentos: list[dict]) -> None:
             st.info("Nenhum dos experimentos marcados fez validação cruzada.")
         else:
             st.altair_chart(graficos.criar_grafico_comparacao(comparacao, nome_nota))
-            st.caption(
-                "Traço cinza = chute (modelo de referência). Linha escura = o quanto a "
-                "nota varia na validação cruzada. Em MAE e RMSE, menor é melhor."
-            )
+            st.caption(LEGENDA_DA_COMPARACAO)
 
-    st.markdown("**Escolhas lado a lado** (linhas em âmbar = diferem)")
+    st.markdown(TITULO_DA_TABELA_LADO_A_LADO)
     tabela = montar_tabela_comparacao(experimentos)
     st.dataframe(
         _destacar_linhas_diferentes(tabela),

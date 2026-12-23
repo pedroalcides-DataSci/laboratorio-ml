@@ -953,6 +953,17 @@ def test_formatar_resultado_da_importacao_conta_o_que_aconteceu():
     )
 
 
+def test_legendas_da_comparacao_nao_dizem_a_cor_da_linha_nem_do_destaque():
+    # No tema escuro a linha de variação é clara e o destaque é marrom: dizer
+    # "linha escura" ou "linhas em âmbar" estaria errado em um dos temas.
+    from laboratorio_ml.tela import pagina_historico
+
+    legenda = pagina_historico.LEGENDA_DA_COMPARACAO
+    assert "Linha fina" in legenda
+    assert "escura" not in legenda
+    assert "âmbar" not in pagina_historico.TITULO_DA_TABELA_LADO_A_LADO
+
+
 def test_pluralizar_usa_o_singular_so_para_um():
     from laboratorio_ml.tela import formato
 

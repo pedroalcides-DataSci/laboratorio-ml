@@ -281,7 +281,7 @@ def criar_grafico_previsoes(
 def criar_grafico_comparacao(
     comparacao: pd.DataFrame, nome_nota: str
 ) -> alt.LayerChart:
-    """Uma barra por experimento. Traço escuro = variação da validação; cinza = chute.
+    """Uma barra por experimento. Traço fino = variação da validação; cinza = chute.
 
     O valor da nota fica escrito dentro das barras (nas muito curtas ele só aparece
     ao passar o mouse).

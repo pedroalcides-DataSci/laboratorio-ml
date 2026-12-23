@@ -99,4 +99,4 @@ O app escreve essas frases sozinho abaixo do gráfico. As regras: "colada no chu
 
 ## Comparar experimentos
 
-No Histórico, marque 2 ou mais linhas. O app mostra um gráfico de barras da nota escolhida (com um traço escuro para a variação da validação cruzada, quando houve, e uma marca cinza para o chute) e uma tabela de configurações lado a lado com as diferenças destacadas. Só compare experimentos com **os mesmos dados e o mesmo alvo**: o app avisa quando não são.
+No Histórico, marque 2 ou mais linhas. O app mostra um gráfico de barras da nota escolhida (com um traço fino para a variação da validação cruzada, quando houve, e uma marca cinza para o chute, e a nota escrita dentro das barras) e uma tabela de configurações lado a lado com as diferenças destacadas. Só compare experimentos com **os mesmos dados e o mesmo alvo**: o app avisa quando não são.
