@@ -24,6 +24,8 @@ uv run laboratorio-ml
 
 A tela abre no navegador. Para fechar, aperte `Ctrl+C` no terminal.
 
+O visual tem **tema claro e escuro**. Para trocar, clique no menu **⋮** (canto de cima, à direita), em **Settings**, e escolha o tema (ou deixe seguir o do seu Windows).
+
 ## O que dá para fazer
 
 - **Exemplos** e **Meu CSV:** duas páginas de treino iguais, que mudam só a origem dos dados. Em **Exemplos**, escolha uma base pronta (cinco bases inventadas, com defeitos de dados reais: demanda de uma loja, falha de máquinas, calote no crédito, preço de imóveis e demanda de sorvete; cada uma vem com uma descrição curta). Em **Meu CSV**, envie o seu arquivo. Nas duas, ajuste os parâmetros e veja as notas no treino e no teste.

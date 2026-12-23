@@ -143,3 +143,7 @@ def test_documentacao_usa_sobreajuste_e_subajuste_com_o_termo_em_ingles(texto_do
 
 def test_documentacao_explica_o_nome_do_experimento(texto_dos_docs):
     assert "Nome do experimento" in texto_dos_docs
+
+
+def test_documentacao_diz_onde_trocar_o_tema(texto_dos_docs):
+    assert "Tema claro ou escuro" in texto_dos_docs
