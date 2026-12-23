@@ -521,3 +521,21 @@ def test_rotulo_do_experimento_usa_o_nome_quando_existe():
         formato.rotular_experimento({"id": 5, "nome": "Meu teste"})
         == "Nº 5 · Meu teste"
     )
+
+
+def test_configuracao_e_csv_dizem_como_treino_e_teste_foram_separados():
+    divisoes = [
+        ({"modo": "sorteio"}, "Sorteio"),
+        ({"modo": "tempo", "coluna": ""}, "Pelo tempo (ordem das linhas)"),
+        ({"modo": "tempo", "coluna": "data"}, "Pelo tempo (coluna data)"),
+        ({"modo": "futuro"}, "futuro"),  # backup de outra versão: mostra o que veio
+    ]
+    for divisao, _ in divisoes:
+        historico.salvar_experimento(EXPERIMENTO | {"divisao": divisao})
+    guardados = list(reversed(historico.listar_experimentos()))
+    for experimento, (_, texto) in zip(guardados, divisoes, strict=True):
+        configuracao = pagina_historico.montar_configuracao(experimento)
+        assert configuracao["Separação treino/teste"] == texto
+    csv = pagina_historico.montar_csv(guardados).decode("utf-8-sig")
+    assert "Separação treino/teste" in csv
+    assert "Pelo tempo (coluna data)" in csv

@@ -162,9 +162,16 @@ def mostrar_resultado(resultado: dict) -> None:
     """Mostra o ranking, a melhor combinação e um gráfico por parâmetro variado."""
     st.divider()
     st.subheader(resultado["titulo"])
+    no_tempo = resultado["tentativas"][0]["validacao"].get("no_tempo", False)
+    validacao = (
+        f"{resultado['dobras']} janelas no tempo (cada uma treina com o passado e "
+        "testa no trecho seguinte)"
+        if no_tempo
+        else f"{resultado['dobras']} dobras"
+    )
     st.caption(
         f"{len(resultado['tentativas'])} combinações, cada uma avaliada com validação "
-        f"cruzada de {resultado['dobras']} dobras só nos dados de treino. As notas do "
+        f"cruzada de {validacao}, só nos dados de treino. As notas do "
         "teste ficaram guardadas só para conferir a escolha: escolher olhando o teste "
         'faria o teste "viciar". Cada tentativa foi salva no histórico.'
     )

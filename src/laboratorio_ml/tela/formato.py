@@ -23,6 +23,19 @@ def rotular_experimento(experimento: dict) -> str:
     return f"Nº {experimento['id']} · {nome}" if nome else f"Nº {experimento['id']}"
 
 
+def descrever_divisao(divisao: dict) -> str:
+    """Diz em palavras como treino e teste foram separados (para o Histórico)."""
+    modo = divisao.get("modo")
+    if modo == "sorteio":
+        return "Sorteio"
+    if modo == "tempo":
+        coluna = divisao.get("coluna", "")
+        if coluna:
+            return f"Pelo tempo (coluna {coluna})"
+        return "Pelo tempo (ordem das linhas)"
+    return str(modo)  # backup de outra versão: mostra o que veio
+
+
 def pluralizar(quantidade: int, singular: str, plural: str) -> str:
     """Junta o número ao texto no singular (só para 1) ou no plural: "2 experimentos"."""
     return f"{quantidade} {singular if quantidade == 1 else plural}"

@@ -113,6 +113,42 @@ def _avisar_texto_em_ordem(modelo: str, escolhas: dict) -> None:
         )
 
 
+def _escolher_divisao(chave: str, colunas_do_tempo: list[str]) -> dict:
+    """Pergunta como separar treino e teste: sorteando as linhas ou pelo tempo."""
+    modo = st.radio(
+        "Como separar treino e teste",
+        list(controles.ROTULOS_DA_SEPARACAO),
+        format_func=controles.ROTULOS_DA_SEPARACAO.get,
+        key="divisao_modo",
+        help=(
+            "Sortear mistura as linhas. Se os dados seguem o tempo (vendas por dia, "
+            "por exemplo), o sorteio deixa o teste fácil demais, porque o modelo vê "
+            "o dia anterior e o seguinte. Pelo tempo, o modelo treina com o começo e "
+            "é testado no fim, como na vida real."
+        ),
+    )
+    if modo == treino.SORTEIO:
+        return dict(treino.DIVISAO_PADRAO)
+    coluna = st.selectbox(
+        "Ordem do tempo",
+        [treino.ORDEM_DO_ARQUIVO, *colunas_do_tempo],
+        format_func=lambda nome: nome or controles.ORDEM_DAS_LINHAS,
+        key=f"divisao_coluna_{chave}",
+    )
+    if coluna:
+        st.caption(
+            f'A coluna "{coluna}" só ordena as linhas e não entra no modelo. Para '
+            "usar o mês ou o dia da semana, crie essas colunas no arquivo. O teste "
+            "fica com as linhas mais recentes (o fim)."
+        )
+    else:
+        st.caption(
+            "As linhas do arquivo precisam estar da mais antiga para a mais nova. "
+            "O teste fica com as últimas (o fim)."
+        )
+    return {"modo": treino.TEMPO, "coluna": coluna}
+
+
 def _escolher_modo(modelo: str) -> str:
     """Pergunta se é um treino ou uma busca (o chute não tem parâmetros para buscar)."""
     if not modelos.PARAMETROS[modelo]:
@@ -126,12 +162,17 @@ def _escolher_modo(modelo: str) -> str:
     )
 
 
-def _escolher_validacao() -> int:
-    """Pergunta se faz validação cruzada. Devolve quantos sorteios (0 = não fazer)."""
+def _escolher_validacao(no_tempo: bool = False) -> int:
+    """Pergunta se faz validação cruzada. Devolve quantos sorteios (0 = não fazer).
+
+    No tempo não há sorteio para repetir: a validação anda em janelas, e vale 1.
+    """
     if not st.checkbox(
         "Validação cruzada (mais confiável, mais lenta)", key="validacao"
     ):
         return 0
+    if no_tempo:
+        return 1
     return st.slider(
         "Repetir o sorteio quantas vezes",
         1,
@@ -272,10 +313,18 @@ def _mostrar_validacao(resultado: dict) -> None:
         return
     validado = resultado["validacao"]
     metricas = treino.METRICAS[resultado["tipo_problema"]]
+    if validado.get("no_tempo"):
+        resumo = (
+            f"{validado['avaliacoes']} janelas no tempo (cada uma treina com o passado "
+            "e testa no trecho seguinte)"
+        )
+    else:
+        resumo = (
+            f"{validado['avaliacoes']} treinos "
+            f"({validado['dobras']} dobras × {validado['repeticoes']} sorteio(s))"
+        )
     st.markdown(
-        f"**Validação cruzada:** {validado['avaliacoes']} treinos "
-        f"({validado['dobras']} dobras × {validado['repeticoes']} sorteio(s)). "
-        "Cada nota é a média ± o quanto ela varia."
+        f"**Validação cruzada:** {resumo}. Cada nota é a média ± o quanto ela varia."
     )
     st.caption(
         "Ela usa todas as linhas (treino e teste juntos): serve para ver o quanto a "
@@ -317,6 +366,11 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
 
     for aviso in resultado["avisos"]:
         st.warning(aviso)
+    if treino.divisao_no_tempo(resultado.get("divisao")):
+        st.caption(
+            "Treino e teste separados pelo tempo: o modelo treinou com o começo dos "
+            "dados e foi testado nas linhas mais recentes."
+        )
     _mostrar_notas(resultado)
     _mostrar_validacao(resultado)
 
@@ -422,10 +476,12 @@ def _mostrar_salvar_modelo(resultado: dict) -> None:
 def _mostrar_curva_de_aprendizado(tipo_problema: str) -> None:
     """Botão e gráfico da curva de aprendizado (só calcula quando a pessoa pede)."""
     tabela, escolhas = st.session_state["base_curva"]
+    no_tempo = treino.divisao_no_tempo(escolhas.get("divisao"))
     st.markdown("**Curva de aprendizado**")
+    treinos = "10 vezes" if no_tempo else "25 vezes"
     st.caption(
-        "Mostra se mais dados ajudariam. É lenta (treina o modelo 25 vezes), por isso "
-        "só calcula quando você pedir."
+        f"Mostra se mais dados ajudariam. É lenta (treina o modelo {treinos}), por "
+        "isso só calcula quando você pedir."
     )
     if st.button("Calcular curva de aprendizado", key="curva"):
         sem_teste = {k: v for k, v in escolhas.items() if k != "tamanho_teste"}
@@ -445,8 +501,14 @@ def _mostrar_curva_de_aprendizado(tipo_problema: str) -> None:
     with esquerda:
         st.altair_chart(graficos.criar_grafico_curva_aprendizado(curva, medida))
     tracejada = " A linha tracejada é o chute." if "Chute" in curva else ""
+    faixa = (
+        "Pelo tempo há uma divisão só (o fim testa, o passado treina, começando pelas "
+        "linhas mais recentes), por isso não há faixa de variação."
+        if no_tempo
+        else "A faixa clara é o quanto a nota varia entre as dobras."
+    )
     st.caption(
-        f"Nota: {medida}. A faixa clara é o quanto a nota varia entre as dobras.{tracejada} "
+        f"Nota: {medida}. {faixa}{tracejada} "
         + " ".join(validacao.interpretar_curva(curva, tipo_problema))
     )
 
@@ -665,6 +727,7 @@ def _mostrar_escolhas(fonte: str) -> dict | None:
         else:
             parametros = _escolher_parametros(modelo, tipo_problema)
     with direita:
+        divisao = _escolher_divisao(chave, [nome for nome in nomes if nome != alvo])
         tamanho_teste = st.slider(
             "Parte dos dados usada no teste",
             config.TAMANHO_TESTE_MINIMO,
@@ -689,19 +752,20 @@ def _mostrar_escolhas(fonte: str) -> dict | None:
             )
             repeticoes = 0
         else:
-            repeticoes = _escolher_validacao()
+            repeticoes = _escolher_validacao(treino.divisao_no_tempo(divisao))
     escolha_preparacao = _escolher_preparacao()
     _avisar_texto_em_ordem(modelo, escolha_preparacao)
 
     escolhas = {
         "alvo": alvo,
-        "colunas": colunas,
+        "colunas": treino.tirar_coluna_do_tempo(colunas, divisao),
         "tipo_problema": tipo_problema,
         "modelo": modelo,
         "parametros": parametros,
         "tamanho_teste": tamanho_teste,
         "semente": semente,
         "preparacao": escolha_preparacao,
+        "divisao": divisao,
     }
     assinatura = montar_assinatura(
         identificacao,

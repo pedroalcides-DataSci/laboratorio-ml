@@ -1543,3 +1543,118 @@ def test_lista_de_modelos_do_prever_mostra_o_nome_quando_existe():
     assert rotulo == "Nº 5 · Floresta rasa · Random Forest em Calote (2026-12-20 10:30)"
     sem_nome = pagina_prever._rotular_modelo(experimento | {"nome": ""})
     assert sem_nome == "Nº 5 · Random Forest em Calote (2026-12-20 10:30)"
+
+
+# --- Separar treino e teste pelo tempo ---
+
+
+def achar_selectbox(app, rotulo):
+    return next(s for s in app.selectbox if s.label == rotulo)
+
+
+def vendas_do_dia(i):
+    """Vendas que sobem com o tempo, mais um efeito do estoque (que não é cópia delas)."""
+    return i * 3 + (i * 7) % 13
+
+
+def montar_csv_com_datas(linhas=40, estragar=False):
+    """Vendas por dia, com a data em DD/MM/AAAA e as linhas embaralhadas."""
+    dias = pd.date_range("2024-01-01", periods=linhas)
+    corpo = [
+        f"{dia:%d/%m/%Y};{(i * 7) % 13};{i % 2};{vendas_do_dia(i)}"
+        for i, dia in enumerate(dias)
+    ]
+    if estragar:
+        corpo[5] = "ontem à tarde;9;1;30"
+    ordem = np.random.default_rng(0).permutation(linhas)
+    cabecalho = "data;estoque;promocao;vendas"
+    return "\n".join([cabecalho, *(corpo[i] for i in ordem)]).encode("utf-8")
+
+
+def enviar_csv_com_datas(tela_csv, **opcoes):
+    tela_csv.file_uploader(key="arquivo").set_value(
+        ("vendas.csv", montar_csv_com_datas(**opcoes), "text/csv")
+    ).run()
+
+
+def test_treinar_pelo_tempo_com_a_ordem_do_arquivo_guarda_a_divisao(tela):
+    tela.selectbox(key="exemplo").select("Demanda de sorvete (vendas por dia)").run()
+    assert tela.radio(key="divisao_modo").value == "sorteio"
+    tela.radio(key="divisao_modo").set_value("tempo").run()
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    assert not tela.error
+    (experimento,) = historico.listar_experimentos()
+    assert experimento["divisao"] == {"modo": "tempo", "coluna": ""}
+    assert any("separados pelo tempo" in c.value for c in tela.caption)
+
+
+def test_validacao_cruzada_no_tempo_esconde_o_sorteio_e_fala_em_janelas(tela):
+    tela.selectbox(key="exemplo").select("Demanda de sorvete (vendas por dia)").run()
+    tela.radio(key="divisao_modo").set_value("tempo").run()
+    tela.checkbox(key="validacao").check().run()
+    assert not [s for s in tela.slider if s.key == "repeticoes"]
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    (experimento,) = historico.listar_experimentos()
+    assert experimento["validacao"]["no_tempo"] is True
+    assert any("janelas no tempo" in m.value for m in tela.markdown)
+
+
+def test_coluna_de_data_ordena_o_tempo_e_nao_entra_no_modelo(tela_csv):
+    enviar_csv_com_datas(tela_csv)
+    tela_csv.radio(key="divisao_modo").set_value("tempo").run()
+    achar_selectbox(tela_csv, "Ordem do tempo").select("data").run()
+    assert any('"data" só ordena' in c.value for c in tela_csv.caption)
+    tela_csv.button(key="treinar").click().run()
+    assert not tela_csv.exception
+    assert not tela_csv.error
+    (experimento,) = historico.listar_experimentos()
+    assert experimento["divisao"] == {"modo": "tempo", "coluna": "data"}
+    assert "data" not in experimento["colunas"]
+    # O teste são os dias mais recentes (os últimos 8 de 40), mesmo com as linhas embaralhadas.
+    real = tela_csv.session_state["resultado"]["previsoes"]["Real"].tolist()
+    assert real == [float(vendas_do_dia(i)) for i in range(32, 40)]
+
+
+def test_data_ilegivel_mostra_mensagem_clara_e_nao_salva(tela_csv):
+    enviar_csv_com_datas(tela_csv, estragar=True)
+    tela_csv.radio(key="divisao_modo").set_value("tempo").run()
+    achar_selectbox(tela_csv, "Ordem do tempo").select("data").run()
+    tela_csv.button(key="treinar").click().run()
+    assert not tela_csv.exception
+    assert "não são datas nem números" in tela_csv.error[0].value
+    assert historico.listar_experimentos() == []
+
+
+def test_repetir_experimento_pelo_tempo_preenche_o_modo_e_a_coluna(tela_csv):
+    enviar_csv_com_datas(tela_csv)
+    tela_csv.radio(key="divisao_modo").set_value("tempo").run()
+    achar_selectbox(tela_csv, "Ordem do tempo").select("data").run()
+    tela_csv.button(key="treinar").click().run()
+    (original,) = historico.listar_experimentos()
+
+    nova = abrir_tela_repetindo(original)
+    nova.file_uploader(key="arquivo").set_value(
+        ("vendas.csv", montar_csv_com_datas(), "text/csv")
+    ).run()
+    assert not nova.exception
+    assert nova.radio(key="divisao_modo").value == "tempo"
+    assert achar_selectbox(nova, "Ordem do tempo").value == "data"
+
+
+def test_busca_pelo_tempo_diz_que_a_validacao_anda_em_janelas(tela):
+    preparar_busca(tela, "Demanda de sorvete (vendas por dia)")
+    tela.radio(key="divisao_modo").set_value("tempo").run()
+    tela.checkbox(
+        key="busca_Árvore de decisão_profundidade_maxima_variar"
+    ).check().run()
+    tela.number_input(
+        key="busca_Árvore de decisão_profundidade_maxima_quantidade"
+    ).set_value(3).run()
+    tela.button(key="buscar").click().run()
+    assert not tela.exception
+    assert not tela.error
+    assert any("janelas no tempo" in c.value for c in tela.caption)
+    divisoes = {e["divisao"]["modo"] for e in historico.listar_experimentos()}
+    assert divisoes == {"tempo"}

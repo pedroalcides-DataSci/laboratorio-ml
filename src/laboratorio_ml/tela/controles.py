@@ -7,6 +7,12 @@ MODO_BUSCA = "Busca de parâmetros"
 # De onde vêm os dados do treino. Cada fonte tem a sua página no menu.
 FONTE_EXEMPLO = "exemplo"
 FONTE_CSV = "csv"
+# Como separar treino e teste (as chaves são os modos de motor.treino).
+ROTULOS_DA_SEPARACAO = {
+    "sorteio": "Sortear as linhas",
+    "tempo": "Pelo tempo (o passado treina, o futuro testa)",
+}
+ORDEM_DAS_LINHAS = "A ordem das linhas do arquivo"
 
 
 def controle_do_parametro(modelo: str, nome: str, regra: dict):

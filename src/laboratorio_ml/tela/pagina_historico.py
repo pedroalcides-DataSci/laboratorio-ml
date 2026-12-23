@@ -231,6 +231,9 @@ def montar_csv(experimentos: list[dict]) -> bytes:
     tabela["Parâmetros"] = [
         json.dumps(e["parametros"], ensure_ascii=False) for e in experimentos
     ]
+    tabela["Separação treino/teste"] = [
+        formato.descrever_divisao(e["divisao"]) for e in experimentos
+    ]
     tabela["Parte usada no teste"] = [e["tamanho_teste"] for e in experimentos]
     tabela["Semente"] = [e["semente"] for e in experimentos]
     tabela["Linhas usadas"] = [e["linhas"] for e in experimentos]
@@ -254,6 +257,9 @@ def montar_configuracao(experimento: dict) -> dict[str, str]:
         configuracao[regra["rotulo"]] = regra["valores"].get(valor, valor)
     if experimento.get("grupo_busca"):
         configuracao["Busca de parâmetros"] = f"Nº {experimento['grupo_busca']}"
+    configuracao["Separação treino/teste"] = formato.descrever_divisao(
+        experimento["divisao"]
+    )
     configuracao["Parte usada no teste"] = formato.formatar_porcentagem(
         experimento["tamanho_teste"]
     )

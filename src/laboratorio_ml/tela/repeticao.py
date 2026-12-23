@@ -5,7 +5,7 @@ import streamlit as st
 
 from laboratorio_ml import config
 from laboratorio_ml.motor import dados, exemplos, modelos, preparacao
-from laboratorio_ml.tela.controles import MODO_UM_TREINO
+from laboratorio_ml.tela.controles import MODO_UM_TREINO, ROTULOS_DA_SEPARACAO
 
 NOVA = "repeticao_nova"  # pedido que a página Treinar ainda não viu
 PENDENTE = "repeticao_pendente"  # já visto, esperando os dados carregarem
@@ -90,6 +90,9 @@ def preencher_controles_fixos(experimento: dict) -> None:
         if isinstance(valor, int | float) and minimo <= valor <= maximo:
             estado[chave] = valor
     estado["validacao"] = com_validacao
+    modo = (experimento.get("divisao") or {}).get("modo")
+    if modo in ROTULOS_DA_SEPARACAO:
+        estado["divisao_modo"] = modo
     for campo, valor in experimento["preparacao"].items():
         regra = preparacao.OPCOES.get(campo)
         if regra and valor in regra["valores"]:
@@ -105,6 +108,23 @@ def preencher_exemplo(experimento: dict) -> None:
     """Escolhe o exemplo do experimento, se foi um exemplo (o CSV é enviado de novo)."""
     if eh_dado_de_exemplo(experimento):
         st.session_state["exemplo"] = experimento["dados"]
+
+
+def _preencher_coluna_do_tempo(
+    experimento: dict, chave: str, tabela: pd.DataFrame, alvo: str
+) -> list[str]:
+    """Escolhe de novo a coluna que dava a ordem do tempo (avisa se ela sumiu)."""
+    coluna = (experimento.get("divisao") or {}).get("coluna", "")
+    if not coluna:
+        return []
+    if coluna in tabela.columns and coluna != alvo:
+        st.session_state[f"divisao_coluna_{chave}"] = coluna
+        return []
+    aviso = (
+        f'A coluna "{coluna}", que dava a ordem do tempo, não existe nestes dados. '
+        "Escolha outra, ou use a ordem das linhas."
+    )
+    return [aviso]
 
 
 def preencher_alvo_e_colunas(
@@ -144,6 +164,7 @@ def preencher_alvo_e_colunas(
         c for c in experimento["colunas"] if c in tabela.columns and c != alvo
     ]
     st.session_state[f"colunas_{chave}"] = existentes
+    avisos += _preencher_coluna_do_tempo(experimento, chave, tabela, alvo)
     faltando = [c for c in experimento["colunas"] if c not in tabela.columns]
     if faltando:
         avisos.append(
