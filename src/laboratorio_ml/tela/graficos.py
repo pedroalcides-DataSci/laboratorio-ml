@@ -306,22 +306,24 @@ def criar_grafico_comparacao(
         ],
     )
     # Cada marca por cima da barra ganha um contorno claro por baixo, para não sumir.
+    # opacity=1 em todas: sem isso o tema do Streamlit deixava as marcas meio
+    # transparentes (o cinza do chute saía bem mais claro que a cor pedida).
     tem_variacao = base.transform_filter("isValid(datum.Inicio)")
     eixo_variacao = {"x": alt.X("Inicio:Q", title=nome_nota), "x2": "Fim:Q"}
     contorno_da_variacao = tem_variacao.mark_rule(
-        color=cores["sobre_forte"], strokeWidth=5
+        color=cores["sobre_forte"], strokeWidth=5, opacity=1
     ).encode(**eixo_variacao)
-    variacao = tem_variacao.mark_rule(color=cores["texto"], strokeWidth=2).encode(
-        **eixo_variacao
-    )
+    variacao = tem_variacao.mark_rule(
+        color=cores["texto"], strokeWidth=2, opacity=1
+    ).encode(**eixo_variacao)
     tem_chute = base.transform_filter("isValid(datum.Chute)")
     eixo_chute = alt.X("Chute:Q", title=nome_nota)
     contorno_do_chute = tem_chute.mark_tick(
-        color=cores["sobre_forte"], thickness=8, size=30
+        color=cores["sobre_forte"], thickness=8, size=30, opacity=1
     ).encode(x=eixo_chute)
-    chute = tem_chute.mark_tick(color=cores["apoio"], thickness=4, size=30).encode(
-        x=eixo_chute
-    )
+    chute = tem_chute.mark_tick(
+        color=cores["apoio"], thickness=4, size=30, opacity=1
+    ).encode(x=eixo_chute)
     camadas = [barras, contorno_da_variacao, variacao, contorno_do_chute, chute]
     valores = _valores_dentro_das_barras(comparacao, y, nome_nota)
     if valores is not None:

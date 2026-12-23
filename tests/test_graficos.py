@@ -424,6 +424,14 @@ def test_comparacao_tem_barras_firmes_e_o_chute_mais_grosso():
     assert chute["mark"]["thickness"] >= 4
 
 
+def test_marcas_por_cima_das_barras_da_comparacao_sao_opacas():
+    # Sem opacity=1 o cinza do chute saía esmaecido (~2,5:1 de contraste no claro).
+    camadas = _camadas_da_comparacao()
+    marcas = [c["mark"] for c in camadas if c["mark"]["type"] in ("rule", "tick")]
+    assert len(marcas) == 4  # contorno e traço da variação, contorno e traço do chute
+    assert all(marca.get("opacity") == 1 for marca in marcas)
+
+
 def test_comparacao_escreve_a_nota_dentro_das_barras_largas_e_pula_as_curtas():
     textos = [c for c in _camadas_da_comparacao() if c["mark"]["type"] == "text"]
     (texto,) = textos
