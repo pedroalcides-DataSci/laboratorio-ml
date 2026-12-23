@@ -168,6 +168,10 @@ uv run ruff format .
 uv run pytest
 ```
 
+## Identidade visual
+
+O visual "Pergaminho e âmbar" (cores, letras, gráficos e jeito de escrever na tela) está descrito em [IDENTIDADE_VISUAL.md](IDENTIDADE_VISUAL.md), com blocos prontos para reproduzir o mesmo visual em outro app.
+
 ## Autor e licença
 
 Criado por **Pedro Alcides** ([pedroalcides-DataSci](https://github.com/pedroalcides-DataSci)).
