@@ -128,6 +128,25 @@ def _no_formato_brasileiro(criar_grafico):
     return criar_grafico_formatado
 
 
+def _cor_da_legenda_do_chute(rotulo: str, orient: str = "bottom") -> alt.Color:
+    """Cor só para o "chute" aparecer na legenda (cinza tracejado), ao lado das outras.
+
+    O campo `Marca` precisa existir na camada: `transform_calculate(Marca="'chute'")`.
+    """
+    return alt.Color(
+        "Marca:N",
+        scale=alt.Scale(domain=[rotulo], range=[_escolher_cores()["apoio"]]),
+        legend=alt.Legend(
+            title=None,
+            orient=orient,
+            symbolType="stroke",
+            symbolDash=[6, 4],
+            symbolStrokeWidth=2,
+            labelLimit=0,  # sem "…" em textos como "chute (AUC 0,5)"
+        ),
+    )
+
+
 def _marcas_redondas(minimo: float, maximo: float, quantas: int = 7) -> list[float]:
     """Marcas de eixo em passos redondos (1, 2 ou 5 vezes uma potência de 10) com o 0.
 
@@ -313,10 +332,12 @@ def criar_grafico_previsoes(
     titulo_x, titulo_y = f"Real{sufixo}", f"Previsto{sufixo}"
     linha = (
         alt.Chart(pd.DataFrame({"Real": limites, "Previsto": limites}))
-        .mark_line(color=cores["apoio"], strokeDash=[6, 4], strokeWidth=2)
+        .transform_calculate(Marca="'previsão perfeita'")
+        .mark_line(strokeDash=[6, 4], strokeWidth=2)
         .encode(
             x=alt.X("Real:Q", scale=escala, title=titulo_x),
             y=alt.Y("Previsto:Q", scale=escala, title=titulo_y),
+            color=_cor_da_legenda_do_chute("previsão perfeita", orient="top"),
         )
     )
     pontos = (
@@ -480,8 +501,9 @@ def criar_grafico_busca(
     )
     referencia = (
         alt.Chart(pd.DataFrame({"Chute": [chute]}))
-        .mark_rule(color=cores["apoio"], strokeDash=[6, 4], strokeWidth=2)
-        .encode(y="Chute:Q")
+        .transform_calculate(Marca="'chute'")
+        .mark_rule(strokeDash=[6, 4], strokeWidth=2)
+        .encode(y="Chute:Q", color=_cor_da_legenda_do_chute("chute", orient="top"))
     )
     return (referencia + pontos + linha).properties(height=240)
 
@@ -541,25 +563,29 @@ def criar_grafico_curva_aprendizado(
         )
         camadas.append(
             alt.Chart(chute)
-            .mark_line(
-                color=_escolher_cores()["apoio"], strokeDash=[6, 4], strokeWidth=2
-            )
+            .transform_calculate(Marca="'chute'")
+            .mark_line(strokeDash=[6, 4], strokeWidth=2)
             .encode(
                 x=x,
                 y=alt.Y("Chute:Q", scale=alt.Scale(zero=False)),
+                color=_cor_da_legenda_do_chute("chute"),
                 tooltip=["Exemplos:Q", alt.Tooltip("Chute:Q", format=".3f")],
             )
         )
     # A legenda vem só das linhas (a da faixa sairia apagada pela transparência).
+    # Escalas independentes também: senão o "chute" entra na escala de Treino/Validação
+    # e ganha a cor dela.
     return (
-        alt.layer(*camadas).resolve_legend(color="independent").properties(height=300)
+        alt.layer(*camadas)
+        .resolve_legend(color="independent")
+        .resolve_scale(color="independent")
+        .properties(height=300)
     )
 
 
 @_no_formato_brasileiro
 def criar_grafico_roc(curva: pd.DataFrame) -> alt.LayerChart:
     """Uma linha por classe. Quanto mais perto do canto de cima à esquerda, melhor."""
-    cores = _escolher_cores()
     paleta = CATEGORIAS_ESCURO if _tema_escuro() else CATEGORIAS_CLARO
     curva = curva.assign(
         Curva=[
@@ -573,10 +599,12 @@ def criar_grafico_roc(curva: pd.DataFrame) -> alt.LayerChart:
         alt.Chart(
             pd.DataFrame({"Falsos positivos": [0, 1], "Verdadeiros positivos": [0, 1]})
         )
-        .mark_line(color=cores["apoio"], strokeDash=[6, 4], strokeWidth=2)
+        .transform_calculate(Marca="'chute (AUC 0,5)'")
+        .mark_line(strokeDash=[6, 4], strokeWidth=2)
         .encode(
             x=alt.X("Falsos positivos:Q", scale=escala),
             y=alt.Y("Verdadeiros positivos:Q", scale=escala),
+            color=_cor_da_legenda_do_chute("chute (AUC 0,5)"),
         )
     )
     linhas = (
@@ -606,7 +634,13 @@ def criar_grafico_roc(curva: pd.DataFrame) -> alt.LayerChart:
             ],
         )
     )
-    return (diagonal + linhas).properties(height=380)
+    # Escalas e legendas independentes: o "chute" não pode tomar a cor das curvas.
+    return (
+        alt.layer(diagonal, linhas)
+        .resolve_scale(color="independent")
+        .resolve_legend(color="independent")
+        .properties(height=380)
+    )
 
 
 def _posicao_do_dia_da_semana(valor: object) -> int | None:

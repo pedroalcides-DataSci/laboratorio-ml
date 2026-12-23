@@ -463,8 +463,16 @@ def test_o_chute_e_cinza_no_grafico_de_comparacao_e_no_da_busca():
     ]
     for grafico in graficos_com_chute:
         marcas = grafico.to_dict()["layer"]
+        # A cor do chute vem direto da marca ou da escala que cria a legenda dele.
         cores_das_marcas = {
             cor for marca in marcas for cor in _cores_do_json(marca["mark"], "color")
+        } | {
+            cor
+            for marca in marcas
+            for cor in marca["encoding"]
+            .get("color", {})
+            .get("scale", {})
+            .get("range", [])
         }
         assert apoio in cores_das_marcas
         assert graficos._escolher_cores()["erro"] not in cores_das_marcas
@@ -684,3 +692,61 @@ def test_grafico_de_importancia_usa_as_mesmas_marcas_em_todas_as_camadas():
     for eixo in eixos:
         # O traço do desvio de "c" chega a -0,063, e o eixo precisa cobri-lo.
         assert eixo["axis"]["values"] == [-0.1, -0.05, 0.0, 0.05, 0.1, 0.15]
+
+
+def _nomes_na_legenda(grafico) -> list[str]:
+    """Os nomes que a legenda do gráfico mostra, de todas as camadas, em ordem."""
+    nomes = []
+    for camada in grafico.to_dict()["layer"]:
+        cor = camada["encoding"].get("color", {})
+        if cor.get("field") == "Marca":
+            nomes += cor["scale"]["domain"]
+    return nomes
+
+
+def test_linhas_do_chute_entram_na_legenda_de_todos_os_graficos():
+    # Sem isto, só o gráfico da comparação dizia o que era a linha cinza tracejada.
+    graficos_de_numeros = _montar_graficos_de_numeros()
+    assert _nomes_na_legenda(graficos_de_numeros["ROC"]) == ["chute (AUC 0,5)"]
+    assert _nomes_na_legenda(graficos_de_numeros["curva de aprendizado"]) == []
+    assert _nomes_na_legenda(graficos_de_numeros["previsões"]) == ["previsão perfeita"]
+    assert _nomes_na_legenda(graficos_de_numeros["busca com números"]) == ["chute"]
+
+
+def test_curva_de_aprendizado_com_chute_mostra_o_chute_na_legenda():
+    curva = pd.DataFrame(
+        {
+            "Exemplos de treino": [100, 200],
+            "Treino": [0.9, 0.92],
+            "Treino (desvio)": [0.01, 0.01],
+            "Validação": [0.8, 0.85],
+            "Validação (desvio)": [0.02, 0.02],
+            "Chute": [0.5, 0.5],
+        }
+    )
+    grafico = graficos.criar_grafico_curva_aprendizado(curva, "F1")
+    assert _nomes_na_legenda(grafico) == ["chute"]
+
+
+def test_chute_tem_escala_de_cor_propria_na_roc_e_na_curva_de_aprendizado():
+    # Sem isto, o "chute" entrava na escala das curvas: ficava com a cor delas, e as
+    # curvas ficavam cinza tracejadas na legenda.
+    graficos_de_numeros = _montar_graficos_de_numeros()
+    curva = pd.DataFrame(
+        {
+            "Exemplos de treino": [100, 200],
+            "Treino": [0.9, 0.92],
+            "Treino (desvio)": [0.01, 0.01],
+            "Validação": [0.8, 0.85],
+            "Validação (desvio)": [0.02, 0.02],
+            "Chute": [0.5, 0.5],
+        }
+    )
+    com_chute = [
+        graficos_de_numeros["ROC"],
+        graficos.criar_grafico_curva_aprendizado(curva, "F1"),
+    ]
+    for grafico in com_chute:
+        resolucao = grafico.to_dict()["resolve"]
+        assert resolucao["scale"]["color"] == "independent"
+        assert resolucao["legend"]["color"] == "independent"
