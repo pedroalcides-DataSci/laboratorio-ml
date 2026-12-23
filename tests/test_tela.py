@@ -833,6 +833,14 @@ def treinar_dois_experimentos(tela):
     return [e["id"] for e in historico.listar_experimentos()]
 
 
+def test_campo_de_etiquetas_do_historico_nao_mostra_texto_em_ingles(tela):
+    treinar_dois_experimentos(tela)
+    pagina = abrir_pagina_historico()
+    numero = pagina.selectbox(key="detalhe").value
+    campo = pagina.multiselect(key=f"etiquetas_{numero}")
+    assert campo.proto.placeholder == "Escolha ou crie etiquetas"
+
+
 def test_salvar_anotacao_etiqueta_e_favorito_pela_tela(tela):
     treinar_dois_experimentos(tela)
     pagina = abrir_pagina_historico()

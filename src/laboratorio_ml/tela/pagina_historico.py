@@ -255,6 +255,7 @@ def _mostrar_anotacoes(experimento: dict, etiquetas_existentes: list[str]) -> No
         sorted(set(etiquetas_existentes) | set(experimento["etiquetas"])),
         default=experimento["etiquetas"],
         accept_new_options=True,
+        placeholder="Escolha ou crie etiquetas",  # sem isto o Streamlit fala inglês
         key=f"etiquetas_{numero}",
     )
     favorito = st.toggle(
