@@ -368,6 +368,62 @@ def test_o_chute_e_cinza_no_grafico_de_comparacao_e_no_da_busca():
         assert graficos._escolher_cores()["erro"] not in cores_das_marcas
 
 
+def _comparacao_com_tres_experimentos() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "Experimento": ["Nº 3 · Floresta", "Nº 2 · Árvore", "Nº 1 · Linear"],
+            "Nota": [0.80, 0.60, 0.05],
+            "Desvio": [0.02, 0.03, 0.01],
+            "Inicio": [0.78, 0.57, 0.04],
+            "Fim": [0.82, 0.63, 0.06],
+            "Chute": [0.5, 0.5, 0.5],
+        }
+    )
+
+
+def _camadas_da_comparacao() -> list[dict]:
+    grafico = graficos.criar_grafico_comparacao(
+        _comparacao_com_tres_experimentos(), "Acurácia"
+    )
+    return grafico.to_dict()["layer"]
+
+
+def test_comparacao_tem_barras_firmes_e_o_chute_mais_grosso():
+    camadas = _camadas_da_comparacao()
+    barras = next(c for c in camadas if c["mark"]["type"] == "bar")
+    assert barras["mark"]["opacity"] >= 0.9
+    cinza = graficos._escolher_cores()["apoio"]
+    chute = next(c for c in camadas if c["mark"].get("color") == cinza)
+    assert chute["mark"]["thickness"] >= 4
+
+
+def test_comparacao_escreve_a_nota_dentro_das_barras_largas_e_pula_as_curtas():
+    textos = [c for c in _camadas_da_comparacao() if c["mark"]["type"] == "text"]
+    (texto,) = textos
+    assert texto["encoding"]["text"]["field"] == "Nota"
+    assert texto["encoding"]["text"]["format"] == ".3f"
+    dados = graficos.criar_grafico_comparacao(
+        _comparacao_com_tres_experimentos(), "Acurácia"
+    ).to_dict()["datasets"]
+    nomes = {
+        linha["Experimento"]
+        for linhas in dados.values()
+        for linha in linhas
+        if "Zero" in linha
+    }
+    # A de nota 0,05 é curta demais para o número caber dentro dela.
+    assert nomes == {"Nº 3 · Floresta", "Nº 2 · Árvore"}
+
+
+def test_comparacao_tem_um_so_titulo_no_eixo_das_notas():
+    titulos = {
+        camada["encoding"]["x"].get("title")
+        for camada in _camadas_da_comparacao()
+        if "x" in camada["encoding"]
+    }
+    assert titulos == {"Acurácia"}
+
+
 def test_correlacao_vai_do_verde_petroleo_ao_ambar_passando_pelo_neutro():
     nomes = ["a", "b"]
     correlacao = pd.DataFrame([[1.0, -0.5], [-0.5, 1.0]], index=nomes, columns=nomes)

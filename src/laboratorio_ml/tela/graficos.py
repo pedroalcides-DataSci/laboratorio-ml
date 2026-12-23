@@ -8,6 +8,9 @@ import pandas as pd
 import streamlit as st
 
 MAXIMO_COLUNAS_NO_GRAFICO = 15
+# Na comparação, só escreve a nota dentro da barra se ela tiver ao menos essa fração
+# da maior (barras muito curtas não comportam o número).
+FRACAO_MINIMA_DA_BARRA_COM_VALOR = 0.15
 
 # Dias da semana (sem acento, minúsculos e sem "-feira") e a posição de cada um:
 # segunda = 0 ... domingo = 6. Aceita português e inglês, por extenso ou abreviado.
@@ -278,21 +281,23 @@ def criar_grafico_previsoes(
 def criar_grafico_comparacao(
     comparacao: pd.DataFrame, nome_nota: str
 ) -> alt.LayerChart:
-    """Uma barra por experimento. Traço escuro = variação da validação; cinza = chute."""
+    """Uma barra por experimento. Traço escuro = variação da validação; cinza = chute.
+
+    O valor da nota fica escrito dentro das barras (nas muito curtas ele só aparece
+    ao passar o mouse).
+    """
     cores = _escolher_cores()
-    base = alt.Chart(comparacao).encode(
-        y=alt.Y(
-            "Experimento:N",
-            sort=None,
-            title=None,
-            axis=_eixo_com_todos_os_nomes(labelLimit=260),
-        )
+    y = alt.Y(
+        "Experimento:N",
+        sort=None,
+        title=None,
+        axis=_eixo_com_todos_os_nomes(labelLimit=260),
     )
-    # Barras meio transparentes: assim a linha de variação aparece por cima delas.
-    barras = base.mark_bar(
-        color=cores["forte"], opacity=0.55, cornerRadiusEnd=4
-    ).encode(
-        x=alt.X("Nota:Q", title=nome_nota),
+    # Todos os x levam o mesmo título, senão o eixo junta os nomes das camadas.
+    x = alt.X("Nota:Q", title=nome_nota)
+    base = alt.Chart(comparacao).encode(y=y)
+    barras = base.mark_bar(color=cores["forte"], opacity=0.9, cornerRadiusEnd=4).encode(
+        x=x,
         tooltip=[
             "Experimento:N",
             alt.Tooltip("Nota:Q", format=".3f"),
@@ -300,17 +305,58 @@ def criar_grafico_comparacao(
             alt.Tooltip("Chute:Q", format=".3f"),
         ],
     )
-    variacao = (
-        base.transform_filter("isValid(datum.Inicio)")
-        .mark_rule(color=cores["texto"], strokeWidth=2)
-        .encode(x="Inicio:Q", x2="Fim:Q")
+    # Cada marca por cima da barra ganha um contorno claro por baixo, para não sumir.
+    tem_variacao = base.transform_filter("isValid(datum.Inicio)")
+    eixo_variacao = {"x": alt.X("Inicio:Q", title=nome_nota), "x2": "Fim:Q"}
+    contorno_da_variacao = tem_variacao.mark_rule(
+        color=cores["sobre_forte"], strokeWidth=5
+    ).encode(**eixo_variacao)
+    variacao = tem_variacao.mark_rule(color=cores["texto"], strokeWidth=2).encode(
+        **eixo_variacao
     )
-    chute = (
-        base.transform_filter("isValid(datum.Chute)")
-        .mark_tick(color=cores["apoio"], thickness=3, size=26)
-        .encode(x="Chute:Q")
+    tem_chute = base.transform_filter("isValid(datum.Chute)")
+    eixo_chute = alt.X("Chute:Q", title=nome_nota)
+    contorno_do_chute = tem_chute.mark_tick(
+        color=cores["sobre_forte"], thickness=8, size=30
+    ).encode(x=eixo_chute)
+    chute = tem_chute.mark_tick(color=cores["apoio"], thickness=4, size=30).encode(
+        x=eixo_chute
     )
-    return (barras + variacao + chute).properties(height=alt.Step(36))
+    camadas = [barras, contorno_da_variacao, variacao, contorno_do_chute, chute]
+    valores = _valores_dentro_das_barras(comparacao, y, nome_nota)
+    if valores is not None:
+        camadas.append(valores)
+    return alt.layer(*camadas).properties(height=alt.Step(36))
+
+
+def _valores_dentro_das_barras(
+    comparacao: pd.DataFrame, y: alt.Y, nome_nota: str
+) -> alt.Chart | None:
+    """Camada com a nota escrita no começo de cada barra larga o bastante."""
+    cores = _escolher_cores()
+    largas = comparacao[
+        comparacao["Nota"]
+        >= FRACAO_MINIMA_DA_BARRA_COM_VALOR * comparacao["Nota"].max()
+    ]
+    largas = largas[largas["Nota"] > 0]
+    if largas.empty:
+        return None
+    return (
+        alt.Chart(largas.assign(Zero=0.0))
+        .mark_text(
+            align="left",
+            baseline="middle",
+            dx=8,
+            fontSize=12,
+            fontWeight="bold",
+            color=cores["sobre_forte"],
+        )
+        .encode(
+            x=alt.X("Zero:Q", title=nome_nota),
+            y=y,
+            text=alt.Text("Nota:Q", format=".3f"),
+        )
+    )
 
 
 @_no_formato_brasileiro
