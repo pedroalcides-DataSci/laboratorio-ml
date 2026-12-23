@@ -120,6 +120,26 @@ def test_graficos_de_categorias_nao_escondem_nomes_no_eixo(nome):
     assert all(eixo.get("labelOverlap") is False for eixo in eixos)
 
 
+def _eixo_x_da_busca(valores: list) -> dict:
+    tentativas = pd.DataFrame(
+        {"Valor": valores, "Nota": [0.5, 0.6, 0.55, 0.7][: len(valores)]}
+    )
+    grafico = graficos.criar_grafico_busca(tentativas, "profundidade", "F1", 0.4, True)
+    return grafico.to_dict()["layer"][1]["encoding"]["x"]
+
+
+def test_busca_com_numeros_marca_no_eixo_so_os_valores_testados():
+    # Antes o eixo marcava 0, 2, 4... e a busca só tinha testado 0, 15 e 30.
+    eixo_x = _eixo_x_da_busca([30, 0, 15, 15])
+    assert eixo_x["axis"]["values"] == [0, 15, 30]
+    assert eixo_x["scale"]["padding"] > 0
+
+
+def test_busca_com_textos_nao_forca_marcas_no_eixo():
+    eixo_x = _eixo_x_da_busca(["igual", "distancia", "igual"])
+    assert "values" not in eixo_x["axis"]
+
+
 def test_grafico_de_classes_diz_o_que_cada_eixo_conta():
     contagem = exploracao.contar_classes(pd.Series(["pagou", "calote", "pagou"]))
     codificacao = graficos.criar_grafico_classes(contagem).to_dict()["encoding"]

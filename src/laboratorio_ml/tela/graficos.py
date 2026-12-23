@@ -332,13 +332,22 @@ def criar_grafico_busca(
         if maior_e_melhor
         else tentativas.groupby("Valor", as_index=False)["Nota"].min()
     )
-    # Valores de texto são categorias: todos os nomes têm de aparecer.
-    eixo_x = (
-        alt.Axis(labelAngle=0, labelLimit=120)
-        if numerico
-        else _eixo_com_todos_os_nomes(labelAngle=0, labelLimit=120)
+    # Números: o eixo marca só os valores testados (e não 0, 2, 4... que ninguém testou)
+    # e deixa uma folga nas pontas, para os pontos não ficarem colados na borda.
+    # Textos são categorias: todos os nomes têm de aparecer.
+    if numerico:
+        eixo_x = alt.Axis(labelAngle=0, labelLimit=120, values=ordem)
+        escala_x = alt.Scale(nice=False, padding=12)
+    else:
+        eixo_x = _eixo_com_todos_os_nomes(labelAngle=0, labelLimit=120)
+        escala_x = alt.Scale()
+    x = alt.X(
+        f"Valor:{tipo_x}",
+        title=nome_parametro,
+        sort=ordem,
+        axis=eixo_x,
+        scale=escala_x,
     )
-    x = alt.X(f"Valor:{tipo_x}", title=nome_parametro, sort=ordem, axis=eixo_x)
     y = alt.Y("Nota:Q", title=nome_nota, scale=alt.Scale(zero=False, nice=True))
     pontos = (
         alt.Chart(tentativas)
