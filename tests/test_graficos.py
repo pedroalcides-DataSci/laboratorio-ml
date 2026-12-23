@@ -657,3 +657,30 @@ def test_barras_fracas_da_importancia_tem_contraste_de_pelo_menos_3_com_o_fundo(
         fundo = _rgb(tomllib.load(arquivo)["theme"][tema]["backgroundColor"])
     fraco = _rgb(graficos._escolher_cores()["fraco"])
     assert _contraste(fraco, fundo) >= 3.0
+
+
+@pytest.mark.parametrize(
+    ("minimo", "maximo", "esperado"),
+    [
+        (-0.043, 0.137, [-0.05, 0.0, 0.05, 0.1, 0.15]),
+        (0.0, 0.31, [0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35]),
+        (-0.01, 0.03, [-0.01, 0.0, 0.01, 0.02, 0.03]),
+        (0.0, 0.0, [0.0]),
+        (float("nan"), float("nan"), [0.0]),
+    ],
+)
+def test_marcas_do_eixo_da_importancia_sao_redondas_e_incluem_o_zero(
+    minimo, maximo, esperado
+):
+    assert graficos._marcas_redondas(minimo, maximo) == esperado
+
+
+def test_grafico_de_importancia_usa_as_mesmas_marcas_em_todas_as_camadas():
+    importancia = pd.Series([0.137, 0.02, -0.043], index=["a", "b", "c"])
+    desvio = pd.Series([0.01, 0.01, 0.02], index=["a", "b", "c"])
+    grafico = graficos.criar_grafico_importancia(importancia, desvio).to_dict()
+    eixos = [camada["encoding"]["x"] for camada in grafico["layer"]]
+    assert len(eixos) == 3  # barras, linha do zero e traço do desvio
+    for eixo in eixos:
+        # O traço do desvio de "c" chega a -0,063, e o eixo precisa cobri-lo.
+        assert eixo["axis"]["values"] == [-0.1, -0.05, 0.0, 0.05, 0.1, 0.15]

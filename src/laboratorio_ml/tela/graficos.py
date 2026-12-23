@@ -1,6 +1,7 @@
 """Gráficos dos resultados, feitos com o Altair (já vem com o Streamlit)."""
 
 import functools
+import math
 import unicodedata
 
 import altair as alt
@@ -127,6 +128,24 @@ def _no_formato_brasileiro(criar_grafico):
     return criar_grafico_formatado
 
 
+def _marcas_redondas(minimo: float, maximo: float, quantas: int = 7) -> list[float]:
+    """Marcas de eixo em passos redondos (1, 2 ou 5 vezes uma potência de 10) com o 0.
+
+    Ex.: de -0,043 a 0,137 devolve -0,05, 0, 0,05, 0,10, 0,15. Serve para o eixo da
+    importância, onde o zero (quem ajuda x quem atrapalha) precisa ter rótulo.
+    """
+    # Valor ausente (NaN) não entra na conta: o eixo cobre só o que existe.
+    menor = min(0.0, minimo) if math.isfinite(minimo) else 0.0
+    maior = max(0.0, maximo) if math.isfinite(maximo) else 0.0
+    if maior - menor <= 0:
+        return [0.0]
+    bruto = (maior - menor) / quantas
+    potencia = 10 ** math.floor(math.log10(bruto))
+    passo = next(m * potencia for m in (1, 2, 5, 10) if m * potencia >= bruto)
+    primeira, ultima = math.floor(menor / passo), math.ceil(maior / passo)
+    return [round(i * passo, 10) for i in range(primeira, ultima + 1)]
+
+
 @_no_formato_brasileiro
 def criar_grafico_importancia(
     importancia: pd.Series, desvio: pd.Series | None = None
@@ -150,11 +169,22 @@ def criar_grafico_importancia(
     y = alt.Y(
         "Coluna:N", sort=None, title=None, axis=_eixo_com_todos_os_nomes(labelLimit=220)
     )
+    marcas = _marcas_redondas(
+        float(tabela[["Importância", "Inicio"]].min().min()),
+        float(tabela[["Importância", "Fim"]].max().max()),
+    )
+    # A mesma escala e as mesmas marcas em todas as camadas, para o eixo não se misturar.
+    eixo_x = alt.Axis(values=marcas)
+    escala_x = alt.Scale(domain=[marcas[0], marcas[-1]], nice=False)
+
+    def coordenada_x(campo: str) -> alt.X:
+        return alt.X(f"{campo}:Q", title="Importância", axis=eixo_x, scale=escala_x)
+
     barras = (
         alt.Chart(tabela)
         .mark_bar(cornerRadiusEnd=4)
         .encode(
-            x=alt.X("Importância:Q", title="Importância"),
+            x=coordenada_x("Importância"),
             color=alt.Color(
                 "Importância:Q",
                 scale=alt.Scale(range=[cores["fraco"], cores["forte"]]),
@@ -174,14 +204,14 @@ def criar_grafico_importancia(
         camadas.append(
             alt.Chart(pd.DataFrame({"Zero": [0]}))
             .mark_rule(color=cores["apoio"], strokeWidth=2)
-            .encode(x=alt.X("Zero:Q", title="Importância"))
+            .encode(x=coordenada_x("Zero"))
         )
     if desvio is not None:
         camadas.append(
             alt.Chart(tabela)
             .mark_rule(color=cores["texto"], strokeWidth=1.5)
             # Sem o título aqui, o eixo junta os nomes das três colunas.
-            .encode(x=alt.X("Inicio:Q", title="Importância"), x2="Fim:Q", y=y)
+            .encode(x=coordenada_x("Inicio"), x2="Fim:Q", y=y)
         )
     if len(camadas) == 1:
         return barras.properties(height=alt.Step(26))
