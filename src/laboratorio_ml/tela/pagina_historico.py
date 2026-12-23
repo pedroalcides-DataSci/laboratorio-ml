@@ -647,12 +647,15 @@ def mostrar() -> None:
         icon=":material/download:",
         key="baixar_historico",
     )
-    if marcados and apagar_varios.button(
-        f"Apagar marcados ({len(marcados)})",
-        key="apagar_marcados",
-        icon=":material/delete:",
-    ):
-        _confirmar_apagar(marcados)
+    if marcados:
+        # Encostado na borda direita da tabela, longe do "Baixar".
+        with apagar_varios.container(horizontal=True, horizontal_alignment="right"):
+            if st.button(
+                f"Apagar marcados ({len(marcados)})",
+                key="apagar_marcados",
+                icon=":material/delete:",
+            ):
+                _confirmar_apagar(marcados)
 
     if len(marcados) >= 2:
         _mostrar_comparacao(marcados)

@@ -160,12 +160,13 @@ def _confirmar_apagar_modelo(experimento: dict) -> None:
 def _mostrar_arquivo_do_modelo(experimento: dict) -> None:
     """Mostra o tamanho do arquivo e o botão de apagar só o modelo."""
     tamanho = formato.formatar_tamanho(modelos_salvos.tamanho_em_mb(experimento["id"]))
-    esquerda, direita = st.columns([3, 1], vertical_alignment="center")
-    esquerda.caption(f"Arquivo do modelo: {tamanho}.")
-    if direita.button(
-        "Apagar este modelo salvo", key="apagar_modelo", icon=":material/delete:"
-    ):
-        _confirmar_apagar_modelo(experimento)
+    # Linha horizontal: o botão fica colado ao texto, e não solto na ponta da página.
+    with st.container(horizontal=True, vertical_alignment="center"):
+        st.caption(f"Arquivo do modelo: {tamanho}.", width="content")
+        if st.button(
+            "Apagar este modelo salvo", key="apagar_modelo", icon=":material/delete:"
+        ):
+            _confirmar_apagar_modelo(experimento)
 
 
 def mostrar() -> None:
