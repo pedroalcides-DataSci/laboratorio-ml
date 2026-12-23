@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from laboratorio_ml.motor import modelos
+from laboratorio_ml.motor import modelos, validacao
 from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
 from laboratorio_ml.motor.validacao import (
     calcular_curva_aprendizado,
@@ -186,3 +186,101 @@ def test_na_regressao_r2_de_0_6_nas_duas_linhas_nao_e_baixo():
     curva = curva_de([0.62, 0.62], [0.6, 0.6])
     assert "generaliza bem" in interpretar_curva(curva, REGRESSAO)[0]
     assert "simples demais" in interpretar_curva(curva, CLASSIFICACAO)[0]
+
+
+# --- Validação, curva e busca pelo tempo ---
+
+NO_TEMPO = {"modo": "tempo", "coluna": ""}
+
+
+def tabela_com_tendencia(linhas=120):
+    """O alvo sobe com o tempo: sortear "cola" o futuro no passado e engana o teste."""
+    return pd.DataFrame(
+        {"x": np.arange(linhas, dtype=float), "alvo": np.arange(linhas, dtype=float)}
+    )
+
+
+def validar_regressao(tabela, divisao=None, repeticoes=1, progresso=None):
+    parametros = modelos.parametros_padrao(modelos.RANDOM_FOREST) | {
+        "numero_arvores": 10
+    }
+    return validar_cruzado(
+        tabela,
+        "alvo",
+        ["x"],
+        REGRESSAO,
+        modelos.RANDOM_FOREST,
+        parametros,
+        42,
+        repeticoes,
+        divisao=divisao,
+        progresso=progresso,
+    )
+
+
+def test_validacao_no_tempo_e_mais_dura_que_a_sorteada_numa_tendencia():
+    tabela = tabela_com_tendencia()
+    sorteada = validar_regressao(tabela)["notas_modelo"]["R²"]["media"]
+    no_tempo = validar_regressao(tabela, NO_TEMPO)["notas_modelo"]["R²"]["media"]
+    assert sorteada > 0.9
+    assert no_tempo < 0.5  # a floresta não prevê além do que viu
+
+
+def test_validacao_no_tempo_nao_repete_sorteio_e_conta_as_janelas():
+    passos = []
+    resultado = validar_regressao(
+        tabela_com_tendencia(),
+        NO_TEMPO,
+        repeticoes=3,
+        progresso=lambda feitos, total: passos.append((feitos, total)),
+    )
+    assert resultado["no_tempo"] is True
+    assert resultado["repeticoes"] == 1
+    assert resultado["avaliacoes"] == resultado["dobras"] == 5
+    assert passos[0] == (0, 5) and passos[-1] == (5, 5)
+    assert validar_regressao(tabela_com_tendencia())["no_tempo"] is False
+
+
+def test_janelas_do_tempo_sempre_treinam_com_o_passado():
+    divisor = validacao._criar_divisor(REGRESSAO, 5, 1, 42, True)
+    for treino, teste in divisor.split(np.zeros((60, 1))):
+        assert treino.max() < teste.min()
+
+
+def test_validacao_no_tempo_com_classe_que_so_aparece_no_futuro_gera_erro():
+    tabela = pd.DataFrame({"x": range(40), "alvo": ["a"] * 30 + ["b"] * 10})
+    parametros = modelos.parametros_padrao(modelos.ARVORE_DECISAO)
+    with pytest.raises(ErroLaboratorio, match='"b" só aparece nas linhas mais'):
+        validar_cruzado(
+            tabela,
+            "alvo",
+            ["x"],
+            CLASSIFICACAO,
+            modelos.ARVORE_DECISAO,
+            parametros,
+            42,
+            1,
+            divisao=NO_TEMPO,
+        )
+
+
+def test_curva_no_tempo_usa_uma_divisao_so_e_nao_tem_faixa():
+    tabela = tabela_com_tendencia(100)
+    parametros = modelos.parametros_padrao(modelos.RANDOM_FOREST) | {
+        "numero_arvores": 10
+    }
+    curva = calcular_curva_aprendizado(
+        tabela,
+        "alvo",
+        ["x"],
+        REGRESSAO,
+        modelos.RANDOM_FOREST,
+        parametros,
+        42,
+        divisao=NO_TEMPO,
+    )
+    assert len(curva) == 5
+    assert curva["Exemplos de treino"].is_monotonic_increasing
+    assert curva["Exemplos de treino"].iloc[-1] == 80  # 100 linhas, 20 no teste
+    assert (curva["Validação (desvio)"] == 0).all()
+    assert {"Treino", "Validação", "Chute"} <= set(curva.columns)

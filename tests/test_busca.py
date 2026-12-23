@@ -1,3 +1,5 @@
+import numpy as np
+import pandas as pd
 import pytest
 
 from laboratorio_ml.motor import busca, modelos
@@ -194,4 +196,55 @@ def test_busca_com_classe_rara_fora_do_teste_gera_erro_claro():
     with pytest.raises(ErroLaboratorio, match="nenhum caiu no teste"):
         busca.executar_busca(
             tabela, escolhas, fixos, {"profundidade_maxima": [1, 2]}, "F1"
+        )
+
+
+def test_busca_no_tempo_testa_no_fim_dos_dados_e_valida_em_janelas():
+    tabela = pd.DataFrame(
+        {"x": np.arange(100, dtype=float), "alvo": np.arange(100, dtype=float)}
+    )
+    escolhas = {
+        "alvo": "alvo",
+        "colunas": ["x"],
+        "tipo_problema": REGRESSAO,
+        "modelo": modelos.ARVORE_DECISAO,
+        "tamanho_teste": 0.2,
+        "semente": 1,
+        "preparacao": None,
+    }
+    sorteada = busca.executar_busca(
+        tabela, escolhas, {"minimo_por_folha": 1}, {"profundidade_maxima": [3, 6]}, "R²"
+    )
+    no_tempo = busca.executar_busca(
+        tabela,
+        escolhas | {"divisao": {"modo": "tempo", "coluna": ""}},
+        {"minimo_por_folha": 1},
+        {"profundidade_maxima": [3, 6]},
+        "R²",
+    )
+    assert all(t["validacao"]["no_tempo"] for t in no_tempo["tentativas"])
+    assert not any(t["validacao"]["no_tempo"] for t in sorteada["tentativas"])
+    assert no_tempo["dobras"] == 3
+    # Numa tendência, a árvore não prevê o futuro (acima do que viu no passado).
+    melhor_sorteada = sorteada["tentativas"][0]["notas_teste"]["R²"]
+    melhor_no_tempo = no_tempo["tentativas"][0]["notas_teste"]["R²"]
+    assert melhor_sorteada > 0.9
+    assert melhor_no_tempo < 0.5
+
+
+def test_busca_no_tempo_com_classe_so_no_futuro_gera_erro_claro():
+    tabela = pd.DataFrame({"x": range(40), "alvo": ["a"] * 30 + ["b"] * 10})
+    escolhas = {
+        "alvo": "alvo",
+        "colunas": ["x"],
+        "tipo_problema": CLASSIFICACAO,
+        "modelo": modelos.ARVORE_DECISAO,
+        "tamanho_teste": 0.5,
+        "semente": 1,
+        "preparacao": None,
+        "divisao": {"modo": "tempo", "coluna": ""},
+    }
+    with pytest.raises(ErroLaboratorio, match='"b" só aparece nas linhas mais'):
+        busca.executar_busca(
+            tabela, escolhas, {}, {"profundidade_maxima": [2, 3]}, "Acurácia"
         )

@@ -17,9 +17,11 @@ from laboratorio_ml.motor.treino import (
     avisos_do_teste,
     calcular_notas,
     calcular_notas_referencia,
+    conferir_classes_no_passado,
     conferir_teste,
     criar_fluxo,
     dividir_treino_teste,
+    divisao_no_tempo,
     preparar_dados,
     traduzir_avisos,
     validar_classes,
@@ -84,7 +86,11 @@ def _chave_do_ranking(tentativa: dict, nota: str, maior_e_melhor: bool) -> tuple
 
 
 def _testar_combinacao(
-    parametros: dict, dados_treino: tuple, dados_teste: tuple, escolhas: dict
+    parametros: dict,
+    dados_treino: tuple,
+    dados_teste: tuple,
+    escolhas: dict,
+    classes: list[str],
 ) -> dict:
     """Treina uma combinação: validação cruzada no treino e notas no treino e no teste."""
     entradas_treino, real_treino = dados_treino
@@ -101,6 +107,8 @@ def _testar_combinacao(
         1,
         escolhas["preparacao"],
         DOBRAS_BUSCA,
+        divisao=escolhas.get("divisao"),
+        classes=classes,
     )
     fluxo = criar_fluxo(
         entradas_treino,
@@ -131,9 +139,10 @@ def executar_busca(
 ) -> dict:
     """Testa cada combinação e ordena as tentativas pela nota da validação cruzada.
 
-    "escolhas" traz alvo, colunas, tipo_problema, modelo, tamanho_teste, semente e
-    preparacao (como no treino normal). A validação cruzada usa só os dados de treino:
-    o teste fica guardado para conferir o resultado, sem influenciar a escolha.
+    "escolhas" traz alvo, colunas, tipo_problema, modelo, tamanho_teste, semente,
+    preparacao e (se houver) divisao, como no treino normal. A validação cruzada usa só
+    os dados de treino: o teste fica guardado para conferir o resultado, sem
+    influenciar a escolha. No tempo, o teste é o fim dos dados e as janelas andam no tempo.
     """
     combinacoes = gerar_combinacoes(faixas)
     tipo = escolhas["tipo_problema"]
@@ -141,15 +150,23 @@ def executar_busca(
         raise ErroLaboratorio(f"A nota {nota_principal} não existe neste problema.")
     maior_e_melhor = METRICAS[tipo][nota_principal][2]
 
+    divisao_escolhida = escolhas.get("divisao")
     entradas, saidas, classes, removidas = preparar_dados(
-        tabela, escolhas["alvo"], escolhas["colunas"], tipo
+        tabela, escolhas["alvo"], escolhas["colunas"], tipo, divisao_escolhida
     )
     if tipo == CLASSIFICACAO:
         validar_classes(saidas, classes, escolhas["tamanho_teste"])
     divisao = dividir_treino_teste(
-        entradas, saidas, tipo, escolhas["tamanho_teste"], escolhas["semente"]
+        entradas,
+        saidas,
+        tipo,
+        escolhas["tamanho_teste"],
+        escolhas["semente"],
+        divisao_escolhida,
     )
     entradas_treino, entradas_teste, real_treino, real_teste = divisao
+    if tipo == CLASSIFICACAO and divisao_no_tempo(divisao_escolhida):
+        conferir_classes_no_passado(real_treino, classes)
     conferir_teste(real_teste, saidas, tipo, classes)
     notas_chute = calcular_notas_referencia(divisao, tipo, escolhas["preparacao"])
 
@@ -164,6 +181,7 @@ def executar_busca(
                 (entradas_treino, real_treino),
                 (entradas_teste, real_teste),
                 escolhas,
+                classes,
             )
             tentativa["notas_referencia"] = notas_chute
             tentativas.append(tentativa)

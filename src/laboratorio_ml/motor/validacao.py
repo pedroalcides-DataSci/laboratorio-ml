@@ -10,6 +10,7 @@ from sklearn.model_selection import (
     RepeatedKFold,
     RepeatedStratifiedKFold,
     StratifiedKFold,
+    TimeSeriesSplit,
     learning_curve,
 )
 
@@ -17,8 +18,11 @@ from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
 from laboratorio_ml.motor.modelos import REFERENCIA, validar_parametros
 from laboratorio_ml.motor.treino import (
     MEDIDA_DA_IMPORTANCIA,
+    NOTA_PRINCIPAL,
     calcular_notas,
+    conferir_classes_no_passado,
     criar_fluxo,
+    divisao_no_tempo,
     preparar_dados,
     validar_classes,
 )
@@ -30,6 +34,8 @@ TAMANHOS_DA_CURVA = np.linspace(0.2, 1.0, 5)  # fração dos dados de treino usa
 NOTA_BAIXA = {CLASSIFICACAO: 0.7, REGRESSAO: 0.5}
 # Validação até esta distância acima do chute: o modelo "quase não ganha" dele.
 MARGEM_SOBRE_O_CHUTE = 0.05
+# Curva no tempo: o fim dos dados (esta fração) testa, e o resto treina.
+FRACAO_DO_TESTE_NA_CURVA = 0.2
 
 
 def _escolher_dobras(
@@ -63,13 +69,17 @@ def validar_cruzado(
     repeticoes: int,
     preparacao: dict | None = None,
     progresso: Callable[[int, int], None] | None = None,
+    divisao: dict | None = None,
 ) -> dict:
     """Treina o modelo (e o chute) em várias divisões e devolve média e desvio das notas.
 
-    Cada dobra serve de teste uma vez. "repeticoes" refaz o sorteio das dobras.
+    Cada dobra serve de teste uma vez. "repeticoes" refaz o sorteio das dobras. No
+    tempo, as janelas andam do passado para o futuro e não há sorteio para repetir.
     "progresso" (se houver) recebe quantos treinos já terminaram e o total.
     """
-    entradas, saidas, classes, _ = preparar_dados(tabela, alvo, colunas, tipo_problema)
+    entradas, saidas, classes, _ = preparar_dados(
+        tabela, alvo, colunas, tipo_problema, divisao
+    )
     if tipo_problema == CLASSIFICACAO:
         validar_classes(saidas, classes)
     return validar_em_dobras(
@@ -82,7 +92,21 @@ def validar_cruzado(
         repeticoes,
         preparacao,
         progresso=progresso,
+        divisao=divisao,
+        classes=classes,
     )
+
+
+def _criar_divisor(
+    tipo_problema: str, dobras: int, repeticoes: int, semente: int, no_tempo: bool
+):
+    """Escolhe como repartir as linhas: janelas no tempo ou dobras sorteadas."""
+    if no_tempo:
+        return TimeSeriesSplit(n_splits=dobras)
+    divisor_classe = (
+        RepeatedStratifiedKFold if tipo_problema == CLASSIFICACAO else RepeatedKFold
+    )
+    return divisor_classe(n_splits=dobras, n_repeats=repeticoes, random_state=semente)
 
 
 def validar_em_dobras(
@@ -96,18 +120,22 @@ def validar_em_dobras(
     preparacao: dict | None = None,
     dobras_maximas: int = DOBRAS_PADRAO,
     progresso: Callable[[int, int], None] | None = None,
+    divisao: dict | None = None,
+    classes: list[str] | None = None,
 ) -> dict:
-    """Faz a validação cruzada em dados já preparados (a busca usa só o treino)."""
+    """Faz a validação cruzada em dados já preparados (a busca usa só o treino).
+
+    No tempo, as linhas já vêm em ordem e cada janela testa o trecho seguinte ao treino.
+    """
+    no_tempo = divisao_no_tempo(divisao)
+    if no_tempo:
+        repeticoes = 1  # sem sorteio, repetir daria o mesmo resultado
     dobras = _escolher_dobras(saidas, tipo_problema, dobras_maximas)
     if dobras < MINIMO_DOBRAS:
         raise ErroLaboratorio("Poucos exemplos para a validação cruzada.")
-
-    divisor_classe = (
-        RepeatedStratifiedKFold if tipo_problema == CLASSIFICACAO else RepeatedKFold
-    )
-    divisor = divisor_classe(
-        n_splits=dobras, n_repeats=repeticoes, random_state=semente
-    )
+    if no_tempo and tipo_problema == CLASSIFICACAO and classes is None:
+        classes = [str(codigo) for codigo in range(int(saidas.max()) + 1)]
+    divisor = _criar_divisor(tipo_problema, dobras, repeticoes, semente, no_tempo)
 
     notas_modelo, notas_chute = [], []
     total = dobras * repeticoes
@@ -116,6 +144,8 @@ def validar_em_dobras(
     ):
         if progresso:
             progresso(posicao, total)
+        if no_tempo and tipo_problema == CLASSIFICACAO:
+            conferir_classes_no_passado(saidas[indices_treino], classes)
         validar_parametros(modelo, parametros, len(indices_treino))
         notas = {}
         for nome in {modelo, REFERENCIA}:
@@ -142,6 +172,7 @@ def validar_em_dobras(
         "dobras": dobras,
         "repeticoes": repeticoes,
         "avaliacoes": dobras * repeticoes,
+        "no_tempo": no_tempo,
         "notas_modelo": _resumir(notas_modelo),
         "notas_referencia": _resumir(notas_chute),
     }
@@ -156,16 +187,31 @@ def calcular_curva_aprendizado(
     parametros: dict,
     semente: int,
     preparacao: dict | None = None,
+    divisao: dict | None = None,
 ) -> pd.DataFrame:
     """Mede a nota do modelo com 20%, 40%... 100% das linhas (a tabela inteira).
 
     Devolve uma linha por tamanho, com a nota no treino e na validação (média e
     desvio entre as dobras). A nota é o F1 (classificação) ou o R² (regressão). A coluna
-    "Chute" é a nota de um modelo que não aprende, nas mesmas dobras.
+    "Chute" é a nota de um modelo que não aprende, nas mesmas dobras. No tempo, há uma
+    divisão só (o fim testa) e a curva usa as linhas mais recentes do passado.
     """
-    entradas, saidas, classes, _ = preparar_dados(tabela, alvo, colunas, tipo_problema)
+    entradas, saidas, classes, _ = preparar_dados(
+        tabela, alvo, colunas, tipo_problema, divisao
+    )
     if tipo_problema == CLASSIFICACAO:
         validar_classes(saidas, classes)
+    if divisao_no_tempo(divisao):
+        return _calcular_curva_no_tempo(
+            entradas,
+            saidas,
+            classes,
+            tipo_problema,
+            modelo,
+            parametros,
+            semente,
+            preparacao,
+        )
     dobras = _escolher_dobras(saidas, tipo_problema)
     if dobras < MINIMO_DOBRAS:
         raise ErroLaboratorio("Poucos exemplos para calcular a curva de aprendizado.")
@@ -212,6 +258,83 @@ def calcular_curva_aprendizado(
     )
     # Com poucos exemplos, um tamanho pequeno pode perder uma classe e falhar.
     curva = curva.dropna().reset_index(drop=True)
+    if len(curva) < MINIMO_DOBRAS:
+        raise ErroLaboratorio(
+            "Não deu para calcular a curva: poucos dados para treinar com "
+            "tamanhos diferentes."
+        )
+    return curva
+
+
+def _calcular_curva_no_tempo(
+    entradas: pd.DataFrame,
+    saidas: np.ndarray,
+    classes: list[str],
+    tipo_problema: str,
+    modelo: str,
+    parametros: dict,
+    semente: int,
+    preparacao: dict | None,
+) -> pd.DataFrame:
+    """Curva de aprendizado no tempo: o fim dos dados testa, o passado treina.
+
+    Cada tamanho usa as linhas mais recentes do passado (as mais perto do teste). Como
+    há uma divisão só, não há desvio entre dobras (a coluna vem zerada).
+    """
+    minimo_teste = max(2, round(len(saidas) * FRACAO_DO_TESTE_NA_CURVA))
+    corte = len(saidas) - minimo_teste
+    if corte < MINIMO_DOBRAS:
+        raise ErroLaboratorio("Poucos exemplos para calcular a curva de aprendizado.")
+    if tipo_problema == CLASSIFICACAO:
+        conferir_classes_no_passado(saidas[:corte], classes)
+    validar_parametros(modelo, parametros, int(TAMANHOS_DA_CURVA[0] * corte))
+    nota = NOTA_PRINCIPAL[tipo_problema]
+    entradas_teste, real_teste = entradas.iloc[corte:], saidas[corte:]
+
+    def medir(nome: str, opcoes: dict, quantas: int) -> tuple[float, float]:
+        """Nota (treino, teste) de um modelo treinado com as últimas "quantas" linhas."""
+        inicio = corte - quantas
+        entradas_treino, real_treino = entradas.iloc[inicio:corte], saidas[inicio:corte]
+        fluxo = criar_fluxo(entradas, nome, tipo_problema, opcoes, semente, preparacao)
+        try:
+            fluxo.fit(entradas_treino, real_treino)
+        except ValueError:  # um tamanho pequeno pode perder uma classe
+            return np.nan, np.nan
+        no_treino = calcular_notas(
+            tipo_problema, real_treino, fluxo.predict(entradas_treino)
+        )
+        no_teste = calcular_notas(
+            tipo_problema, real_teste, fluxo.predict(entradas_teste)
+        )
+        return no_treino[nota], no_teste[nota]
+
+    linhas = []
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for fracao in TAMANHOS_DA_CURVA:
+            quantas = int(fracao * corte)
+            treino, validacao = medir(modelo, parametros, quantas)
+            chute = medir(REFERENCIA, {}, quantas)[1]
+            linhas.append((quantas, treino, validacao, chute))
+    curva = pd.DataFrame(
+        linhas, columns=["Exemplos de treino", "Treino", "Validação", "Chute"]
+    )
+    curva["Treino (desvio)"] = 0.0
+    curva["Validação (desvio)"] = 0.0
+    curva = (
+        curva[
+            [
+                "Exemplos de treino",
+                "Treino",
+                "Treino (desvio)",
+                "Validação",
+                "Validação (desvio)",
+                "Chute",
+            ]
+        ]
+        .dropna()
+        .reset_index(drop=True)
+    )
     if len(curva) < MINIMO_DOBRAS:
         raise ErroLaboratorio(
             "Não deu para calcular a curva: poucos dados para treinar com "
