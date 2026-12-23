@@ -328,6 +328,33 @@ def test_fundos_do_config_nao_sao_branco_nem_preto_puro():
             }
 
 
+def _rgb(cor_hexadecimal: str) -> list[float]:
+    texto = cor_hexadecimal.lstrip("#")
+    return [int(texto[i : i + 2], 16) / 255 for i in (0, 2, 4)]
+
+
+def _luminancia(rgb: list[float]) -> float:
+    canais = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+    return 0.2126 * canais[0] + 0.7152 * canais[1] + 0.0722 * canais[2]
+
+
+def _contraste(rgb_a: list[float], rgb_b: list[float]) -> float:
+    clara, escura = sorted((_luminancia(rgb_a), _luminancia(rgb_b)), reverse=True)
+    return (clara + 0.05) / (escura + 0.05)
+
+
+@pytest.mark.parametrize("tema", ["light", "dark"])
+def test_legendas_tem_contraste_de_pelo_menos_4_5_nos_dois_fundos(tema):
+    # O Streamlit desenha st.caption com a cor do texto a 60% de opacidade.
+    with CAMINHO_CONFIG.open("rb") as arquivo:
+        cores = tomllib.load(arquivo)["theme"][tema]
+    texto = _rgb(cores["textColor"])
+    for chave in ("backgroundColor", "secondaryBackgroundColor"):
+        fundo = _rgb(cores[chave])
+        legenda = [0.6 * t + 0.4 * f for t, f in zip(texto, fundo, strict=True)]
+        assert _contraste(legenda, fundo) >= 4.5, f"{tema}/{chave}"
+
+
 def _cores_do_json(trecho, chave: str) -> list[str]:
     """Todas as cores guardadas sob a chave dada em qualquer ponto do gráfico."""
     achadas = []

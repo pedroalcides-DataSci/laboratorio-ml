@@ -79,7 +79,7 @@ def _escolher_cores() -> dict[str, str]:
         "negativo": "#1F6E73",
         "fraco": "#D9A066",
         "forte": "#9C4F0B",
-        "texto": "#2B251E",
+        "texto": "#17120D",
         "sobre_forte": "#FBF8F2",
         "apoio": "#776F65",
     }

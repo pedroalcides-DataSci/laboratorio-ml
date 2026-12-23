@@ -30,7 +30,9 @@ showSidebarBorder = true
 primaryColor = "#9C4F0B"
 backgroundColor = "#F6F1E7"
 secondaryBackgroundColor = "#ECE5D8"
-textColor = "#2B251E"
+# Bem escuro de propósito: as legendas (st.caption) usam esta cor com 60% de
+# opacidade, e com uma tinta mais clara elas ficavam abaixo de 4,5:1 de contraste.
+textColor = "#17120D"
 borderColor = "#D3C6B0"
 dataframeBorderColor = "#DFD4C2"
 dataframeHeaderBackgroundColor = "#E9E0CF"
