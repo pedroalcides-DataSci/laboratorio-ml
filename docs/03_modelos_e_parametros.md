@@ -106,7 +106,7 @@ Todo treino também treina o chute na mesma divisão e mostra a diferença. **Se
 
 | Sintoma | Provável causa | O que tentar |
 |---|---|---|
-| Nota de treino muito maior que a do teste | **Overfitting**: o modelo decorou. | Diminua a profundidade máxima. Aumente o mínimo por folha. Aumente a regularização. Use menos árvores no XGBoost. Junte mais dados. |
+| Nota de treino muito maior que a do teste | **Sobreajuste** (overfitting): o modelo decorou. | Diminua a profundidade máxima. Aumente o mínimo por folha. Aumente a regularização. Use menos árvores no XGBoost. Junte mais dados. |
 | Notas baixas no treino e no teste | **Underfitting**: o modelo é simples demais. | Aumente a profundidade. Diminua a regularização. Troque por um modelo mais forte. Adicione colunas úteis. |
 | A nota muda muito entre sorteios | Poucos dados ou modelo instável. | Use a validação cruzada. Aumente o número de árvores. Prefira um modelo mais simples. |
 | Nota quase igual à do chute | As colunas não explicam o alvo. | Revise as colunas. Explore a correlação. |

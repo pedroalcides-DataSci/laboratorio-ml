@@ -39,8 +39,8 @@ O laboratório ensina um modelo a prever algo a partir de uma tabela e mostra se
 | **Classificação** | Prever uma categoria (ex.: demanda "alta" ou "baixa"). |
 | **Regressão** | Prever um número (ex.: vendas do dia). |
 | **Treino e teste** | O modelo aprende com os dados de treino e é avaliado nos de teste, que ele nunca viu. |
-| **Overfitting** (sobreajuste) | O modelo decorou o treino e vai mal em dados novos. |
-| **Underfitting** | O modelo é simples demais e vai mal até no treino. |
+| **Sobreajuste** (overfitting) | O modelo decorou o treino e vai mal em dados novos. |
+| **Subajuste** (underfitting) | O modelo é simples demais e vai mal até no treino. |
 | **Vazamento** | Uma coluna entrega a resposta ao modelo (ex.: uma cópia do alvo). As notas ficam boas demais e não valem. |
 | **Semente** | Número que fixa o sorteio. A mesma semente repete o mesmo resultado. |
 | **Chute** | Modelo bobo que sempre responde a classe mais comum (ou a média). Serve de régua. |

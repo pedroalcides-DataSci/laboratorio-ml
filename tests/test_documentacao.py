@@ -121,3 +121,21 @@ def test_subtitulos_descem_um_nivel_e_o_titulo_sai():
     saida = pagina_documentacao._preparar_para_a_aba(texto)
     assert "# Título" not in saida
     assert "### Parte" in saida and "#### Sub" in saida
+
+
+def test_documentacao_explica_a_matriz_de_confusao(texto_dos_docs):
+    assert "## Matriz de confusão" in texto_dos_docs
+    assert "fração da linha" in texto_dos_docs
+
+
+def test_documentacao_usa_sobreajuste_e_subajuste_com_o_termo_em_ingles(texto_dos_docs):
+    # O app fala "sobreajuste": a Documentação não pode usar só "overfitting" solto.
+    sem_parenteses = re.sub(
+        r"\(\*?(over|under)fitting\*?\)|\*(over|under)fitting\*",
+        "",
+        texto_dos_docs,
+        flags=re.IGNORECASE,
+    )
+    assert "overfitting" not in sem_parenteses.lower()
+    assert "underfitting" not in sem_parenteses.lower()
+    assert "sobreajuste" in texto_dos_docs.lower()

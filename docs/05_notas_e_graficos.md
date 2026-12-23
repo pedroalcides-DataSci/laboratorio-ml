@@ -32,8 +32,8 @@ Se RMSE é bem maior que MAE, existem poucos erros muito grandes.
 O app mostra a nota do treino e a do teste.
 
 - **Parecidas:** o modelo generaliza bem.
-- **Treino muito maior que o teste:** overfitting (decorou). Veja **Modelos e parâmetros**.
-- **As duas baixas:** underfitting.
+- **Treino muito maior que o teste:** sobreajuste, ou *overfitting* (o modelo decorou). Veja **Modelos e parâmetros**.
+- **As duas baixas:** subajuste, ou *underfitting* (o modelo é simples demais).
 
 Só a nota do **teste** diz como o modelo vai se sair em dados novos.
 
@@ -53,6 +53,14 @@ Aparece como `0,91 ± 0,03`. É a média das notas em várias divisões e o quan
 - Desvio pequeno em relação à diferença entre modelos: a diferença é real.
 - Desvio do tamanho da diferença: não dá para dizer qual modelo é melhor.
 
+## Matriz de confusão (classificação)
+
+Mostra, para cada classe **real** (linhas), o que o modelo **previu** (colunas), nos dados de teste. O número dentro do quadro é a quantidade de exemplos.
+
+- **Verde (na diagonal):** acertos. **Laranja (fora da diagonal):** erros. Cada quadro com exemplos ganha uma borda na cor do resultado, para você não depender só da intensidade da cor.
+- **A cor forte vale a fração da linha**, e não o número bruto: cada linha (classe real) soma 100%. Assim a classe rara não fica sempre apagada. Um quadro verde forte numa linha quer dizer que o modelo acertou a maior parte daquela classe.
+- Para saber **quanto o modelo acerta de uma classe**, divida o número verde da linha pela soma dos números da linha. Em classes desiguais, olhe a linha da classe rara: é onde o modelo costuma errar mais, mesmo com a acurácia alta.
+
 ## Colunas mais importantes
 
 Mede quanto a nota cai quando os valores de uma coluna são embaralhados nos dados de teste. Se a nota cai muito, o modelo dependia da coluna.
@@ -70,7 +78,7 @@ Mede quanto a nota cai quando os valores de uma coluna são embaralhados nos dad
 
 Mostra o quanto o modelo separa as classes, em todos os limites de decisão.
 
-- A linha **tracejada** é o chute (AUC = 0,5).
+- A linha **tracejada** é o chute (AUC = 0,5), e a legenda diz isso.
 - **AUC** é a área sob a curva: 0,5 = chute, 1,0 = perfeito. Aparece na legenda.
 - Com 2 classes, há uma curva. Com mais, uma curva por classe (uma contra todas).
 - Quanto mais a curva se aproxima do canto superior esquerdo, melhor.
@@ -83,7 +91,7 @@ Treina o modelo com 20%, 40%, 60%, 80% e 100% das linhas e mede a nota de **trei
 | O que você vê | O que significa | O que fazer |
 |---|---|---|
 | Validação colada na linha do chute | O modelo ainda não aprendeu nada útil. | Revise as colunas, ou tente outro modelo. |
-| Linhas distantes (treino muito acima da validação) | Overfitting. | Modelo mais simples, ou mais dados. |
+| Linhas distantes (treino muito acima da validação) | Sobreajuste (*overfitting*). | Modelo mais simples, ou mais dados. |
 | Linhas juntas e baixas | Modelo simples demais. | Modelo mais forte, ou mais colunas. |
 | Linhas juntas e altas | O modelo generaliza bem. | Pode parar. |
 | Validação ainda sobe no fim | Mais dados melhorariam a nota. | Junte mais dados. |
