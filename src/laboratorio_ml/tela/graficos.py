@@ -45,7 +45,7 @@ CATEGORIAS_ESCURO = [
 # Acima destes valores, o número dentro da célula troca para o texto "sobre_forte"
 # (positivo, negativo). Os valores são o ponto em que os dois textos têm o mesmo
 # contraste, medido em cada tema.
-LIMITE_TEXTO_CORRELACAO = {"claro": (0.77, 0.77), "escuro": (0.58, 0.60)}
+LIMITE_TEXTO_CORRELACAO = {"claro": (0.84, 0.84), "escuro": (0.58, 0.60)}
 LIMITE_TEXTO_CONFUSAO = {"claro": 0.80, "escuro": 0.65}  # fração do maior valor
 
 

@@ -483,6 +483,64 @@ def test_correlacao_vai_do_verde_petroleo_ao_ambar_passando_pelo_neutro():
     assert escala["range"][2] == graficos._escolher_cores()["forte"]
 
 
+def _para_lab(rgb: list[float]) -> list[float]:
+    """sRGB (0 a 1) para CIELAB, o espaço em que o gráfico mistura as cores."""
+
+    def linear(c: float) -> float:
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+    def curva(t: float) -> float:
+        return t ** (1 / 3) if t > 216 / 24389 else (24389 / 27 * t + 16) / 116
+
+    r, g, b = (linear(c) for c in rgb)
+    x = (0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047
+    y = 0.2126729 * r + 0.7151522 * g + 0.0721750 * b
+    z = (0.0193339 * r + 0.1191920 * g + 0.9503041 * b) / 1.08883
+    fx, fy, fz = curva(x), curva(y), curva(z)
+    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)]
+
+
+def _de_lab(lab: list[float]) -> list[float]:
+    def inversa(t: float) -> float:
+        return t**3 if t**3 > 216 / 24389 else (116 * t - 16) * 27 / 24389
+
+    def gama(c: float) -> float:
+        c = max(0.0, c)
+        return min(1.0, 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055)
+
+    fy = (lab[0] + 16) / 116
+    x = 0.95047 * inversa(fy + lab[1] / 500)
+    y = inversa(fy)
+    z = 1.08883 * inversa(fy - lab[2] / 200)
+    return [
+        gama(3.2404542 * x - 1.5371385 * y - 0.4985314 * z),
+        gama(-0.9692660 * x + 1.8760108 * y + 0.0415560 * z),
+        gama(0.0556434 * x - 0.2040259 * y + 1.0572252 * z),
+    ]
+
+
+def test_numeros_da_correlacao_no_tema_claro_tem_contraste_de_pelo_menos_4():
+    # Com a tinta do texto mais escura, o ponto certo de trocar para texto claro
+    # subiu (0,77 -> 0,84). Aqui medimos o pior caso de todas as células possíveis.
+    cores = graficos._escolher_cores()
+    limites = graficos.LIMITE_TEXTO_CORRELACAO["claro"]
+    neutro = _para_lab(_rgb(cores["neutro"]))
+    pior = 99.0
+    for extremo, limite in (
+        (cores["forte"], limites[0]),
+        (cores["negativo"], limites[1]),
+    ):
+        ponta = _para_lab(_rgb(extremo))
+        for passo in range(101):
+            forca = passo / 100
+            fundo = _de_lab(
+                [n + (p - n) * forca for n, p in zip(neutro, ponta, strict=True)]
+            )
+            texto = cores["sobre_forte"] if forca > limite else cores["texto"]
+            pior = min(pior, _contraste(_rgb(texto), fundo))
+    assert pior >= 4.0, f"pior contraste: {pior:.2f}"
+
+
 def test_numeros_das_celulas_fortes_trocam_para_a_cor_que_contrasta():
     cores = graficos._escolher_cores()
     nomes = ["a", "b"]
