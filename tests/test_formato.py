@@ -61,3 +61,17 @@ def test_alinhar_numeros_a_direita_pega_so_as_colunas_com_casas():
     configuracao = formato.alinhar_numeros_a_direita(tabela, colunas_extras=("aviso",))
     assert set(configuracao) == {"nota", "aviso"}
     assert configuracao["nota"]["alignment"] == "right"
+
+
+def test_tabela_com_casas_iguais_usa_as_mesmas_casas_em_cada_coluna():
+    tabela = pd.DataFrame(
+        {
+            "renda": [6135.29, 3603.4, np.nan],
+            "idade": [32, 56, 45],
+            "taxa": [1.0, 2.0, 3.0],
+        }
+    )
+    pronta = formato.formatar_tabela_com_casas_iguais(tabela)
+    assert pronta["renda"].tolist() == ["6135,29", "3603,40", formato.SEM_VALOR]
+    assert pronta["taxa"].tolist() == ["1", "2", "3"]  # sem casas, sem ",0" sobrando
+    assert pronta["idade"].tolist() == [32, 56, 45]  # inteiros ficam como estão

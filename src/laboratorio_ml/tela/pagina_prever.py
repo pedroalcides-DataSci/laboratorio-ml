@@ -90,8 +90,8 @@ def _prever_e_mostrar(pacote: dict, numero: int, tabela, nome_arquivo: str) -> N
 
 
 def _preparar_tabela_para_a_tela(previsoes: pd.DataFrame) -> pd.DataFrame:
-    """Vírgula decimal e "—" na tabela; a probabilidade sempre com 3 casas (0,600)."""
-    pronta = formato.formatar_tabela_livre(previsoes)
+    """Vírgula decimal, casas iguais por coluna e "—"; a probabilidade com 3 casas."""
+    pronta = formato.formatar_tabela_com_casas_iguais(previsoes)
     coluna = previsoes.attrs.get("coluna_probabilidade")
     if coluna is not None:
         pronta[coluna] = [formato.formatar_numero(valor) for valor in previsoes[coluna]]

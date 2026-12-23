@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from laboratorio_ml.motor import busca, modelos
@@ -82,3 +84,18 @@ def test_aviso_quando_as_validacoes_foram_feitas_de_jeitos_diferentes():
     assert (
         pagina_historico.avisar_validacoes_diferentes([normal, sem_validacao]) is None
     )
+
+
+def test_ranking_na_tela_alinha_parametros_e_notas_a_direita():
+    from streamlit.testing.v1 import AppTest
+
+    def pagina(resultado):
+        from laboratorio_ml.tela import busca_na_tela
+
+        busca_na_tela._mostrar_ranking(resultado)
+
+    roteiro = AppTest.from_function(pagina, args=(RESULTADO,)).run()
+    assert not roteiro.exception
+    configuracao = json.loads(roteiro.dataframe[0].proto.columns)
+    for coluna in ("Acurácia (validação)", "Acurácia (teste)"):
+        assert configuracao[coluna]["alignment"] == "right"

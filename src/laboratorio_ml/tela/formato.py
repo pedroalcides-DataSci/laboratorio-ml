@@ -81,6 +81,29 @@ def formatar_tabela_livre(tabela: pd.DataFrame) -> pd.DataFrame:
     return _converter_numeros_em_texto(tabela, _formatar_valor_livre)
 
 
+def _casas_da_coluna(valores: pd.Series) -> int:
+    """Quantas casas decimais a coluna precisa para não cortar nenhum valor dela."""
+    escritos = [_formatar_valor_livre(valor) for valor in valores.dropna()]
+    return max((len(e.split(",")[1]) for e in escritos if "," in e), default=0)
+
+
+def formatar_tabela_com_casas_iguais(tabela: pd.DataFrame) -> pd.DataFrame:
+    """Como a tabela livre, mas cada coluna usa as mesmas casas: 3603,40 e 6135,29.
+
+    Serve para os dados do usuário repetidos na tela do Prever, onde valores com
+    casas diferentes na mesma coluna ficam desalinhados e difíceis de comparar.
+    """
+    pronta = formatar_tabela_livre(tabela)
+    for coluna in tabela.columns:
+        if pd.api.types.is_float_dtype(tabela[coluna]):
+            casas = _casas_da_coluna(tabela[coluna])
+            pronta[coluna] = [
+                SEM_VALOR if pd.isna(valor) else f"{valor:.{casas}f}".replace(".", ",")
+                for valor in tabela[coluna]
+            ]
+    return pronta
+
+
 def alinhar_numeros_a_direita(
     tabela: pd.DataFrame,
     colunas_extras: tuple[str, ...] = (),

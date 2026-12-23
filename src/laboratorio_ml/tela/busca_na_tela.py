@@ -130,6 +130,20 @@ def montar_ranking(resultado: dict) -> pd.DataFrame:
     return pd.DataFrame(linhas)
 
 
+def _mostrar_ranking(resultado: dict) -> None:
+    """Mostra o ranking com todos os números (parâmetros e notas) alinhados à direita."""
+    ranking = montar_ranking(resultado)
+    nota = resultado["nota_principal"]
+    colunas_de_nota = (f"{nota} (validação)", f"{nota} (teste)")
+    st.dataframe(
+        formato.formatar_tabela_livre(ranking),
+        hide_index=True,
+        column_config=formato.alinhar_numeros_a_direita(
+            ranking, colunas_extras=colunas_de_nota
+        ),
+    )
+
+
 def montar_dados_do_grafico(resultado: dict, parametro: str) -> pd.DataFrame:
     """Uma linha por tentativa: valor do parâmetro e nota da validação cruzada."""
     nota = resultado["nota_principal"]
@@ -193,7 +207,7 @@ def mostrar_resultado(resultado: dict) -> None:
         "Preenche os controles lá em cima com a melhor combinação. Depois é só clicar "
         'em Treinar (e em "Salvar este modelo", se quiser usá-lo na página Prever).'
     )
-    st.dataframe(montar_ranking(resultado), hide_index=True)
+    _mostrar_ranking(resultado)
     _mostrar_graficos(resultado)
 
 
