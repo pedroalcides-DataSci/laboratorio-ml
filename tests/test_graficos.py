@@ -424,6 +424,19 @@ def test_comparacao_tem_barras_firmes_e_o_chute_mais_grosso():
     assert chute["mark"]["thickness"] >= 4
 
 
+def test_comparacao_rotula_a_marca_do_chute_na_propria_figura():
+    cinza = graficos._escolher_cores()["apoio"]
+    camadas = _camadas_da_comparacao()
+    chute = next(
+        c for c in camadas if c["encoding"].get("color", {}).get("field") == "Marca"
+    )
+    cor = chute["encoding"]["color"]
+    assert cor["scale"] == {"domain": ["chute"], "range": [cinza]}
+    assert cor["legend"]["orient"] == "top"
+    assert cor["legend"]["title"] is None
+    assert {"calculate": "'chute'", "as": "Marca"} in chute["transform"]
+
+
 def test_marcas_por_cima_das_barras_da_comparacao_sao_opacas():
     # Sem opacity=1 o cinza do chute saía esmaecido (~2,5:1 de contraste no claro).
     camadas = _camadas_da_comparacao()

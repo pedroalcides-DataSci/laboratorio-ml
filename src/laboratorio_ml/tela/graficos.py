@@ -321,9 +321,17 @@ def criar_grafico_comparacao(
     contorno_do_chute = tem_chute.mark_tick(
         color=cores["sobre_forte"], thickness=8, size=30, opacity=1
     ).encode(x=eixo_chute)
-    chute = tem_chute.mark_tick(
-        color=cores["apoio"], thickness=4, size=30, opacity=1
-    ).encode(x=eixo_chute)
+    # A cor pela escala existe só para a marca aparecer na legenda como "chute".
+    legenda_do_chute = alt.Color(
+        "Marca:N",
+        scale=alt.Scale(domain=["chute"], range=[cores["apoio"]]),
+        legend=alt.Legend(title=None, orient="top", symbolStrokeWidth=4),
+    )
+    chute = (
+        tem_chute.transform_calculate(Marca="'chute'")
+        .mark_tick(color=cores["apoio"], thickness=4, size=30, opacity=1)
+        .encode(x=eixo_chute, color=legenda_do_chute)
+    )
     camadas = [barras, contorno_da_variacao, variacao, contorno_do_chute, chute]
     valores = _valores_dentro_das_barras(comparacao, y, nome_nota)
     if valores is not None:
