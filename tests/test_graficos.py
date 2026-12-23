@@ -20,6 +20,39 @@ def test_grafico_de_importancia_tem_um_so_nome_no_eixo():
     assert titulos == {"Importância"}
 
 
+def _camadas_da_importancia(importancia: dict, desvio: dict | None) -> list[dict]:
+    grafico = graficos.criar_grafico_importancia(
+        pd.Series(importancia), None if desvio is None else pd.Series(desvio)
+    ).to_dict()
+    return grafico.get("layer", [grafico])
+
+
+def _tem_marca_do_zero(camadas: list[dict]) -> bool:
+    return any(camada["encoding"]["x"].get("field") == "Zero" for camada in camadas)
+
+
+def test_importancia_negativa_ganha_uma_linha_no_zero():
+    camadas = _camadas_da_importancia({"area": 0.4, "andar": -0.03}, None)
+    assert _tem_marca_do_zero(camadas)
+    titulos = {camada["encoding"]["x"].get("title") for camada in camadas}
+    assert titulos == {"Importância"}  # um título só, senão o eixo junta os nomes
+
+
+def test_o_traco_de_variacao_que_cruza_o_zero_tambem_ganha_a_linha():
+    camadas = _camadas_da_importancia(
+        {"area": 0.4, "andar": 0.01}, {"area": 0.05, "andar": 0.03}
+    )
+    assert _tem_marca_do_zero(camadas)
+
+
+def test_importancia_toda_positiva_nao_ganha_a_linha_do_zero():
+    camadas = _camadas_da_importancia(
+        {"area": 0.4, "andar": 0.2}, {"area": 0.05, "andar": 0.03}
+    )
+    assert not _tem_marca_do_zero(camadas)
+    assert not _tem_marca_do_zero(_camadas_da_importancia({"area": 0.4}, None))
+
+
 def _achar_eixos_de_categorias(trecho) -> list[dict]:
     """Percorre o gráfico e devolve os eixos x/y que mostram nomes (texto ou ordem)."""
     eixos = []

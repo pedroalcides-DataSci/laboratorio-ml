@@ -158,15 +158,24 @@ def criar_grafico_importancia(
             ],
         )
     )
-    if desvio is None:
+    camadas = [barras]
+    if tabela[["Importância", "Inicio"]].min().min() < 0:
+        # Com valores negativos, uma linha no zero mostra quem ajuda e quem atrapalha.
+        camadas.append(
+            alt.Chart(pd.DataFrame({"Zero": [0]}))
+            .mark_rule(color=cores["apoio"], strokeWidth=2)
+            .encode(x=alt.X("Zero:Q", title="Importância"))
+        )
+    if desvio is not None:
+        camadas.append(
+            alt.Chart(tabela)
+            .mark_rule(color=cores["texto"], strokeWidth=1.5)
+            # Sem o título aqui, o eixo junta os nomes das três colunas.
+            .encode(x=alt.X("Inicio:Q", title="Importância"), x2="Fim:Q", y=y)
+        )
+    if len(camadas) == 1:
         return barras.properties(height=alt.Step(26))
-    traco = (
-        alt.Chart(tabela)
-        .mark_rule(color=cores["texto"], strokeWidth=1.5)
-        # Sem o título aqui, o eixo junta os nomes das três colunas.
-        .encode(x=alt.X("Inicio:Q", title="Importância"), x2="Fim:Q", y=y)
-    )
-    return alt.layer(barras, traco).properties(height=alt.Step(26))
+    return alt.layer(*camadas).properties(height=alt.Step(26))
 
 
 @_no_formato_brasileiro
