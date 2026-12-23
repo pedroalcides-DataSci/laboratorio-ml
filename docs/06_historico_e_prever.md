@@ -8,7 +8,7 @@ Todo treino e toda tentativa de busca ficam salvos em `dados/processados/histori
 
 ### Tabela
 
-Cada linha é um experimento: número, favorito, data, dados, impressão, alvo, modelo, busca, etiquetas e as notas. O botão **Baixar tabela (CSV)** exporta a tabela, com a anotação, para abrir no Excel.
+Cada linha é um experimento: número, favorito, nome, data, dados, impressão, alvo, modelo, busca, etiquetas e as notas. O botão **Baixar tabela (CSV)** exporta a tabela, com a anotação, para abrir no Excel.
 
 **Filtros:** Dados, Tipo de problema, Modelo, Busca, Etiquetas e **Só favoritos**.
 
@@ -29,6 +29,7 @@ O app avisa se os dados, o alvo ou a impressão digital forem diferentes. Compar
 
 Escolha o **Número do experimento** para ver a configuração completa, as colunas usadas e as notas.
 
+- **Nome do experimento:** um nome fácil de reconhecer, de até 60 letras. Dá para escolher antes de treinar (campo **Nome do experimento (opcional)**, ao lado do botão Treinar) ou trocar aqui, junto de **Salvar anotações**. O nome aparece na lista, nas barras da comparação, no aviso de apagar e na escolha do modelo da página Prever. Sem nome, o experimento fica só com o número.
 - **Suas anotações:** escreva o que aprendeu, adicione **etiquetas** (digite para criar uma nova) e marque **Favorito**. Clique em **Salvar anotações**.
 - **Repetir este experimento:** volta à página de treino com tudo preenchido: **Exemplos** se os dados eram um exemplo, **Meu CSV** se eram um arquivo. Com um exemplo, o treino é igual. Com um CSV, o app pede que você envie o mesmo arquivo de novo (ele não guarda seus arquivos) e avisa se a impressão digital for diferente.
 - **Apagar:** pede confirmação e diz o que será perdido: notas, parâmetros, anotação e etiquetas. **Não dá para desfazer.** Apaga também o modelo salvo desse experimento. Para apagar vários de uma vez, marque as linhas na tabela (caixinha à esquerda, em qualquer ordem) e use **Apagar marcados**: o aviso lista todos os que serão apagados.

@@ -43,7 +43,7 @@ A tela abre no navegador. Para fechar, aperte `Ctrl+C` no terminal.
   - **Filtro "Busca":** mostra só os treinos únicos ou só as tentativas de uma busca.
   - **Comparar:** marque 2 ou mais linhas da tabela para ver um gráfico das notas e as escolhas lado a lado (o que difere fica destacado).
   - **Repetir:** o botão "Repetir este experimento" volta para a página certa (Exemplos ou Meu CSV) com tudo preenchido. Se os dados eram um CSV, é preciso enviar o arquivo de novo.
-  - **Anotações:** em cada experimento, escreva uma anotação, crie etiquetas, marque como favorito e filtre por elas. Para apagar há uma confirmação que diz o que será perdido, e dá para marcar várias linhas da tabela e apagar todas de uma vez ("Apagar marcados").
+  - **Nome e anotações:** dê um nome a cada experimento (antes de treinar ou depois, no Histórico) e, em cada um, escreva uma anotação, crie etiquetas, marque como favorito e filtre por elas. Para apagar há uma confirmação que diz o que será perdido, e dá para marcar várias linhas da tabela e apagar todas de uma vez ("Apagar marcados").
   - **Backup:** em "Backup do histórico" você baixa o histórico inteiro (arquivo `.db`) e pode enviar um backup depois. O envio só junta: não apaga nem troca nada, e pula o que já existe.
   - **Baixar:** exporta a tabela em CSV (abre direto no Excel em português).
 
