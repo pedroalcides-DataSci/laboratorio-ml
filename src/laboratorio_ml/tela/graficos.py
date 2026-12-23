@@ -73,7 +73,7 @@ def _escolher_cores() -> dict[str, str]:
             "acerto": "#3E9A66",  # verde
             "erro": "#FFA07A",  # laranja-salmão (mais claro que o verde: separa no daltonismo)
             "negativo": "#5DB6B3",  # verde-petróleo (correlação negativa)
-            "fraco": "#7A4E1C",
+            "fraco": "#9C6726",
             "forte": "#E39B3B",  # âmbar
             "texto": "#ECE5D8",
             "sobre_forte": "#1E1B17",
@@ -84,7 +84,7 @@ def _escolher_cores() -> dict[str, str]:
         "acerto": "#17603D",
         "erro": "#D25A2A",
         "negativo": "#1F6E73",
-        "fraco": "#D9A066",
+        "fraco": "#B27234",
         "forte": "#9C4F0B",
         "texto": "#17120D",
         "sobre_forte": "#FBF8F2",

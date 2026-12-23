@@ -645,3 +645,15 @@ def test_histograma_de_numeros_com_casas_mantem_o_formato_padrao():
     eixo = _eixo_x_da_distribuicao([18.5, 25.25, 40.0])
     assert "format" not in eixo["axis"]
     assert "minstep" not in eixo["bin"]
+
+
+@pytest.mark.parametrize("tema", ["light", "dark"])
+def test_barras_fracas_da_importancia_tem_contraste_de_pelo_menos_3_com_o_fundo(
+    tema, monkeypatch
+):
+    # Sem isto, as barras de pouca importância quase sumiam (2,0:1 no claro).
+    monkeypatch.setattr(graficos, "_tema_escuro", lambda: tema == "dark")
+    with CAMINHO_CONFIG.open("rb") as arquivo:
+        fundo = _rgb(tomllib.load(arquivo)["theme"][tema]["backgroundColor"])
+    fraco = _rgb(graficos._escolher_cores()["fraco"])
+    assert _contraste(fraco, fundo) >= 3.0
