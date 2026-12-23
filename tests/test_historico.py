@@ -179,6 +179,17 @@ def test_experimento_sem_preparacao_volta_com_o_padrao_antigo():
     assert antigo["preparacao"] == preparacao.PADRAO_ANTIGO
 
 
+def test_experimento_sem_divisao_volta_como_sorteio():
+    numero = historico.salvar_experimento(EXPERIMENTO)
+    assert historico.buscar_experimento(numero)["divisao"] == {"modo": "sorteio"}
+
+
+def test_divisao_pelo_tempo_e_salva_e_volta_do_banco():
+    divisao = {"modo": "tempo", "coluna": "data"}
+    numero = historico.salvar_experimento({**EXPERIMENTO, "divisao": divisao})
+    assert historico.buscar_experimento(numero)["divisao"] == divisao
+
+
 def test_preparacao_escolhida_e_salva_e_aparece_na_configuracao():
     escolha = preparacao.PADRAO_NOVO | {"escala": "zero_a_um"}
     historico.salvar_experimento(EXPERIMENTO | {"preparacao": escolha})

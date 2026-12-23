@@ -5,6 +5,7 @@ import warnings
 
 import numpy as np
 import pandas as pd
+from pandas.api.types import is_datetime64_any_dtype
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.inspection import permutation_importance
 from sklearn.metrics import (
@@ -70,6 +71,80 @@ MINIMO_LINHAS = 10
 MINIMO_LINHAS_NO_TESTE = 2  # com menos, o R² nem existe
 LINHAS_NO_TESTE_PARA_AVISAR = 5  # com menos, as notas oscilam muito
 TEXTO_VAZIO = "(vazio)"
+
+# Como separar treino e teste: sorteando as linhas ou pelo tempo (o passado treina e o
+# futuro testa). "coluna" é a coluna que dá a ordem do tempo; vazia = a ordem do arquivo.
+SORTEIO = "sorteio"
+TEMPO = "tempo"
+ORDEM_DO_ARQUIVO = ""
+DIVISAO_PADRAO = {"modo": SORTEIO}
+
+
+def divisao_no_tempo(divisao: dict | None) -> bool:
+    """Diz se a separação de treino e teste segue o tempo (e não o sorteio)."""
+    return bool(divisao) and divisao.get("modo") == TEMPO
+
+
+def ler_ordem_do_tempo(valores: pd.Series) -> pd.Series:
+    """Transforma a coluna de tempo em algo que dá para ordenar (números ou datas).
+
+    Números ficam como estão. Textos viram datas: lê AAAA-MM-DD e, se sobrar texto
+    sem leitura, tenta o jeito brasileiro DD/MM/AAAA. Gera erro se algo não for lido.
+    """
+    if eh_numerica(valores):
+        lidos = valores.astype(float)
+    elif is_datetime64_any_dtype(valores):
+        lidos = valores
+    else:
+        lidos = pd.to_datetime(valores, format="ISO8601", errors="coerce")
+        faltando = lidos.isna() & valores.notna()
+        if faltando.any():
+            em_ordem_brasileira = pd.to_datetime(
+                valores[faltando], dayfirst=True, format="mixed", errors="coerce"
+            )
+            lidos = lidos.where(~faltando, em_ordem_brasileira)
+    sem_leitura = lidos.isna()
+    if sem_leitura.any():
+        exemplo = valores[sem_leitura].iloc[0]
+        exemplo = "vazio" if pd.isna(exemplo) else f'"{exemplo}"'
+        raise ErroLaboratorio(
+            f'A coluna "{valores.name}" tem {int(sem_leitura.sum())} valor(es) que não '
+            f"são datas nem números (por exemplo: {exemplo}). Corrija o arquivo ou use "
+            '"A ordem das linhas do arquivo" para separar pelo tempo.'
+        )
+    return lidos
+
+
+def ordenar_pelo_tempo(tabela: pd.DataFrame, divisao: dict | None) -> pd.DataFrame:
+    """Põe as linhas em ordem de tempo (empates ficam na ordem do arquivo).
+
+    No sorteio, ou quando a ordem é a das linhas do arquivo, devolve a tabela igual.
+    """
+    if not divisao_no_tempo(divisao) or divisao.get("coluna", ORDEM_DO_ARQUIVO) == "":
+        return tabela
+    coluna = divisao["coluna"]
+    if coluna not in tabela.columns:
+        raise ErroLaboratorio(f'A coluna de tempo "{coluna}" não existe nestes dados.')
+    ordem = ler_ordem_do_tempo(tabela[coluna])
+    return tabela.iloc[np.argsort(ordem.to_numpy(), kind="stable")]
+
+
+def tirar_coluna_do_tempo(colunas: list[str], divisao: dict | None) -> list[str]:
+    """Tira das colunas do modelo a que só serve para ordenar o tempo."""
+    if not divisao_no_tempo(divisao):
+        return colunas
+    return [coluna for coluna in colunas if coluna != divisao.get("coluna")]
+
+
+def conferir_classes_no_passado(real_treino: np.ndarray, classes: list[str]) -> None:
+    """Gera erro se uma classe só aparece depois do treino (o passado não a conhece)."""
+    ausentes = np.flatnonzero(np.bincount(real_treino, minlength=len(classes)) == 0)
+    if len(ausentes):
+        raise ErroLaboratorio(
+            f'A classe "{classes[int(ausentes[0])]}" só aparece nas linhas mais '
+            "recentes, e no passado (o treino) ela não existe: o modelo não "
+            "consegue aprendê-la. Use o sorteio, ou mais dados antigos."
+        )
 
 
 def preparar_colunas(tabela: pd.DataFrame) -> pd.DataFrame:
@@ -193,9 +268,16 @@ def _calcular_curva_roc(
 
 
 def preparar_dados(
-    tabela: pd.DataFrame, alvo: str, colunas: list[str], tipo_problema: str
+    tabela: pd.DataFrame,
+    alvo: str,
+    colunas: list[str],
+    tipo_problema: str,
+    divisao: dict | None = None,
 ) -> tuple[pd.DataFrame, np.ndarray, list[str], int]:
-    """Limpa a tabela e devolve as entradas, o alvo, as classes e as linhas removidas."""
+    """Limpa a tabela e devolve as entradas, o alvo, as classes e as linhas removidas.
+
+    Se a separação segue o tempo, as linhas saem em ordem de tempo (mais antiga primeiro).
+    """
     if not colunas:
         raise ErroLaboratorio("Escolha pelo menos uma coluna para o modelo usar.")
     if alvo in colunas:
@@ -207,6 +289,7 @@ def preparar_dados(
         raise ErroLaboratorio(
             f"São necessárias pelo menos {MINIMO_LINHAS} linhas com o alvo preenchido."
         )
+    com_alvo = ordenar_pelo_tempo(com_alvo, divisao)
     entradas = preparar_colunas(com_alvo[colunas])
     saidas, classes = _preparar_alvo(com_alvo[alvo], tipo_problema)
     if tipo_problema == REGRESSAO and np.ptp(saidas) == 0:
@@ -222,8 +305,17 @@ def dividir_treino_teste(
     tipo_problema: str,
     tamanho_teste: float,
     semente: int,
+    divisao: dict | None = None,
 ) -> tuple:
-    """Separa treino e teste (na classificação, mantendo a proporção das classes)."""
+    """Separa treino e teste.
+
+    Sorteio: na classificação, mantém a proporção das classes. No tempo: o teste são as
+    últimas linhas (as mais recentes), sem sorteio.
+    """
+    if divisao_no_tempo(divisao):
+        return train_test_split(
+            entradas, saidas, test_size=tamanho_teste, shuffle=False
+        )
     return train_test_split(
         entradas,
         saidas,
@@ -398,17 +490,20 @@ def treinar_modelo(
     tamanho_teste: float,
     semente: int,
     preparacao: dict | None = None,
+    divisao: dict | None = None,
 ) -> dict:
     """Treina o modelo e devolve as notas, a importância das colunas e as previsões."""
     entradas, saidas, classes, linhas_removidas = preparar_dados(
-        tabela, alvo, colunas, tipo_problema
+        tabela, alvo, colunas, tipo_problema, divisao
     )
     if tipo_problema == CLASSIFICACAO:
         validar_classes(saidas, classes, tamanho_teste)
 
     entradas_treino, entradas_teste, real_treino, real_teste = dividir_treino_teste(
-        entradas, saidas, tipo_problema, tamanho_teste, semente
+        entradas, saidas, tipo_problema, tamanho_teste, semente, divisao
     )
+    if tipo_problema == CLASSIFICACAO and divisao_no_tempo(divisao):
+        conferir_classes_no_passado(real_treino, classes)
     conferir_teste(real_teste, saidas, tipo_problema, classes)
 
     validar_parametros(modelo, parametros, len(entradas_treino))
@@ -453,6 +548,7 @@ def treinar_modelo(
         "classes": classes,
         "linhas_usadas": len(entradas),
         "linhas_removidas": linhas_removidas,
+        "divisao": divisao or DIVISAO_PADRAO,
         "avisos": traduzir_avisos(avisos_do_ajuste)
         + avisos_do_teste(real_teste, tipo_problema, classes)
         + avisos_do_resultado(

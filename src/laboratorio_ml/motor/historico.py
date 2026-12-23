@@ -8,6 +8,7 @@ from datetime import datetime
 from laboratorio_ml import config
 from laboratorio_ml.motor.dados import ErroLaboratorio
 from laboratorio_ml.motor.preparacao import PADRAO_ANTIGO
+from laboratorio_ml.motor.treino import DIVISAO_PADRAO
 
 # Estas colunas guardam listas e dicionários, por isso são salvas como texto JSON.
 # As colunas novas (ver COLUNAS_NOVAS) que guardarem JSON também entram aqui.
@@ -20,6 +21,7 @@ COLUNAS_JSON = [
     "validacao",
     "preparacao",
     "etiquetas",
+    "divisao",
 ]
 
 # Colunas adicionadas depois da primeira versão: nome → definição no SQLite.
@@ -41,6 +43,8 @@ COLUNAS_NOVAS: dict[str, str] = {
     "favorito": "INTEGER NOT NULL DEFAULT 0",
     # Nome escolhido pela pessoa para o experimento (vazio = só o número).
     "nome": "TEXT NOT NULL DEFAULT ''",
+    # Como treino e teste foram separados: sorteio ou tempo (vazio = sorteio, como antes).
+    "divisao": "TEXT NOT NULL DEFAULT '{}'",
 }
 
 TAMANHO_MAXIMO_DO_NOME = 60
@@ -184,6 +188,9 @@ def _abrir_experimento(linha: sqlite3.Row) -> dict:
     # Experimento antigo: a preparação ainda não era uma escolha, e era sempre esta.
     if "preparacao" in experimento and not experimento["preparacao"]:
         experimento["preparacao"] = dict(PADRAO_ANTIGO)
+    # Experimento antigo: treino e teste sempre foram sorteados.
+    if "divisao" in experimento and not experimento["divisao"]:
+        experimento["divisao"] = dict(DIVISAO_PADRAO)
     return experimento
 
 

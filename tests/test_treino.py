@@ -599,3 +599,124 @@ def test_regressao_com_alvo_constante_gera_erro_em_vez_de_r2_perfeito():
     tabela = pd.DataFrame({"x": np.arange(30.0), "alvo": [7.0] * 30})
     with pytest.raises(ErroLaboratorio, match="valor só"):
         treinar_simples(tabela, REGRESSAO)
+
+
+# --- Separar treino e teste pelo tempo ---
+
+NO_TEMPO = {"modo": treino.TEMPO, "coluna": treino.ORDEM_DO_ARQUIVO}
+
+
+def tabela_com_datas(datas, linhas=20):
+    """Tabela em que o número da linha (x) mostra a ordem certa do tempo."""
+    return pd.DataFrame(
+        {"data": datas, "x": range(linhas), "alvo": np.arange(linhas, dtype=float)}
+    )
+
+
+def treinar_no_tempo(tabela, divisao, colunas=("x",), teste=0.25):
+    parametros = modelos.parametros_padrao(modelos.RANDOM_FOREST) | {
+        "numero_arvores": 10
+    }
+    return treinar_modelo(
+        tabela,
+        "alvo",
+        list(colunas),
+        REGRESSAO,
+        modelos.RANDOM_FOREST,
+        parametros,
+        teste,
+        42,
+        divisao=divisao,
+    )
+
+
+def test_no_tempo_pela_ordem_do_arquivo_o_teste_sao_as_ultimas_linhas():
+    tabela = tabela_com_datas(["2024-01-01"] * 20)
+    resultado = treinar_no_tempo(tabela, NO_TEMPO)
+    # alvo = número da linha: o teste são as 5 últimas (15 a 19), em ordem
+    assert resultado["previsoes"]["Real"].tolist() == [15.0, 16.0, 17.0, 18.0, 19.0]
+    assert resultado["divisao"] == NO_TEMPO
+
+
+def test_sorteio_continua_sorteando_e_guarda_a_divisao_padrao():
+    tabela = tabela_com_datas(["2024-01-01"] * 20)
+    resultado = treinar_no_tempo(tabela, None)
+    assert resultado["previsoes"]["Real"].tolist() != [15.0, 16.0, 17.0, 18.0, 19.0]
+    assert resultado["divisao"] == treino.DIVISAO_PADRAO
+
+
+@pytest.mark.parametrize(
+    "formato", ["%Y-%m-%d", "%d/%m/%Y"], ids=["ano-primeiro", "dia-primeiro"]
+)
+def test_coluna_de_data_embaralhada_e_ordenada_pelo_tempo(formato):
+    datas = pd.date_range("2024-01-01", periods=20, freq="D")
+    tabela = tabela_com_datas(datas.strftime(formato))
+    embaralhada = tabela.sample(frac=1, random_state=1)
+    divisao = {"modo": treino.TEMPO, "coluna": "data"}
+    resultado = treinar_no_tempo(embaralhada, divisao)
+    assert resultado["previsoes"]["Real"].tolist() == [15.0, 16.0, 17.0, 18.0, 19.0]
+
+
+def test_coluna_de_numeros_tambem_ordena_o_tempo():
+    tabela = tabela_com_datas(range(2000, 2020)).sample(frac=1, random_state=3)
+    divisao = {"modo": treino.TEMPO, "coluna": "data"}
+    resultado = treinar_no_tempo(tabela, divisao)
+    assert resultado["previsoes"]["Real"].tolist() == [15.0, 16.0, 17.0, 18.0, 19.0]
+
+
+def test_dia_e_mes_do_jeito_brasileiro_nao_viram_mes_e_dia():
+    # 03/02/2024 (3 de fevereiro) vem antes de 04/02 e depois de 31/01
+    datas = pd.Series(["04/02/2024", "31/01/2024", "03/02/2024"], name="data")
+    lidas = treino.ler_ordem_do_tempo(datas)
+    assert datas.iloc[np.argsort(lidas.to_numpy())].tolist() == [
+        "31/01/2024",
+        "03/02/2024",
+        "04/02/2024",
+    ]
+
+
+def test_data_ilegivel_gera_mensagem_clara():
+    datas = ["2024-01-01"] * 19 + ["ontem à tarde"]
+    divisao = {"modo": treino.TEMPO, "coluna": "data"}
+    with pytest.raises(ErroLaboratorio, match='1 valor.*"ontem à tarde"'):
+        treinar_no_tempo(tabela_com_datas(datas), divisao)
+
+
+def test_data_vazia_gera_mensagem_clara():
+    datas = ["2024-01-01"] * 19 + [None]
+    divisao = {"modo": treino.TEMPO, "coluna": "data"}
+    with pytest.raises(ErroLaboratorio, match="por exemplo: vazio"):
+        treinar_no_tempo(tabela_com_datas(datas), divisao)
+
+
+def test_coluna_de_tempo_que_nao_existe_gera_mensagem_clara():
+    divisao = {"modo": treino.TEMPO, "coluna": "quando"}
+    with pytest.raises(ErroLaboratorio, match='"quando" não existe'):
+        treinar_no_tempo(tabela_com_datas(["2024-01-01"] * 20), divisao)
+
+
+def test_classe_que_so_aparece_no_futuro_gera_mensagem_clara():
+    alvo = ["a"] * 14 + ["b"] * 6  # "b" só nas linhas mais recentes
+    tabela = pd.DataFrame({"x": range(20), "alvo": alvo})
+    padrao = modelos.parametros_padrao(modelos.RANDOM_FOREST)
+    with pytest.raises(ErroLaboratorio, match='"b" só aparece nas linhas mais'):
+        treinar_modelo(
+            tabela,
+            "alvo",
+            ["x"],
+            CLASSIFICACAO,
+            modelos.RANDOM_FOREST,
+            padrao,
+            0.5,
+            42,
+            divisao=NO_TEMPO,
+        )
+
+
+def test_tirar_coluna_do_tempo_so_age_no_modo_tempo():
+    colunas = ["data", "x"]
+    divisao = {"modo": treino.TEMPO, "coluna": "data"}
+    assert treino.tirar_coluna_do_tempo(colunas, divisao) == ["x"]
+    assert treino.tirar_coluna_do_tempo(colunas, NO_TEMPO) == colunas
+    assert treino.tirar_coluna_do_tempo(colunas, None) == colunas
+    assert treino.tirar_coluna_do_tempo(colunas, treino.DIVISAO_PADRAO) == colunas
