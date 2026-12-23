@@ -97,7 +97,7 @@ def test_csv_do_historico_tem_notas_e_detalhes():
     )
     cabecalho, linha = csv.strip().splitlines()
     assert cabecalho.startswith(
-        "Nº;Favorito;Data;Dados;Impressão;Alvo;Modelo;Busca;Etiquetas;Acurácia (teste)"
+        "Nº;Favorito;Nome;Data;Dados;Impressão;Alvo;Modelo;Busca;Etiquetas;Acurácia (teste)"
     )
     assert "preço, cidade" in linha
     assert "0,9" in linha
@@ -467,3 +467,46 @@ def test_configuracao_mostra_uma_linha_de_validacao_por_nota():
     assert configuracao["Validação cruzada (MAE)"] == "102,608 ± 10,865"
     assert configuracao["Validação cruzada (R²)"] == "0,883 ± 0,028"
     assert "Validação cruzada" not in configuracao
+
+
+def test_nome_do_experimento_e_salvo_arrumado_e_pode_ser_trocado():
+    historico.salvar_experimento(EXPERIMENTO | {"nome": "  Floresta   rasa  "})
+    (salvo,) = historico.listar_experimentos()
+    assert salvo["nome"] == "Floresta rasa"
+    historico.atualizar_nome(salvo["id"], "Outro nome")
+    assert historico.buscar_experimento(salvo["id"])["nome"] == "Outro nome"
+    historico.atualizar_nome(salvo["id"], "   ")
+    assert historico.buscar_experimento(salvo["id"])["nome"] == ""
+
+
+def test_nome_longo_demais_e_cortado():
+    historico.salvar_experimento(EXPERIMENTO | {"nome": "a" * 200})
+    (salvo,) = historico.listar_experimentos()
+    assert len(salvo["nome"]) == historico.TAMANHO_MAXIMO_DO_NOME
+
+
+def test_experimento_sem_nome_fica_com_nome_vazio():
+    historico.salvar_experimento(EXPERIMENTO)
+    (salvo,) = historico.listar_experimentos()
+    assert salvo["nome"] == ""
+
+
+def test_backup_leva_o_nome_junto_e_backup_antigo_entra_sem_nome():
+    historico.salvar_experimento(EXPERIMENTO | {"nome": "Meu teste"})
+    copia = historico.exportar_banco()
+    for numero in [e["id"] for e in historico.listar_experimentos()]:
+        historico.apagar_experimento(numero)
+    assert historico.importar_banco(copia)["novos"] == 1
+    (volta,) = historico.listar_experimentos()
+    assert volta["nome"] == "Meu teste"
+
+
+def test_rotulo_do_experimento_usa_o_nome_quando_existe():
+    from laboratorio_ml.tela import formato
+
+    assert formato.rotular_experimento({"id": 5}) == "Nº 5"
+    assert formato.rotular_experimento({"id": 5, "nome": ""}) == "Nº 5"
+    assert (
+        formato.rotular_experimento({"id": 5, "nome": "Meu teste"})
+        == "Nº 5 · Meu teste"
+    )

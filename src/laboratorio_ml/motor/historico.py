@@ -39,7 +39,11 @@ COLUNAS_NOVAS: dict[str, str] = {
     "anotacao": "TEXT NOT NULL DEFAULT ''",
     "etiquetas": "TEXT NOT NULL DEFAULT '[]'",
     "favorito": "INTEGER NOT NULL DEFAULT 0",
+    # Nome escolhido pela pessoa para o experimento (vazio = só o número).
+    "nome": "TEXT NOT NULL DEFAULT ''",
 }
+
+TAMANHO_MAXIMO_DO_NOME = 60
 
 COLUNAS_BASE = [
     "data_hora",
@@ -151,12 +155,19 @@ def _montar_insercao(colunas: list[str]) -> str:
     return f"INSERT INTO experimentos ({nomes}) VALUES ({valores})"
 
 
+def limpar_nome(nome: str) -> str:
+    """Arruma o nome escolhido: sem espaços sobrando e com no máximo 60 letras."""
+    return " ".join(nome.split())[:TAMANHO_MAXIMO_DO_NOME].strip()
+
+
 def salvar_experimento(experimento: dict) -> int:
     """Salva um experimento com a data e hora de agora. Devolve o número dele."""
     linha = {
         **experimento,
         "data_hora": datetime.now().isoformat(sep=" ", timespec="seconds"),
     }
+    if "nome" in linha:
+        linha["nome"] = limpar_nome(linha["nome"])
     for coluna in COLUNAS_JSON:
         if coluna in linha:
             linha[coluna] = json.dumps(linha[coluna], ensure_ascii=False)
@@ -218,6 +229,15 @@ def atualizar_anotacoes(
                 int(favorito),
                 numero,
             ),
+        )
+
+
+def atualizar_nome(numero: int, nome: str) -> None:
+    """Guarda o nome que a pessoa deu ao experimento (vazio tira o nome)."""
+    with closing(_abrir_banco()) as conexao, conexao:
+        conexao.execute(
+            "UPDATE experimentos SET nome = ? WHERE id = ?",
+            (limpar_nome(nome), numero),
         )
 
 

@@ -28,6 +28,9 @@ from laboratorio_ml.tela import (
 )
 
 MAXIMO_CLASSES_PLAUSIVEL = 30
+# Conta quantos treinos já foram salvos; entra na chave do campo de nome para ele
+# voltar vazio depois de cada treino.
+CHAVE_CONTADOR_DE_NOMES = "contador_de_nomes"
 # Quantas tabelas analisadas ficam guardadas na memória (cada uma ocupa pouco).
 ANALISES_GUARDADAS = 4
 # Os controles do treino que gerou o resultado da tela (ver montar_assinatura).
@@ -190,12 +193,18 @@ def _avisar_se_resultado_desatualizado(assinatura_atual: dict | None) -> None:
 
 
 def _treinar_e_salvar(
-    nome_dados: str, tabela: pd.DataFrame, escolhas: dict, repeticoes: int
+    nome_dados: str,
+    tabela: pd.DataFrame,
+    escolhas: dict,
+    repeticoes: int,
+    nome_experimento: str = "",
 ) -> None:
     """Treina, salva no histórico e guarda o resultado para mostrar na tela.
 
-    Com repeticoes maior que zero, faz também a validação cruzada.
+    Com repeticoes maior que zero, faz também a validação cruzada. O nome é o que a
+    pessoa escolheu para o experimento (vazio = só o número).
     """
+    nome_experimento = historico.limpar_nome(nome_experimento)
     with st.spinner("Treinando..."):
         resultado = treino.treinar_modelo(tabela, **escolhas)
     if repeticoes:
@@ -204,6 +213,7 @@ def _treinar_e_salvar(
         {
             **escolhas,
             "dados": nome_dados,
+            "nome": nome_experimento,
             "impressao_digital": dados.calcular_impressao_digital(tabela),
             "linhas": resultado["linhas_usadas"],
             "notas_treino": resultado["notas_treino"],
@@ -219,8 +229,15 @@ def _treinar_e_salvar(
     resultado["nome_dados"] = nome_dados
     resultado["alvo"] = escolhas["alvo"]
     st.session_state.pop("curva_aprendizado", None)
+    descricao = f"{escolhas['modelo']} em {nome_dados}"
     st.session_state["titulo_resultado"] = (
-        f"Experimento {numero}: {escolhas['modelo']} em {nome_dados}"
+        f"Experimento {numero}: {nome_experimento} · {descricao}"
+        if nome_experimento
+        else f"Experimento {numero}: {descricao}"
+    )
+    # Muda a chave do campo de nome: o próximo treino começa com o campo vazio.
+    st.session_state[CHAVE_CONTADOR_DE_NOMES] = (
+        st.session_state.get(CHAVE_CONTADOR_DE_NOMES, 0) + 1
     )
 
 
@@ -716,12 +733,32 @@ def _mostrar_escolhas(fonte: str) -> dict | None:
                 nota_busca,
             )
             _guardar_origem_do_resultado(fonte, assinatura)
-    elif st.button("Treinar", type="primary", key="treinar"):
-        repeticao.cancelar_repeticao()
-        st.session_state.pop("busca", None)
-        _treinar_e_salvar(nome_dados, tabela, escolhas, repeticoes)
-        _guardar_origem_do_resultado(fonte, assinatura)
+    else:
+        nome_experimento = _escolher_nome_do_experimento()
+        if st.button("Treinar", type="primary", key="treinar"):
+            repeticao.cancelar_repeticao()
+            st.session_state.pop("busca", None)
+            _treinar_e_salvar(
+                nome_dados, tabela, escolhas, repeticoes, nome_experimento
+            )
+            _guardar_origem_do_resultado(fonte, assinatura)
     return assinatura
+
+
+def _escolher_nome_do_experimento() -> str:
+    """Campo opcional para dar um nome ao experimento (aparece no Histórico e no Prever)."""
+    contador = st.session_state.get(CHAVE_CONTADOR_DE_NOMES, 0)
+    return st.text_input(
+        "Nome do experimento (opcional)",
+        max_chars=historico.TAMANHO_MAXIMO_DO_NOME,
+        placeholder="Ex.: Floresta com árvores rasas",
+        help=(
+            "Aparece no Histórico e na página Prever, para você reconhecer este "
+            "treino depois. Vazio: o experimento fica só com o número. Dá para "
+            "mudar o nome no Histórico."
+        ),
+        key=f"nome_do_experimento_{contador}",
+    )
 
 
 def _guardar_origem_do_resultado(fonte: str, assinatura: dict) -> None:

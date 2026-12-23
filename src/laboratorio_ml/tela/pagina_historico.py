@@ -136,6 +136,7 @@ def _configurar_colunas_da_lista(tabela: pd.DataFrame) -> dict:
     colunas = formato.alinhar_numeros_a_direita(tabela, largura="medium")
     colunas["Dados"] = st.column_config.TextColumn(width="large")
     colunas["Modelo"] = st.column_config.TextColumn(width="medium")
+    colunas["Nome"] = st.column_config.TextColumn(width="medium")
     return colunas
 
 
@@ -181,6 +182,13 @@ def _larguras_da_comparacao(tabela: pd.DataFrame) -> dict:
     return configuracao
 
 
+def _rotular_na_comparacao(experimento: dict) -> str:
+    """Nome da barra: "Nº 5 · Meu nome", ou "Nº 5 · Random Forest" sem nome."""
+    if experimento.get("nome"):
+        return formato.rotular_experimento(experimento)
+    return f"Nº {experimento['id']} · {experimento['modelo']}"
+
+
 def _montar_tabela(experimentos: list[dict]) -> pd.DataFrame:
     """Uma linha por experimento, com as notas do teste e do treino."""
     linhas = []
@@ -188,6 +196,7 @@ def _montar_tabela(experimentos: list[dict]) -> pd.DataFrame:
         linha = {
             "Nº": experimento["id"],
             "Favorito": "★" if experimento["favorito"] else "",
+            "Nome": experimento.get("nome", ""),
             "Data": experimento["data_hora"],
             "Dados": experimento["dados"],
             "Impressão": experimento["impressao_digital"],
@@ -278,6 +287,13 @@ def _mostrar_anotacoes(experimento: dict, etiquetas_existentes: list[str]) -> No
     """Anotação, etiquetas, favorito e o botão de apagar do experimento."""
     numero = experimento["id"]
     st.markdown("**Suas anotações**")
+    nome = st.text_input(
+        "Nome do experimento",
+        value=experimento.get("nome", ""),
+        max_chars=historico.TAMANHO_MAXIMO_DO_NOME,
+        placeholder="Um nome fácil de reconhecer (opcional)",
+        key=f"nome_{numero}",
+    )
     anotacao = st.text_area(
         "Anotação",
         value=experimento["anotacao"],
@@ -297,6 +313,7 @@ def _mostrar_anotacoes(experimento: dict, etiquetas_existentes: list[str]) -> No
     )
     esquerda, direita, _ = st.columns([1, 1, 3])
     if esquerda.button("Salvar anotações", key="salvar_anotacoes"):
+        historico.atualizar_nome(numero, nome)
         historico.atualizar_anotacoes(numero, anotacao, etiquetas, favorito)
         st.rerun()
     if direita.button("Apagar", key="apagar", icon=":material/delete:"):
@@ -308,7 +325,7 @@ def montar_aviso_apagar(experimentos: list[dict]) -> list[str]:
     linhas = []
     for experimento in experimentos:
         linha = (
-            f"Nº {experimento['id']} · {experimento['modelo']} em "
+            f"{formato.rotular_experimento(experimento)} · {experimento['modelo']} em "
             f"{experimento['dados']} ({experimento['data_hora']})"
         )
         if modelos_salvos.existe_modelo(experimento["id"]):
@@ -365,7 +382,7 @@ def montar_tabela_comparacao(experimentos: list[dict]) -> pd.DataFrame:
             "Tipo de problema": experimento["tipo_problema"],
             "Colunas usadas": ", ".join(experimento["colunas"]),
         }
-        nome = f"Nº {experimento['id']}"
+        nome = formato.rotular_experimento(experimento)
         colunas[nome] = pd.Series(escolhas | montar_configuracao(experimento))
     # O DataFrame ordenaria as linhas em ordem alfabética; aqui ficam na ordem em que
     # aparecem (modelo e dados primeiro).
@@ -462,7 +479,7 @@ def montar_dados_comparacao(
             chute = experimento["notas_referencia"].get(nome_nota)
         linhas.append(
             {
-                "Experimento": f"Nº {experimento['id']} · {experimento['modelo']}",
+                "Experimento": _rotular_na_comparacao(experimento),
                 "Nota": media,
                 "Desvio": desvio,
                 "Inicio": None if desvio is None else media - desvio,
@@ -666,7 +683,8 @@ def mostrar() -> None:
     st.subheader("Detalhes")
     if len(marcados) == 1:
         experimento = marcados[0]
-        st.caption(f"Experimento Nº {experimento['id']} (marcado na tabela).")
+        rotulo = formato.rotular_experimento(experimento)
+        st.caption(f"Experimento {rotulo} (marcado na tabela).")
     else:
         por_numero = {e["id"]: e for e in experimentos}
         numero = st.selectbox("Número do experimento", list(por_numero), key="detalhe")

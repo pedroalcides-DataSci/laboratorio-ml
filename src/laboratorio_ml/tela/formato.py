@@ -17,6 +17,12 @@ def formatar_diferenca(diferenca: float) -> str:
     return f"{diferenca:+.3f}".replace(".", ",")
 
 
+def rotular_experimento(experimento: dict) -> str:
+    """Escreve "Nº 5" ou, se a pessoa deu um nome, "Nº 5 · Floresta sem limite"."""
+    nome = experimento.get("nome", "")
+    return f"Nº {experimento['id']} · {nome}" if nome else f"Nº {experimento['id']}"
+
+
 def pluralizar(quantidade: int, singular: str, plural: str) -> str:
     """Junta o número ao texto no singular (só para 1) ou no plural: "2 experimentos"."""
     return f"{quantidade} {singular if quantidade == 1 else plural}"

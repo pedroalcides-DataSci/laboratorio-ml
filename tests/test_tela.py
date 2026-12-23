@@ -18,7 +18,7 @@ from laboratorio_ml.motor import (
     modelos_salvos,
     preparacao,
 )
-from laboratorio_ml.tela import exportacao, pagina_treinar
+from laboratorio_ml.tela import exportacao, pagina_prever, pagina_treinar
 from laboratorio_ml.tela.controles import FONTE_CSV, FONTE_EXEMPLO
 
 ESPERA_MAXIMA = 60
@@ -1495,3 +1495,51 @@ def test_repetir_experimento_antigo_de_exemplo_aceita_o_nome_alvo_antigo(tela):
         == "demanda"
     )
     assert nova.multiselect[0].value == ["promocao", "chuva_mm"]
+
+
+def test_treino_com_nome_salva_o_nome_mostra_no_titulo_e_esvazia_o_campo(tela):
+    tela.text_input(key="nome_do_experimento_0").input("  Floresta   rasa ").run()
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    (experimento,) = historico.listar_experimentos()
+    assert experimento["nome"] == "Floresta rasa"
+    assert "Floresta rasa" in tela.session_state["titulo_resultado"]
+    # No clique seguinte o campo volta vazio (a chave dele muda a cada treino).
+    tela.run()
+    assert tela.text_input(key="nome_do_experimento_1").value == ""
+
+
+def test_treino_sem_nome_continua_com_o_titulo_de_sempre(tela):
+    tela.button(key="treinar").click().run()
+    (experimento,) = historico.listar_experimentos()
+    assert experimento["nome"] == ""
+    titulo = tela.session_state["titulo_resultado"]
+    assert titulo.startswith(f"Experimento {experimento['id']}: ")
+    assert "(" not in titulo.split(" em ")[0]
+
+
+def test_historico_mostra_e_troca_o_nome_do_experimento(tela):
+    tela.text_input(key="nome_do_experimento_0").input("Primeiro").run()
+    tela.button(key="treinar").click().run()
+    numero = historico.listar_experimentos()[0]["id"]
+    pagina = abrir_pagina_historico()
+    assert not pagina.exception
+    assert pagina.dataframe[0].value["Nome"].tolist() == ["Primeiro"]
+    pagina.text_input(key=f"nome_{numero}").input("Segundo").run()
+    pagina.button(key="salvar_anotacoes").click().run()
+    assert not pagina.exception
+    assert historico.buscar_experimento(numero)["nome"] == "Segundo"
+
+
+def test_lista_de_modelos_do_prever_mostra_o_nome_quando_existe():
+    experimento = {
+        "id": 5,
+        "nome": "Floresta rasa",
+        "modelo": "Random Forest",
+        "dados": "Calote",
+        "data_hora": "2026-12-20 10:30:15",
+    }
+    rotulo = pagina_prever._rotular_modelo(experimento)
+    assert rotulo == "Nº 5 · Floresta rasa · Random Forest em Calote (2026-12-20 10:30)"
+    sem_nome = pagina_prever._rotular_modelo(experimento | {"nome": ""})
+    assert sem_nome == "Nº 5 · Random Forest em Calote (2026-12-20 10:30)"
