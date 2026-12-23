@@ -133,6 +133,17 @@ def _configurar_colunas_da_lista(tabela: pd.DataFrame) -> dict:
     return colunas
 
 
+def escolher_colunas_da_lista(colunas: pd.Index) -> list[str]:
+    """Colunas mostradas na lista: sem as notas do treino e do chute, para ficar curta.
+
+    Elas continuam no CSV baixado e na tabela: o ícone do olho (canto da tabela) as
+    mostra de novo.
+    """
+    return [
+        nome for nome in colunas if not str(nome).endswith((" (treino)", " (chute)"))
+    ]
+
+
 def _larguras_da_comparacao(tabela: pd.DataFrame) -> dict:
     """Colunas largas na comparação lado a lado; com 4 ou mais, médias (para caber)."""
     largura = "large" if len(tabela.columns) <= 3 else "medium"
@@ -271,13 +282,28 @@ def montar_aviso_apagar(experimentos: list[dict]) -> list[str]:
     return linhas
 
 
-@st.dialog("Apagar experimento(s)?")
+def montar_texto_de_apagar(quantidade: int) -> str:
+    """O aviso da confirmação, no singular ou no plural, dizendo o que será perdido."""
+    deles = "dele" if quantidade == 1 else "deles"
+    return (
+        f"Vai apagar {formato.pluralizar(quantidade, 'experimento', 'experimentos')}. "
+        f"Você perde as notas, os parâmetros, a anotação e as etiquetas {deles}. "
+        "Não dá para desfazer."
+    )
+
+
+def montar_aviso_de_apagado(quantidade: int) -> str:
+    """A mensagem de depois de apagar: "1 experimento apagado." ou "3 experimentos ..."."""
+    texto = formato.pluralizar(
+        quantidade, "experimento apagado", "experimentos apagados"
+    )
+    return f"{texto}."
+
+
+@st.dialog("Apagar do histórico?")
 def _confirmar_apagar(experimentos: list[dict]) -> None:
     """Pede a confirmação e diz o que será perdido. Não dá para desfazer."""
-    st.write(
-        f"Vai apagar {len(experimentos)} experimento(s). Você perde as notas, os "
-        "parâmetros, a anotação e as etiquetas deles. Não dá para desfazer."
-    )
+    st.write(montar_texto_de_apagar(len(experimentos)))
     st.markdown("\n".join(f"- {linha}" for linha in montar_aviso_apagar(experimentos)))
     if any(e.get("grupo_busca") for e in experimentos):
         st.caption("As outras tentativas dessas buscas continuam no histórico.")
@@ -286,9 +312,7 @@ def _confirmar_apagar(experimentos: list[dict]) -> None:
         historico.apagar_experimentos([e["id"] for e in experimentos])
         for experimento in experimentos:
             modelos_salvos.apagar_modelo(experimento["id"])
-        st.session_state["mensagem_apagar"] = (
-            f"{len(experimentos)} experimento(s) apagado(s)."
-        )
+        st.session_state["mensagem_apagar"] = montar_aviso_de_apagado(len(experimentos))
         st.rerun()
     if direita.button("Cancelar", key="cancelar_apagar"):
         st.rerun()
@@ -455,10 +479,12 @@ def _mostrar_comparacao(experimentos: list[dict]) -> None:
         if usar_validacao and aviso_validacao:
             st.warning(aviso_validacao)
         if usar_validacao and len(com_validacao) < len(experimentos):
-            st.caption(
-                f"{len(experimentos) - len(com_validacao)} experimento(s) sem validação "
-                "cruzada ficaram de fora do gráfico."
+            de_fora = formato.pluralizar(
+                len(experimentos) - len(com_validacao),
+                "experimento sem validação cruzada ficou",
+                "experimentos sem validação cruzada ficaram",
             )
+            st.caption(f"{de_fora} de fora do gráfico.")
         comparacao = montar_dados_comparacao(experimentos, nome_nota, usar_validacao)
         if comparacao.empty:
             st.info("Nenhum dos experimentos marcados fez validação cruzada.")
@@ -480,12 +506,23 @@ def _mostrar_comparacao(experimentos: list[dict]) -> None:
 
 def formatar_resultado_da_importacao(resultado: dict[str, int]) -> str:
     """Resume o que a importação fez: "3 novos, 2 já existiam"."""
-    texto = f"{resultado['novos']} experimento(s) novo(s) juntado(s) ao histórico"
+    novos = formato.pluralizar(
+        resultado["novos"],
+        "experimento novo juntado",
+        "experimentos novos juntados",
+    )
+    texto = f"{novos} ao histórico"
     if resultado["repetidos"]:
-        texto += f", {resultado['repetidos']} já existia(m) e foi(ram) pulado(s)"
+        texto += ", " + formato.pluralizar(
+            resultado["repetidos"],
+            "já existia e foi pulado",
+            "já existiam e foram pulados",
+        )
     if resultado["ignorados"]:
-        texto += (
-            f", {resultado['ignorados']} ignorado(s) por estar(em) com dados quebrados"
+        texto += ", " + formato.pluralizar(
+            resultado["ignorados"],
+            "ignorado por estar com dados quebrados",
+            "ignorados por estarem com dados quebrados",
         )
     return texto + "."
 
@@ -553,6 +590,7 @@ def mostrar() -> None:
     selecao = st.dataframe(
         formato.formatar_tabela_de_notas(tabela_da_lista),
         column_config=_configurar_colunas_da_lista(tabela_da_lista),
+        column_order=escolher_colunas_da_lista(tabela_da_lista.columns),
         hide_index=True,
         on_select="rerun",
         selection_mode="multi-row",
@@ -567,9 +605,11 @@ def mostrar() -> None:
     st.caption(
         "Só compare notas de experimentos com os mesmos dados e o mesmo alvo. "
         "Marque 2 ou mais linhas (caixinha à esquerda) para comparar, ou marque as "
-        "que quer apagar."
+        "que quer apagar. A tabela mostra só as notas do teste: o ícone do olho, no "
+        "canto dela, mostra também as do treino e do chute."
     )
-    baixar, apagar_varios, _ = st.columns([1, 1, 2])
+    # "Apagar" fica longe de "Baixar", para um clique distraído não apagar nada.
+    baixar, _, apagar_varios = st.columns([1, 2, 1])
     baixar.download_button(
         "Baixar tabela (CSV)",
         data=lambda: montar_csv(experimentos),  # só é montado quando clicar

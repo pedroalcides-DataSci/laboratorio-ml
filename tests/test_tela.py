@@ -931,13 +931,63 @@ def test_formatar_resultado_da_importacao_conta_o_que_aconteceu():
     texto = pagina_historico.formatar_resultado_da_importacao(
         {"novos": 3, "repetidos": 2, "ignorados": 1}
     )
-    assert "3 experimento(s) novo(s)" in texto
-    assert "2 já existia" in texto
-    assert "1 ignorado" in texto
+    assert "3 experimentos novos juntados ao histórico" in texto
+    assert "2 já existiam e foram pulados" in texto
+    assert "1 ignorado por estar com dados quebrados" in texto
     sem_extras = pagina_historico.formatar_resultado_da_importacao(
+        {"novos": 1, "repetidos": 1, "ignorados": 0}
+    )
+    assert sem_extras == (
+        "1 experimento novo juntado ao histórico, 1 já existia e foi pulado."
+    )
+    assert "existia" not in pagina_historico.formatar_resultado_da_importacao(
         {"novos": 1, "repetidos": 0, "ignorados": 0}
     )
-    assert "existia" not in sem_extras
+
+
+def test_pluralizar_usa_o_singular_so_para_um():
+    from laboratorio_ml.tela import formato
+
+    assert formato.pluralizar(1, "experimento", "experimentos") == "1 experimento"
+    assert formato.pluralizar(0, "experimento", "experimentos") == "0 experimentos"
+    assert formato.pluralizar(3, "experimento", "experimentos") == "3 experimentos"
+
+
+def test_lista_do_historico_mostra_so_as_notas_do_teste_por_padrao():
+    from laboratorio_ml.tela import pagina_historico
+
+    colunas = pd.Index(
+        [
+            "Nº",
+            "Modelo",
+            "Etiquetas",
+            "Acurácia (teste)",
+            "Acurácia (treino)",
+            "Acurácia (chute)",
+            "F1 (teste)",
+            "F1 (treino)",
+        ]
+    )
+    assert pagina_historico.escolher_colunas_da_lista(colunas) == [
+        "Nº",
+        "Modelo",
+        "Etiquetas",
+        "Acurácia (teste)",
+        "F1 (teste)",
+    ]
+
+
+def test_confirmacao_de_apagar_fala_no_singular_e_no_plural():
+    from laboratorio_ml.tela import pagina_historico
+
+    um = pagina_historico.montar_texto_de_apagar(1)
+    varios = pagina_historico.montar_texto_de_apagar(3)
+    assert "Vai apagar 1 experimento." in um
+    assert "etiquetas dele." in um
+    assert "Vai apagar 3 experimentos." in varios
+    assert "etiquetas deles." in varios
+    assert pagina_historico.montar_aviso_de_apagado(1) == "1 experimento apagado."
+    assert pagina_historico.montar_aviso_de_apagado(2) == "2 experimentos apagados."
 
 
 def abrir_pagina_prever():

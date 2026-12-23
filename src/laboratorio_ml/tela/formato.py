@@ -17,6 +17,11 @@ def formatar_diferenca(diferenca: float) -> str:
     return f"{diferenca:+.3f}".replace(".", ",")
 
 
+def pluralizar(quantidade: int, singular: str, plural: str) -> str:
+    """Junta o número ao texto no singular (só para 1) ou no plural: "2 experimentos"."""
+    return f"{quantidade} {singular if quantidade == 1 else plural}"
+
+
 def formatar_porcentagem(fracao: float) -> str:
     """Escreve uma fração como porcentagem: 0,2 vira 20% e 0,125 vira 12,5%."""
     return f"{fracao * 100:.1f}".rstrip("0").rstrip(".").replace(".", ",") + "%"
