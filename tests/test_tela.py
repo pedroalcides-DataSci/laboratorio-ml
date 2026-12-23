@@ -582,6 +582,23 @@ def test_regressao_mostra_o_nome_do_alvo_nos_eixos_do_real_x_previsto(tela):
     assert f"Real ({alvo})" in titulos
 
 
+def test_tabelas_dos_numeros_dos_graficos_usam_virgula_e_casas_iguais(tela):
+    tela.selectbox(key="exemplo").select("Demanda de sorvete (vendas por dia)").run()
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    tabelas = [d.value for d in tela.dataframe]
+    real_previsto = next(t for t in tabelas if list(t.columns) == ["Real", "Previsto"])
+    importancia = next(
+        t for t in tabelas if list(t.columns) == ["Importância", "Desvio"]
+    )
+    for coluna in (*real_previsto.columns, *importancia.columns):
+        tabela = real_previsto if coluna in real_previsto.columns else importancia
+        textos = tabela[coluna].astype(str)
+        assert not textos.str.contains(".", regex=False).any()  # nada de ponto decimal
+        casas = textos.map(lambda x: len(x.split(",")[1]) if "," in x else 0)
+        assert casas.nunique() == 1  # mesmas casas em toda a coluna
+
+
 def test_chute_nao_mostra_grafico_de_importancia_mas_mostra_a_curva_roc(tela):
     tela.selectbox(key="modelo").select("Referência (chute)").run()
     antes = contar_graficos(tela)

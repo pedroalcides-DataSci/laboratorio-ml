@@ -339,18 +339,33 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
         _mostrar_curva_roc(resultado["curva_roc"])
 
     with st.expander("Ver os números dos gráficos"):
-        st.dataframe(detalhes)
-        if not resultado["importancia"].empty:
-            st.dataframe(
-                pd.DataFrame(
-                    {
-                        "Importância": resultado["importancia"],
-                        "Desvio": resultado["importancia_desvio"],
-                    }
-                )
-            )
+        _mostrar_numeros_dos_graficos(detalhes, resultado)
     _mostrar_salvar_modelo(resultado)
     _mostrar_curva_de_aprendizado(resultado["tipo_problema"])
+
+
+def _mostrar_numeros_dos_graficos(detalhes: pd.DataFrame, resultado: dict) -> None:
+    """Tabelas por trás dos gráficos, com vírgula decimal e números à direita."""
+    if "matriz_confusao" in resultado:
+        st.dataframe(detalhes)  # só contagens inteiras
+    else:
+        st.dataframe(
+            formato.formatar_tabela_com_casas_iguais(detalhes),
+            hide_index=True,  # o índice é a posição da linha no arquivo original
+            column_config=formato.alinhar_numeros_a_direita(detalhes),
+        )
+    if resultado["importancia"].empty:
+        return
+    importancia = pd.DataFrame(
+        {
+            "Importância": resultado["importancia"],
+            "Desvio": resultado["importancia_desvio"],
+        }
+    )
+    st.dataframe(
+        formato.formatar_tabela_de_notas(importancia),
+        column_config=formato.alinhar_numeros_a_direita(importancia),
+    )
 
 
 def _mostrar_salvar_modelo(resultado: dict) -> None:
