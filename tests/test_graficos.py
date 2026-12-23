@@ -305,15 +305,90 @@ def test_nenhuma_cor_do_tema_e_roxa_ou_azul(monkeypatch, escuro):
     assert _matiz_em_graus(cores["negativo"]) < 190
 
 
-def test_limite_de_texto_da_confusao_muda_com_o_tema(monkeypatch):
-    assert graficos.LIMITE_TEXTO_CONFUSAO == {"claro": 0.80, "escuro": 0.65}
-    matriz = pd.DataFrame([[8, 2], [1, 9]], index=["a", "b"], columns=["a", "b"])
+def _matriz_de_confusao(valores: list[list[int]]) -> pd.DataFrame:
+    classes = [f"c{numero}" for numero in range(len(valores))]
+    matriz = pd.DataFrame(valores, index=classes, columns=classes)
     matriz.index.name, matriz.columns.name = "Real", "Previsto"
-    for escuro, limite in [(False, 0.80), (True, 0.65)]:
+    return matriz
+
+
+def _linhas_da_confusao(valores: list[list[int]]) -> list[dict]:
+    grafico = graficos.criar_grafico_confusao(_matriz_de_confusao(valores)).to_dict()
+    return next(iter(grafico["datasets"].values()))
+
+
+def test_confusao_pinta_pela_proporcao_de_cada_linha_e_nao_pelo_maior_valor():
+    # Antes a cor seguia o maior valor da matriz inteira, e a classe rara ficava
+    # sempre apagada. Agora cada classe real (linha) soma 100%.
+    linhas = _linhas_da_confusao([[300, 2], [4, 6]])
+    proporcao = {(l["Real"], l["Previsto"]): l["Proporção"] for l in linhas}
+    assert proporcao[("c0", "c0")] == pytest.approx(300 / 302)
+    assert proporcao[("c1", "c1")] == pytest.approx(0.6)  # 6 de 10, mesmo sendo "pouco"
+    assert proporcao[("c1", "c0")] == pytest.approx(0.4)
+
+
+def test_confusao_com_uma_classe_real_sem_exemplos_nao_gera_nan():
+    linhas = _linhas_da_confusao([[5, 1], [0, 0]])
+    assert all(l["Proporção"] == l["Proporção"] for l in linhas)  # NaN != NaN
+    assert {l["Proporção"] for l in linhas if l["Real"] == "c1"} == {0.0}
+
+
+def test_confusao_usa_a_proporcao_na_intensidade_e_borda_na_cor_do_resultado():
+    cores = graficos._escolher_cores()
+    matriz = _matriz_de_confusao([[8, 2], [1, 9]])
+    camadas = graficos.criar_grafico_confusao(matriz).to_dict()["layer"]
+    quadros = [c for c in camadas if c["mark"]["type"] == "rect"]
+    assert len(quadros) == 2
+    for quadro, chave in zip(quadros, ("acerto", "erro"), strict=True):
+        assert quadro["mark"]["stroke"] == cores[chave]
+        assert quadro["mark"]["opacity"] == 1  # o tema do Streamlit esmaecia as marcas
+        intensidade = quadro["encoding"]["fillOpacity"]
+        assert intensidade["field"] == "Proporção"
+        assert intensidade["scale"]["domain"] == [0, 1]
+        # A borda só aparece onde há exemplos (um quadro zerado fica sem contorno).
+        assert quadro["encoding"]["strokeWidth"]["condition"]["value"] > 0
+        assert quadro["encoding"]["strokeWidth"]["value"] == 0
+
+
+def test_limite_de_texto_da_confusao_muda_com_o_tema_e_com_o_resultado(monkeypatch):
+    # Acima de 1 = nunca troca (o texto escuro vence em todo quadro laranja do claro).
+    assert graficos.LIMITE_TEXTO_CONFUSAO == {
+        "claro": {"Acerto": 0.75, "Erro": 1.01},
+        "escuro": {"Acerto": 0.80, "Erro": 0.54},
+    }
+    matriz = _matriz_de_confusao([[8, 2], [1, 9]])
+    for escuro, tema in [(False, "claro"), (True, "escuro")]:
         monkeypatch.setattr(graficos, "_tema_escuro", lambda escuro=escuro: escuro)
         camadas = graficos.criar_grafico_confusao(matriz).to_dict()["layer"]
         teste = camadas[-1]["encoding"]["color"]["condition"]["test"]
-        assert teste == f"(datum.Exemplos > {9 * limite})"
+        for resultado, limite in graficos.LIMITE_TEXTO_CONFUSAO[tema].items():
+            assert f"datum.Resultado == '{resultado}'" in teste
+            assert f"> {limite}" in teste
+
+
+@pytest.mark.parametrize("tema", ["light", "dark"])
+def test_numeros_da_confusao_tem_contraste_de_pelo_menos_3_7_em_qualquer_quadro(
+    monkeypatch, tema
+):
+    # Quadro = cor do resultado diluída no fundo (de 6% a 100%, pela proporção).
+    with CAMINHO_CONFIG.open("rb") as arquivo:
+        fundo = _rgb(tomllib.load(arquivo)["theme"][tema]["backgroundColor"])
+    monkeypatch.setattr(graficos, "_tema_escuro", lambda: tema == "dark")
+    cores = graficos._escolher_cores()
+    limites = graficos.LIMITE_TEXTO_CONFUSAO["escuro" if tema == "dark" else "claro"]
+    pior = 99.0
+    for resultado, chave in (("Acerto", "acerto"), ("Erro", "erro")):
+        for passo in range(101):
+            proporcao = passo / 100
+            forca = 0.06 + 0.94 * proporcao
+            quadro = [
+                forca * c + (1 - forca) * f
+                for c, f in zip(_rgb(cores[chave]), fundo, strict=True)
+            ]
+            troca = proporcao > limites[resultado]
+            texto = cores["sobre_forte"] if troca else cores["texto"]
+            pior = min(pior, _contraste(_rgb(texto), quadro))
+    assert pior >= 3.7, f"pior contraste: {pior:.2f}"
 
 
 def test_fundos_do_config_nao_sao_branco_nem_preto_puro():

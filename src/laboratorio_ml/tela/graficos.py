@@ -46,7 +46,14 @@ CATEGORIAS_ESCURO = [
 # (positivo, negativo). Os valores são o ponto em que os dois textos têm o mesmo
 # contraste, medido em cada tema.
 LIMITE_TEXTO_CORRELACAO = {"claro": (0.84, 0.84), "escuro": (0.58, 0.60)}
-LIMITE_TEXTO_CONFUSAO = {"claro": 0.80, "escuro": 0.65}  # fração do maior valor
+# Matriz de confusão: acima desta fração da linha (classe real), o número troca para
+# "sobre_forte". Um limite por resultado, pois o verde e o laranja têm brilhos
+# diferentes. Acima de 1 = nunca troca (no tema claro o texto escuro vence em todo
+# quadro laranja). Medido com as cores de cada tema.
+LIMITE_TEXTO_CONFUSAO = {
+    "claro": {"Acerto": 0.75, "Erro": 1.01},
+    "escuro": {"Acerto": 0.80, "Erro": 0.54},
+}
 
 
 def _tema_escuro() -> bool:
@@ -183,14 +190,24 @@ def criar_grafico_importancia(
 
 @_no_formato_brasileiro
 def criar_grafico_confusao(matriz: pd.DataFrame) -> alt.LayerChart:
-    """Quadro de acertos (verde) e erros (laranja): cor forte = mais exemplos."""
+    """Quadro de acertos (verde) e erros (laranja).
+
+    A cor forte mostra a fração de cada classe real (cada linha soma 100%), e não o
+    tamanho absoluto: assim a classe rara não fica sempre apagada. Quadros com
+    exemplos ganham uma borda na cor do resultado, para verde e laranja não
+    dependerem só da intensidade.
+    """
     cores = _escolher_cores()
     classes = matriz.index.tolist()
     tabela = matriz.stack().reset_index(name="Exemplos")
     tabela["Resultado"] = (tabela["Real"] == tabela["Previsto"]).map(
         {True: "Acerto", False: "Erro"}
     )
-    maximo = float(tabela["Exemplos"].max())
+    total_da_linha = tabela.groupby("Real")["Exemplos"].transform("sum")
+    # Linha sem nenhum exemplo (0 de 0) fica com 0, e não NaN.
+    tabela["Proporção"] = (
+        tabela["Exemplos"] / total_da_linha.where(total_da_linha > 0)
+    ).fillna(0.0)
     base = alt.Chart(tabela).encode(
         x=alt.X(
             "Previsto:N",
@@ -198,27 +215,43 @@ def criar_grafico_confusao(matriz: pd.DataFrame) -> alt.LayerChart:
             axis=_eixo_com_todos_os_nomes(labelAngle=0, orient="top"),
         ),
         y=alt.Y("Real:N", sort=classes, axis=_eixo_com_todos_os_nomes()),
-        tooltip=["Real:N", "Previsto:N", "Exemplos:Q", "Resultado:N"],
+        tooltip=[
+            "Real:N",
+            "Previsto:N",
+            "Exemplos:Q",
+            alt.Tooltip("Proporção:Q", format=".0%", title="Da classe real"),
+            "Resultado:N",
+        ],
     )
     # A mesma escala de força nos dois grupos, para a intensidade ser comparável.
-    forca = alt.Opacity(
-        "Exemplos:Q",
-        scale=alt.Scale(domain=[0, maximo], range=[0.06, 1]),
-        legend=None,
+    # fillOpacity mexe só no preenchimento: a borda continua inteira.
+    forca = alt.FillOpacity(
+        "Proporção:Q", scale=alt.Scale(domain=[0, 1], range=[0.06, 1]), legend=None
     )
+    borda = alt.condition(alt.datum.Exemplos > 0, alt.value(2), alt.value(0))
     camadas = [
         base.transform_filter(alt.datum.Resultado == resultado)
-        .mark_rect(color=cores[chave], cornerRadius=4)
-        .encode(opacity=forca)
+        # opacity=1: sem isso o tema do Streamlit esmaecia as marcas.
+        .mark_rect(
+            fill=cores[chave],
+            stroke=cores[chave],
+            cornerRadius=4,
+            opacity=1,
+        )
+        .encode(fillOpacity=forca, strokeWidth=borda)
         for resultado, chave in [("Acerto", "acerto"), ("Erro", "erro")]
     ]
     # Nos quadros bem fortes o texto troca para a cor "sobre_forte" (claro no tema
     # claro, escuro no escuro), para o número continuar legível.
-    limite_texto = LIMITE_TEXTO_CONFUSAO["escuro" if _tema_escuro() else "claro"]
+    limites = LIMITE_TEXTO_CONFUSAO["escuro" if _tema_escuro() else "claro"]
+    quadro_forte = " || ".join(
+        f"(datum.Resultado == '{resultado}' && datum['Proporção'] > {limite})"
+        for resultado, limite in limites.items()
+    )
     numeros = base.mark_text(fontSize=15).encode(
         text="Exemplos:Q",
         color=alt.condition(
-            alt.datum.Exemplos > maximo * limite_texto,
+            quadro_forte,
             alt.value(cores["sobre_forte"]),
             alt.value(cores["texto"]),
         ),
