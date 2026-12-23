@@ -953,6 +953,20 @@ def test_formatar_resultado_da_importacao_conta_o_que_aconteceu():
     )
 
 
+@pytest.mark.parametrize("quantidade", [2, 3, 4, 6])
+def test_tabela_lado_a_lado_da_espaco_para_os_nomes_e_cabe_na_pagina(quantidade):
+    from laboratorio_ml.tela import pagina_historico
+
+    tabela = pd.DataFrame({f"Nº {n}": ["x"] for n in range(quantidade)})
+    larguras = pagina_historico._larguras_da_comparacao(tabela)
+    nomes = larguras["_index"]["width"]
+    experimentos = [larguras[coluna]["width"] for coluna in tabela.columns]
+    assert nomes >= 280  # cabe "Profundidade máxima (0 = sem limite)"
+    assert min(experimentos) >= 220
+    if quantidade <= 3:  # até 3 experimentos, tudo aparece sem rolar para o lado
+        assert nomes + sum(experimentos) <= pagina_historico.LARGURA_UTIL_DA_PAGINA
+
+
 def test_legendas_da_comparacao_nao_dizem_a_cor_da_linha_nem_do_destaque():
     # No tema escuro a linha de variação é clara e o destaque é marrom: dizer
     # "linha escura" ou "linhas em âmbar" estaria errado em um dos temas.

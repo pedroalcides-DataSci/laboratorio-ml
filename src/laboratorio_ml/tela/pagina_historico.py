@@ -150,10 +150,35 @@ def escolher_colunas_da_lista(colunas: pd.Index) -> list[str]:
     ]
 
 
+# Larguras (em pixels) da tabela "Escolhas lado a lado". A página tem uns 1.060 px
+# úteis: a coluna dos nomes das escolhas leva 300, e o resto é dividido entre os
+# experimentos (nunca menos de 220: com 4 ou mais, a tabela rola para o lado).
+LARGURA_UTIL_DA_PAGINA = 1060
+LARGURA_DOS_NOMES_DAS_ESCOLHAS = 300
+LARGURA_MINIMA_DO_EXPERIMENTO = 220
+LARGURA_MAXIMA_DO_EXPERIMENTO = 400
+
+
 def _larguras_da_comparacao(tabela: pd.DataFrame) -> dict:
-    """Colunas largas na comparação lado a lado; com 4 ou mais, médias (para caber)."""
-    largura = "large" if len(tabela.columns) <= 3 else "medium"
-    return {nome: st.column_config.TextColumn(width=largura) for nome in tabela.columns}
+    """Larguras da comparação lado a lado: nomes das escolhas inteiros e experimentos
+    dividindo o resto da página.
+
+    A coluna dos nomes é o índice da tabela, que o Streamlit configura pela chave
+    "_index" (sem ela, nomes como "Profundidade máxima (0 = sem limite)" saíam cortados).
+    """
+    sobra = LARGURA_UTIL_DA_PAGINA - LARGURA_DOS_NOMES_DAS_ESCOLHAS
+    por_experimento = sobra // max(1, len(tabela.columns))
+    largura = max(
+        LARGURA_MINIMA_DO_EXPERIMENTO,
+        min(LARGURA_MAXIMA_DO_EXPERIMENTO, por_experimento),
+    )
+    configuracao = {
+        nome: st.column_config.TextColumn(width=largura) for nome in tabela.columns
+    }
+    configuracao["_index"] = st.column_config.Column(
+        width=LARGURA_DOS_NOMES_DAS_ESCOLHAS
+    )
+    return configuracao
 
 
 def _montar_tabela(experimentos: list[dict]) -> pd.DataFrame:
