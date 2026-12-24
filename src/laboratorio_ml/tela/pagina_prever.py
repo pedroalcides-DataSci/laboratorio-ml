@@ -8,6 +8,11 @@ from laboratorio_ml.tela import escolha_dados, exportacao, formato
 
 LINHAS_NA_TELA = 200
 MODELOS_NA_MEMORIA = 2  # um modelo grande pode ter mais de 100 MB
+# A tabela não quebra linha dentro da célula, então a coluna de aviso ganha a largura
+# (em pixels) que a frase mais longa pede. Medido com a letra do app (tamanho 15).
+PIXELS_POR_LETRA_DO_AVISO = 6.5
+LARGURA_MINIMA_DO_AVISO = 400
+LARGURA_MAXIMA_DO_AVISO = 2400
 
 
 @st.cache_resource(show_spinner="Abrindo o modelo...", max_entries=MODELOS_NA_MEMORIA)
@@ -101,12 +106,21 @@ def _preparar_tabela_para_a_tela(previsoes: pd.DataFrame) -> pd.DataFrame:
     return pronta
 
 
+def _largura_do_aviso(avisos: pd.Series) -> int:
+    """Largura em pixels para a frase mais longa caber inteira (a tabela rola de lado)."""
+    maior = int(avisos.astype(str).str.len().max()) if len(avisos) else 0
+    largura = int(maior * PIXELS_POR_LETRA_DO_AVISO) + 24
+    return min(max(largura, LARGURA_MINIMA_DO_AVISO), LARGURA_MAXIMA_DO_AVISO)
+
+
 def _configurar_colunas(previsoes: pd.DataFrame) -> dict:
     """Números à direita e a coluna de aviso larga, para a frase caber inteira."""
     aviso = previsoes.attrs.get("coluna_aviso")
     configuracao = formato.alinhar_numeros_a_direita(previsoes)
     if aviso is not None:
-        configuracao[aviso] = st.column_config.TextColumn(width="large")
+        configuracao[aviso] = st.column_config.TextColumn(
+            width=_largura_do_aviso(previsoes[aviso])
+        )
     return configuracao
 
 

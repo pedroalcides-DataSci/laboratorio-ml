@@ -78,7 +78,7 @@ O arquivo baixado tem todas as suas colunas mais:
 |---|---|---|
 | `previsao` | Sempre | A categoria (classificação) ou o número (regressão). |
 | `probabilidade` | Só na classificação | A probabilidade estimada da classe escolhida (0 a 1). Não é calibrada: 0,8 não quer dizer que o modelo acerta 80% das vezes. |
-| `aviso` | Só quando alguma linha tem dado estranho | O que está fora do que o modelo viu no treino, por exemplo `bairro: categoria nova "Lapa"` ou `area = 20000, fora do que o modelo viu (40 a 200)`. Em colunas com casas decimais os números levam ponto de milhar (`renda = 250.000, fora do que o modelo viu (1.200,5 a 98.000)`); em colunas só de inteiros, como um ano, não. Fica vazia nas linhas normais. |
+| `aviso` | Só quando alguma linha tem dado estranho | O que está fora do que o modelo viu no treino, por exemplo `bairro: categoria nova "Lapa"` ou `area = 20000, fora do que o modelo viu (40 a 200)`. Em colunas com casas decimais os números levam ponto de milhar (`renda = 250.000, fora do que o modelo viu (1.200,5 a 98.000)`); em colunas só de inteiros, como um ano, não. Se uma linha tem mais de um aviso, a coluna fica larga o bastante para a frase inteira, e a tabela rola para o lado. Fica vazia nas linhas normais. |
 
 Se o seu arquivo já tem uma coluna `previsao` (ou `aviso`), a nova se chama `previsao_modelo` (ou `aviso_modelo`).
 

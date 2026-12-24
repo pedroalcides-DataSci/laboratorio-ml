@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from types import SimpleNamespace
 
 import numpy as np
@@ -1122,7 +1123,26 @@ def test_tabela_do_prever_tem_probabilidade_com_tres_casas_e_aviso_largo(tela):
     assert all(len(texto.split(",")[1]) == 3 for texto in tabela["probabilidade"])
     assert tabela["aviso"].str.contains("fora").any()
     configuracao = pagina.dataframe[-1].proto.columns
-    assert '"width":"large"' in configuracao.replace(" ", "")
+    larguras = re.findall(r'"width":(\d+)', configuracao.replace(" ", ""))
+    assert larguras
+    # A coluna do aviso ganha, em pixels, a largura que a frase mais longa pede.
+    frase = tabela["aviso"].str.len().max()
+    assert int(larguras[-1]) >= frase * pagina_prever.PIXELS_POR_LETRA_DO_AVISO
+
+
+def test_largura_do_aviso_cresce_com_a_frase_e_tem_minimo_e_maximo():
+    curta = pd.Series(["", "a = 1"])
+    longa = pd.Series(["x" * 150])
+    enorme = pd.Series(["x" * 5000])
+    assert (
+        pagina_prever._largura_do_aviso(curta) == pagina_prever.LARGURA_MINIMA_DO_AVISO
+    )
+    assert (
+        pagina_prever._largura_do_aviso(longa) > pagina_prever.LARGURA_MINIMA_DO_AVISO
+    )
+    assert (
+        pagina_prever._largura_do_aviso(enorme) == pagina_prever.LARGURA_MAXIMA_DO_AVISO
+    )
 
 
 def test_prever_so_monta_o_csv_de_download_quando_a_pessoa_clica(tela, monkeypatch):
