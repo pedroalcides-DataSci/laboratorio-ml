@@ -226,6 +226,24 @@ def _montar_tabela(experimentos: list[dict]) -> pd.DataFrame:
     return pd.DataFrame(linhas)
 
 
+def _acrescentar_notas_das_reguas(
+    tabela: pd.DataFrame, experimentos: list[dict]
+) -> None:
+    """Põe no CSV uma coluna para cada nota do chute recente e da árvore pequena."""
+    for regua, rotulo in [
+        ("chute_recente", "chute recente"),
+        ("arvore", "árvore pequena"),
+    ]:
+        notas = [
+            formato.ler_regua(e.get("reguas") or {}, regua).get("notas", {})
+            for e in experimentos
+        ]
+        for nome in dict.fromkeys(nome for uma in notas for nome in uma):
+            tabela[f"{nome} ({rotulo})"] = [
+                round(uma[nome], 3) if nome in uma else None for uma in notas
+            ]
+
+
 def montar_csv(experimentos: list[dict]) -> bytes:
     """Monta o CSV para baixar: a tabela da tela mais os detalhes de cada experimento.
 
@@ -248,18 +266,7 @@ def montar_csv(experimentos: list[dict]) -> bytes:
     tabela["Resposta do chute"] = [
         formato.descrever_resposta_do_chute(e.get("reguas") or {}) for e in experimentos
     ]
-    for regua, rotulo in [
-        ("chute_recente", "chute recente"),
-        ("arvore", "árvore pequena"),
-    ]:
-        notas = [
-            (e.get("reguas") or {}).get(regua, {}).get("notas", {})
-            for e in experimentos
-        ]
-        for nome in dict.fromkeys(nome for uma in notas for nome in uma):
-            tabela[f"{nome} ({rotulo})"] = [
-                round(uma[nome], 3) if nome in uma else None for uma in notas
-            ]
+    _acrescentar_notas_das_reguas(tabela, experimentos)
     tabela["Segundos de treino"] = [
         round(e["segundos_treino"], 4) if e.get("segundos_treino") else None
         for e in experimentos
@@ -269,10 +276,8 @@ def montar_csv(experimentos: list[dict]) -> bytes:
 
 def _montar_chute_recente(reguas: dict) -> dict[str, str]:
     """As linhas do chute recente (só existe na regressão pelo tempo)."""
-    recente = reguas.get("chute_recente")
-    if not isinstance(recente, dict) or not {"resposta", "linhas", "notas"} <= set(
-        recente
-    ):
+    recente = formato.ler_regua(reguas, "chute_recente")
+    if not {"resposta", "linhas"} <= set(recente):
         return {}
     resposta = escrever_resposta(recente["resposta"])
     return {
@@ -309,11 +314,9 @@ def montar_configuracao(experimento: dict) -> dict[str, str]:
     resposta = formato.descrever_resposta_do_chute(experimento.get("reguas") or {})
     configuracao["Resposta do chute"] = resposta or NAO_GUARDADO
     configuracao.update(_montar_chute_recente(experimento.get("reguas") or {}))
-    arvore = (experimento.get("reguas") or {}).get("arvore")
+    arvore = formato.ler_regua(experimento.get("reguas") or {}, "arvore")
     configuracao["Árvore pequena (notas no teste)"] = (
-        formato.escrever_notas(arvore["notas"])
-        if isinstance(arvore, dict) and arvore.get("notas")
-        else NAO_GUARDADO
+        formato.escrever_notas(arvore["notas"]) if arvore else NAO_GUARDADO
     )
     segundos = experimento.get("segundos_treino")
     configuracao["Tempo de treino"] = (

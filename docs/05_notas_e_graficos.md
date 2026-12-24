@@ -27,6 +27,24 @@ Precisão, Recall e F1 são a **média simples entre as classes** (macro): cada 
 
 Se RMSE é bem maior que MAE, existem poucos erros muito grandes.
 
+## Réguas: o modelo vale a complicação?
+
+Passar do chute é o mínimo. A tabela **Réguas**, no resultado do treino e da busca, mostra também o que respostas simples conseguem **no mesmo teste**:
+
+| Régua | O que faz |
+|---|---|
+| **Chute** | Não olha as colunas: responde sempre a classe mais comum (ou a média) do treino. A tela diz qual foi a resposta. |
+| **Chute recente** | Só em **Pelo tempo** com regressão: a média apenas das linhas de treino mais recentes (1 em cada 5, as últimas). |
+| **Árvore pequena** | Faz no máximo 3 perguntas sobre as colunas (2 perguntas em sequência). Abra **Ver as perguntas da árvore pequena** para ler a regra inteira. |
+
+Como ler:
+
+- **Modelo muito acima da árvore pequena:** a complicação está valendo.
+- **Modelo quase igual a ela:** talvez a regra de poucas perguntas já baste, e ela você consegue explicar para qualquer pessoa.
+- **Chute recente melhor que o chute comum:** os valores estão subindo ou caindo com o tempo. Se for pior, os dados provavelmente variam em ciclos (como as estações do ano).
+
+A árvore pequena usa as mesmas colunas e o mesmo treino do seu modelo, mas a preparação é sempre a mesma (sem mudar a escala), para as perguntas saírem nas unidades do arquivo. Quando as duas respostas de uma pergunta são iguais, ela não aparece. A validação cruzada e os gráficos continuam comparando só com o chute.
+
 ## Treino × teste
 
 O app mostra a nota do treino e a do teste.
@@ -42,6 +60,8 @@ Só a nota do **teste** diz como o modelo vai se sair em dados novos.
 Depois de treinar, o app escreve um aviso quando:
 
 - **O modelo não passou do chute:** a nota principal no teste (F1 na classificação, R² na regressão) é igual, ou até 0,01 acima, da nota do chute. O modelo ainda não aprendeu nada útil.
+- **Passou do chute, mas não do chute recente:** só em **Pelo tempo** com regressão. Os valores podem estar mudando com o tempo, e o modelo não está acompanhando.
+- **Talvez não valha a complicação:** a nota principal no teste é igual, até 0,01 acima, ou pior que a da árvore pequena. Não aparece quando o seu modelo já é uma árvore desse tamanho.
 - **O treino está muito acima do teste:** a nota de treino passa da do teste por mais de 0,15. O modelo pode ter decorado os exemplos. Na Random Forest isso é comum, e o aviso lembra que só vale a nota do teste.
 
 Na **Busca de parâmetros**, a nota de validação da melhor combinação é um pouco otimista, porque foi a melhor entre várias. A nota justa é a do teste.

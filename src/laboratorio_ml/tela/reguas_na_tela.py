@@ -33,7 +33,7 @@ def montar_tabela_de_reguas(
 def mostrar_perguntas_da_arvore(reguas: dict) -> None:
     """A regra da árvore pequena, num quadro que abre com um clique."""
     arvore = reguas.get("arvore")
-    if not isinstance(arvore, dict) or not arvore.get("regra"):
+    if not isinstance(arvore, dict) or not isinstance(arvore.get("regra"), list):
         return
     with st.expander("Ver as perguntas da árvore pequena"):
         # st.text: nomes de colunas do arquivo não podem virar formatação.

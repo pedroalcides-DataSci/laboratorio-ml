@@ -6,6 +6,8 @@ Hábitos que evitam conclusões erradas. Cada item diz o que fazer e por quê.
 
 Todo treino mostra a diferença para o chute. Se o modelo não ganha dele, não aprendeu nada útil. Não ajuste parâmetros antes de ganhar do chute: revise as colunas.
 
+Depois olhe a tabela **Réguas**: um modelo grande que quase não passa da árvore de 3 perguntas talvez não compense.
+
 ## 2. Nunca escolha parâmetros olhando o teste
 
 Se você testa 20 combinações e fica com a de melhor nota **no teste**, o teste deixa de ser independente e a nota final fica otimista. Faça assim:
@@ -85,7 +87,7 @@ Ordem sugerida:
 
 ## 13. Reprodutibilidade
 
-Para repetir um resultado, você precisa dos mesmos **dados**, da mesma **configuração** e da mesma **semente**. O histórico guarda a configuração e a semente. A impressão digital confere os dados. Use **Repetir este experimento**.
+Para repetir um resultado, você precisa dos mesmos **dados**, da mesma **configuração** e da mesma **semente**. O histórico guarda a configuração, a semente e as versões das bibliotecas. A impressão digital confere os dados. Use **Repetir este experimento**, que avisa o que mudou, ou **Ver como código Python** para repetir fora do app.
 
 ## 14. Antes de usar um modelo salvo
 
@@ -97,6 +99,7 @@ Para repetir um resultado, você precisa dos mesmos **dados**, da mesma **config
 ## Checklist rápido
 
 - [ ] Ganhei do chute?
+- [ ] Ganhei da árvore pequena por uma diferença que vale a complicação?
 - [ ] Alguma coluna entrega a resposta?
 - [ ] A nota do treino está muito acima da do teste?
 - [ ] Usei validação cruzada para comparar modelos?

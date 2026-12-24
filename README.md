@@ -129,7 +129,8 @@ Tudo o que você faz fica **só no seu computador**, dentro da pasta do projeto,
 ## O que dá para fazer
 
 - **Exemplos** e **Meu CSV:** duas páginas de treino iguais, que mudam só a origem dos dados. Em **Exemplos**, escolha uma base pronta (cinco bases inventadas, com defeitos de dados reais: demanda de uma loja, falha de máquinas, calote no crédito, preço de imóveis e demanda de sorvete; cada uma vem com uma descrição curta). Em **Meu CSV**, envie o seu arquivo. Nas duas, ajuste os parâmetros e veja as notas no treino e no teste.
-  - **Chute:** todo treino também treina um modelo "bobo" (a classe mais comum, ou a média) e mostra a diferença. Se o seu modelo não passa dele, ainda não aprendeu nada.
+  - **Chute:** todo treino também treina um modelo "bobo" (a classe mais comum, ou a média), diz o que ele respondeu e mostra a diferença. Se o seu modelo não passa dele, ainda não aprendeu nada.
+  - **Réguas:** uma tabela compara o modelo com o chute e com uma árvore de no máximo 3 perguntas, escrita em português. Se o modelo quase não passa dela, o app avisa que talvez não valha a complicação. Em "Pelo tempo" com regressão, há também o chute só das linhas mais recentes.
   - **Validação cruzada:** marque a caixa para treinar várias vezes com divisões diferentes e ver a nota como média ± variação. É mais lento, mas mais confiável com poucos dados.
   - **Separar pelo tempo:** por padrão o app sorteia as linhas para o treino e o teste. Se os dados seguem o tempo (vendas por dia, por exemplo), escolha "Pelo tempo": o modelo treina com o começo e é testado nas linhas mais recentes, usando a ordem do arquivo ou uma coluna de data. A validação cruzada e a busca andam em janelas no tempo.
   - **Explorar os dados:** antes de treinar, veja o resumo de cada coluna (tipo, vazios, mínimo e máximo), o gráfico de uma coluna e quais colunas andam juntas (correlação). Com classificação, o app avisa se as classes são muito desiguais (nesse caso a acurácia engana, olhe o F1).
@@ -147,10 +148,12 @@ Tudo o que você faz fica **só no seu computador**, dentro da pasta do projeto,
   - **Comparar:** marque 2 ou mais linhas da tabela para ver um gráfico das notas e as escolhas lado a lado (o que difere fica destacado).
   - **Repetir:** o botão "Repetir este experimento" volta para a página certa (Exemplos ou Meu CSV) com tudo preenchido. Se os dados eram um CSV, é preciso enviar o arquivo de novo.
   - **Nome e anotações:** dê um nome a cada experimento (antes de treinar ou depois, no Histórico) e, em cada um, escreva uma anotação, crie etiquetas, marque como favorito e filtre por elas. Para apagar há uma confirmação que diz o que será perdido, e dá para marcar várias linhas da tabela e apagar todas de uma vez ("Apagar marcados").
+  - **Rever sem treinar:** cada experimento guarda a matriz de confusão, a importância das colunas, o tempo de treino e as versões das bibliotecas.
+  - **Ver como código Python:** um script que repete o experimento fora do app, só com pandas, scikit-learn e XGBoost, para estudar ou levar para outro projeto.
   - **Backup:** em "Backup do histórico" você baixa o histórico inteiro (arquivo `.db`) e pode enviar um backup depois. O envio só junta: não apaga nem troca nada, e pula o que já existe.
   - **Baixar:** exporta a tabela em CSV (abre direto no Excel em português).
 
-O CSV enviado é usado só na memória. O histórico guarda apenas o nome do arquivo, uma "impressão digital" dele (um código curto que muda se o conteúdo mudar), os nomes das colunas e as notas.
+O CSV enviado é usado só na memória. O histórico guarda apenas o nome do arquivo, uma "impressão digital" dele (um código curto que muda se o conteúdo mudar), os nomes das colunas e das classes, os resultados (notas, réguas, matriz de confusão, importância) e as versões das bibliotecas.
 
 ## Como o código se divide
 

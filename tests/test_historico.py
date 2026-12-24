@@ -615,3 +615,42 @@ def test_matriz_com_classes_demais_nao_e_guardada():
     classes = [str(i) for i in range(guardados.MAXIMO_CLASSES_GUARDADAS + 1)]
     grande = pd.DataFrame(0, index=classes, columns=classes)
     assert guardados.matriz_para_dicionario(grande) == {}
+
+
+def test_backup_leva_e_traz_as_colunas_novas(tmp_path, monkeypatch):
+    novas = {
+        "reguas": {"chute": {"resposta": "sim"}},
+        "segundos_treino": 1.5,
+        "importancia": {
+            "medida": "F1",
+            "colunas": ["a"],
+            "valores": [0.1],
+            "desvios": [0],
+        },
+        "matriz_confusao": {"classes": ["a"], "contagens": [[3]]},
+    }
+    historico.salvar_experimento(EXPERIMENTO | novas)
+    backup = historico.exportar_banco()
+    monkeypatch.setattr(config, "CAMINHO_HISTORICO", tmp_path / "outro.db")
+    assert historico.importar_banco(backup)["novos"] == 1
+    (importado,) = historico.listar_experimentos()
+    for campo, valor in novas.items():
+        assert importado[campo] == valor
+    assert importado["versoes"]
+
+
+@pytest.mark.parametrize(
+    "reguas",
+    [
+        {"arvore": "x", "chute_recente": "y", "chute": "z"},
+        {"arvore": {"notas": "x", "regra": 3}, "chute_recente": {"notas": []}},
+        {"arvore": {"notas": {"F1": "alta"}}, "chute_recente": {"notas": {"F1": None}}},
+    ],
+)
+def test_reguas_quebradas_de_um_backup_nao_derrubam_o_historico(reguas):
+    historico.salvar_experimento(EXPERIMENTO | {"reguas": reguas})
+    (salvo,) = historico.listar_experimentos()
+    configuracao = pagina_historico.montar_configuracao(salvo)
+    assert configuracao["Árvore pequena (notas no teste)"] == "não guardado"
+    assert "Chute recente" not in configuracao
+    assert pagina_historico.montar_csv([salvo])

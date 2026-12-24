@@ -68,6 +68,22 @@ def formatar_duracao(segundos: float) -> str:
     return f"{minutos} min {resto:02d} s"
 
 
+def ler_regua(reguas: dict, nome: str) -> dict:
+    """Uma régua guardada no histórico, ou {} se não há ou está fora do formato.
+
+    Um backup pode trazer qualquer coisa: só passa a régua cujas notas são números.
+    """
+    regua = reguas.get(nome)
+    if not isinstance(regua, dict):
+        return {}
+    notas = regua.get("notas")
+    if not isinstance(notas, dict) or not notas:
+        return {}
+    if not all(isinstance(nota, int | float) for nota in notas.values()):
+        return {}
+    return regua
+
+
 def descrever_resposta_do_chute(reguas: dict) -> str | None:
     """A resposta do chute já escrita, ou None se ela não foi guardada."""
     chute = reguas.get("chute")

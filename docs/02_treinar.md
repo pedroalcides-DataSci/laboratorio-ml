@@ -107,7 +107,8 @@ Regras:
 
 Se você mudar qualquer controle depois de treinar (modelo, parâmetro, colunas, teste...), o resultado continua na tela, mas aparece o aviso **"Os controles mudaram desde este resultado"**. Ele sai quando você treina de novo, ou quando volta os controles ao que eram.
 
-- **Notas:** a nota no teste, a nota no treino e a diferença para o chute. Veja **Notas e gráficos**.
+- **Notas:** a nota no teste, a nota no treino e a diferença para o chute. Logo abaixo, o app diz **o que o chute respondeu** (por exemplo, sempre `"pagou"`) e quanto tempo o treino levou neste computador. Veja **Notas e gráficos**.
+- **Réguas:** uma tabela compara o seu modelo com o chute e com uma árvore de no máximo 3 perguntas. Em **Pelo tempo** com regressão, aparece também o **chute recente**.
 - **Colunas mais importantes:** quais colunas mais ajudam.
 - **Curva ROC** (classificação): qualidade da separação entre as classes.
 - **Previsões:** valores reais contra previstos.

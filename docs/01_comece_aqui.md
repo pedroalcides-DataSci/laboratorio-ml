@@ -46,6 +46,7 @@ O laboratório ensina um modelo a prever algo a partir de uma tabela e mostra se
 | **Vazamento** | Uma coluna entrega a resposta ao modelo (ex.: uma cópia do alvo). As notas ficam boas demais e não valem. |
 | **Semente** | Número que fixa o sorteio. A mesma semente repete o mesmo resultado. |
 | **Chute** | Modelo bobo que sempre responde a classe mais comum (ou a média). Serve de régua. |
+| **Árvore pequena** | Segunda régua: uma árvore de no máximo 3 perguntas. Se o seu modelo mal passa dela, talvez não valha a complicação. |
 | **Hiperparâmetro** (ou parâmetro) | Um botão do modelo que você ajusta antes de treinar. |
 
 ## Onde ler mais
