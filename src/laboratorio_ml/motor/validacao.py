@@ -34,6 +34,8 @@ TAMANHOS_DA_CURVA = np.linspace(0.2, 1.0, 5)  # fração dos dados de treino usa
 NOTA_BAIXA = {CLASSIFICACAO: 0.7, REGRESSAO: 0.5}
 # Validação até esta distância acima do chute: o modelo "quase não ganha" dele.
 MARGEM_SOBRE_O_CHUTE = 0.05
+# A validação "caiu" se terminou tanto assim abaixo do melhor ponto da curva.
+QUEDA_NA_CURVA = 0.05
 # Curva no tempo: o fim dos dados (esta fração) testa, e o resto treina.
 FRACAO_DO_TESTE_NA_CURVA = 0.2
 
@@ -426,6 +428,12 @@ def interpretar_curva(
             frases.append(
                 "A linha de validação ainda sobe no fim: com mais dados, a nota "
                 "provavelmente melhoraria."
+            )
+        elif ultima["Validação"] < curva["Validação"].max() - QUEDA_NA_CURVA:
+            frases.append(
+                "A linha de validação caiu em relação ao melhor ponto: com mais linhas "
+                "a nota piorou. Isso costuma acontecer quando os dados antigos são "
+                "diferentes dos recentes, ou quando há poucos dados."
             )
         else:
             frases.append(

@@ -337,3 +337,11 @@ def test_regressao_com_poucas_linhas_nao_testa_uma_linha_so(linhas, divisao, jan
     resultado = validar_regressao(tabela_com_tendencia(linhas), divisao)
     assert resultado["dobras"] == janelas
     assert not np.isnan(resultado["notas_modelo"]["R²"]["media"])
+
+
+@pytest.mark.parametrize("validacao_da_curva", [[0.3, -5.0], [0.3, -5.0, -5.0]])
+def test_curva_que_cai_nao_diz_que_parou_de_subir(validacao_da_curva):
+    treino_da_curva = [1.0] * len(validacao_da_curva)
+    frases = interpretar_curva(curva_de(treino_da_curva, validacao_da_curva), REGRESSAO)
+    assert "caiu" in frases[1]
+    assert "parou de subir" not in frases[1]
