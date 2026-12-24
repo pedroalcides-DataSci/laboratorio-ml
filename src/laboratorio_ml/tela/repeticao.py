@@ -9,11 +9,17 @@ from laboratorio_ml.tela.controles import MODO_UM_TREINO, ROTULOS_DA_SEPARACAO
 
 NOVA = "repeticao_nova"  # pedido que a página Treinar ainda não viu
 PENDENTE = "repeticao_pendente"  # já visto, esperando os dados carregarem
+NOME_PEDIDO = "nome_pedido"  # nome que a busca quer ver no campo de nome do treino
 
 
 def pedir_repeticao(experimento: dict) -> None:
     """Guarda o experimento para a página Treinar preencher na próxima vez."""
     st.session_state[NOVA] = experimento
+
+
+def pedir_nome_do_experimento(nome: str) -> None:
+    """Guarda o nome para o campo "Nome do experimento" do treino já vir preenchido."""
+    st.session_state[NOME_PEDIDO] = nome
 
 
 def iniciar_se_houver_pedido() -> None:

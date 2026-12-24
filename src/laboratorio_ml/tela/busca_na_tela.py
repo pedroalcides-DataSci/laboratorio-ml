@@ -8,6 +8,7 @@ from laboratorio_ml.tela import controles, formato, graficos, repeticao
 
 # Número da tentativa que acabou de preencher os controles (para avisar junto ao botão).
 CHAVE_MELHOR_APLICADA = "melhor_combinacao_aplicada"
+CHAVE_NOME_APLICADO = "nome_da_melhor_aplicado"
 
 
 def _escolher_faixa(regra: dict, chave: str) -> list:
@@ -198,28 +199,46 @@ def mostrar_resultado(resultado: dict) -> None:
         "melhor entre várias, então parte da sorte entra na conta. A nota justa é a "
         "do teste, que não participou da escolha."
     )
+    nome = st.text_input(
+        "Nome do melhor modelo (opcional)",
+        max_chars=historico.TAMANHO_MAXIMO_DO_NOME,
+        placeholder="Ex.: Floresta com árvores rasas",
+        help=(
+            "Dê o nome depois de achar a melhor combinação. Ele vai para esta "
+            "tentativa no Histórico e já aparece no campo de nome do treino, para o "
+            "modelo salvo ficar com o mesmo nome. Vazio: fica só com o número."
+        ),
+        key=f"nome_da_melhor_{resultado['grupo']}",
+    )
     if st.button(
         "Usar a melhor combinação", key="usar_melhor", icon=":material/arrow_upward:"
     ):
-        _usar_a_melhor_combinacao(melhor)
+        _usar_a_melhor_combinacao(melhor, nome)
     aplicada = st.session_state.pop(CHAVE_MELHOR_APLICADA, None)
+    nome_aplicado = st.session_state.pop(CHAVE_NOME_APLICADO, "")
     if aplicada:
         # Esta tela está no fim da página: sem este aviso aqui, a pessoa não veria o
         # que mudou lá em cima.
+        com_nome = f' (nome "{nome_aplicado}")' if nome_aplicado else ""
         st.success(
-            f"Controles preenchidos com a tentativa Nº {aplicada}. Suba até o botão "
-            "Treinar e clique nele."
+            f"Controles preenchidos com a tentativa Nº {aplicada}{com_nome}. Suba até "
+            "o botão Treinar e clique nele."
         )
     st.caption(
-        "Preenche os controles lá em cima com a melhor combinação. Depois é só clicar "
-        'em Treinar (e em "Salvar este modelo", se quiser usá-lo na página Prever).'
+        "Preenche os controles lá em cima com a melhor combinação (e com o nome, se você "
+        'deu um). Depois é só clicar em Treinar (e em "Salvar este modelo", se quiser '
+        "usá-lo na página Prever)."
     )
     _mostrar_ranking(resultado)
     _mostrar_graficos(resultado)
 
 
-def _usar_a_melhor_combinacao(melhor: dict) -> None:
-    """Manda a melhor tentativa para a tela de Treinar, pronta para treinar e salvar."""
+def _usar_a_melhor_combinacao(melhor: dict, nome: str = "") -> None:
+    """Manda a melhor tentativa para a tela de Treinar, pronta para treinar e salvar.
+
+    Se a pessoa deu um nome, ele vai para a tentativa no Histórico e para o campo de
+    nome do treino.
+    """
     experimento = historico.buscar_experimento(melhor["numero"])
     if experimento is None:
         st.error(
@@ -228,6 +247,11 @@ def _usar_a_melhor_combinacao(melhor: dict) -> None:
         )
         return
     repeticao.pedir_repeticao(experimento)
+    nome = historico.limpar_nome(nome)
+    if nome:
+        historico.atualizar_nome(melhor["numero"], nome)
+        repeticao.pedir_nome_do_experimento(nome)
+    st.session_state[CHAVE_NOME_APLICADO] = nome
     st.session_state[CHAVE_MELHOR_APLICADA] = melhor["numero"]
     st.rerun()
 

@@ -99,6 +99,7 @@ Regras:
 - O ranking ordena pela média da validação. Em empate, vence quem tem menor desvio.
 - O app mostra a nota do teste de cada tentativa só para conferir.
 - Cada tentativa vira um experimento no Histórico, ligado à mesma busca (coluna **Busca**).
+- **Nome do melhor modelo (opcional):** o campo logo acima do botão. Dê o nome depois de achar a melhor combinação: ele vai para a tentativa no Histórico e já aparece no campo **Nome do experimento** do treino (você ainda pode mudar). Assim o modelo salvo fica com o mesmo nome na página **Prever**. Vazio: fica só com o número.
 - **Usar a melhor combinação:** o botão, logo abaixo do aviso da melhor combinação, preenche os controles lá em cima (modelo, parâmetros, colunas, teste) com a melhor tentativa e volta ao modo **Um treino**. Aí é só clicar em **Treinar** e, se quiser usar o modelo na página **Prever**, em **Salvar este modelo**.
 
 ## Resultado de um treino

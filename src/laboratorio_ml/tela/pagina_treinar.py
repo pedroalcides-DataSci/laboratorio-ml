@@ -812,6 +812,12 @@ def _mostrar_escolhas(fonte: str) -> dict | None:
 def _escolher_nome_do_experimento() -> str:
     """Campo opcional para dar um nome ao experimento (aparece no Histórico e no Prever)."""
     contador = st.session_state.get(CHAVE_CONTADOR_DE_NOMES, 0)
+    chave = f"nome_do_experimento_{contador}"
+    # A busca de parâmetros pode pedir um nome (o do melhor modelo): o campo já vem
+    # preenchido, e a pessoa ainda pode mudar antes de treinar.
+    nome_pedido = st.session_state.pop(repeticao.NOME_PEDIDO, None)
+    if nome_pedido is not None:
+        st.session_state[chave] = nome_pedido
     return st.text_input(
         "Nome do experimento (opcional)",
         max_chars=historico.TAMANHO_MAXIMO_DO_NOME,
@@ -821,7 +827,7 @@ def _escolher_nome_do_experimento() -> str:
             "treino depois. Vazio: o experimento fica só com o número. Dá para "
             "mudar o nome no Histórico."
         ),
-        key=f"nome_do_experimento_{contador}",
+        key=chave,
     )
 
 

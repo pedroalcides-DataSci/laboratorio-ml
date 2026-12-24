@@ -1324,6 +1324,37 @@ def test_usar_a_melhor_combinacao_da_busca_preenche_o_treino_com_ela(tela):
     assert historico.listar_experimentos()[0]["grupo_busca"] == 0
 
 
+def test_nome_dado_ao_melhor_da_busca_vai_para_a_tentativa_e_para_o_treino(tela):
+    fazer_busca_de_numero_de_arvores(tela)
+    busca = tela.session_state["busca"]
+    melhor = busca["tentativas"][0]
+    tela.text_input(key=f"nome_da_melhor_{busca['grupo']}").input(
+        "  Floresta   campeã "
+    ).run()
+    tela.button(key="usar_melhor").click().run()
+    assert not tela.exception
+    # A tentativa da busca, no histórico, ganha o nome (com os espaços arrumados).
+    assert historico.buscar_experimento(melhor["numero"])["nome"] == "Floresta campeã"
+    # O campo do treino já vem preenchido, e a pessoa ainda pode mudar.
+    assert tela.text_input(key="nome_do_experimento_0").value == "Floresta campeã"
+    assert any("Floresta campeã" in s.value for s in tela.success)
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    assert historico.listar_experimentos()[0]["nome"] == "Floresta campeã"
+    # Depois de treinar, o campo volta vazio, como em qualquer treino.
+    tela.run()
+    assert tela.text_input(key="nome_do_experimento_1").value == ""
+
+
+def test_melhor_da_busca_sem_nome_continua_sem_nome(tela):
+    fazer_busca_de_numero_de_arvores(tela)
+    melhor = tela.session_state["busca"]["tentativas"][0]
+    tela.button(key="usar_melhor").click().run()
+    assert not tela.exception
+    assert historico.buscar_experimento(melhor["numero"])["nome"] == ""
+    assert tela.text_input(key="nome_do_experimento_0").value == ""
+
+
 def test_usar_a_melhor_combinacao_avisa_se_a_tentativa_foi_apagada(tela):
     fazer_busca_de_numero_de_arvores(tela)
     melhor = tela.session_state["busca"]["tentativas"][0]
