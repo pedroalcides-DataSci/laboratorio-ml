@@ -516,9 +516,12 @@ def avisos_do_resultado(
     teste, chute, treino = notas_teste[nome], notas_referencia[nome], notas_treino[nome]
     avisos = []
     if teste <= chute + MARGEM_DE_EMPATE_COM_O_CHUTE:
+        comparacao = "é igual ou quase igual à do chute"
+        if teste < chute - MARGEM_DE_EMPATE_COM_O_CHUTE:
+            comparacao = "é pior que a do chute"
         avisos.append(
             f"O modelo não passou do chute: a nota {nome} dele no teste "
-            f"({_numero_em_texto(teste)}) é igual ou quase igual à do chute "
+            f"({_numero_em_texto(teste)}) {comparacao} "
             f"({_numero_em_texto(chute)}). Ele ainda não aprendeu nada útil. Revise as "
             "colunas, ou tente outro modelo."
         )

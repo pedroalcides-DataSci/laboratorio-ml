@@ -764,3 +764,17 @@ def test_classe_que_para_de_aparecer_nao_e_tratada_como_rara():
     frase = str(erro.value)
     assert '"antiga" não aparece nas linhas mais recentes' in frase
     assert "rara" not in frase and "tem só" not in frase
+
+
+@pytest.mark.parametrize(
+    ("teste", "chute", "trecho"),
+    [
+        (-4.97, -4.30, "é pior que a do chute"),
+        (0.005, 0.0, "é igual ou quase igual à do chute"),
+    ],
+)
+def test_aviso_do_chute_diz_quando_o_modelo_e_pior_e_nao_igual(teste, chute, trecho):
+    avisos = treino.avisos_do_resultado(
+        modelos.ARVORE_DECISAO, REGRESSAO, {"R²": 0.0}, {"R²": teste}, {"R²": chute}
+    )
+    assert trecho in avisos[0] and "não passou do chute" in avisos[0]
