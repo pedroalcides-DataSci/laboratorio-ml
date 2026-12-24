@@ -18,6 +18,7 @@ from laboratorio_ml.motor.treino import (
     avisos_do_teste,
     calcular_notas,
     calcular_notas_referencia,
+    calcular_reguas,
     conferir_classes_no_passado,
     conferir_teste,
     criar_fluxo,
@@ -183,6 +184,7 @@ def executar_busca(
         real_teste, saidas, tipo, classes, divisao_no_tempo(divisao_escolhida)
     )
     notas_chute = calcular_notas_referencia(divisao, tipo, escolhas["preparacao"])
+    reguas = calcular_reguas(divisao, classes)
 
     tentativas = []
     with warnings.catch_warnings(record=True) as avisos:
@@ -198,6 +200,7 @@ def executar_busca(
                 classes,
             )
             tentativa["notas_referencia"] = notas_chute
+            tentativa["reguas"] = reguas
             tentativas.append(tentativa)
     if progresso:
         progresso(len(combinacoes), len(combinacoes))
@@ -207,6 +210,7 @@ def executar_busca(
         "tentativas": tentativas,
         "nota_principal": nota_principal,
         "maior_e_melhor": maior_e_melhor,
+        "reguas": reguas,
         "dobras": tentativas[0]["validacao"]["dobras"],
         "linhas_usadas": len(entradas),
         "linhas_removidas": removidas,

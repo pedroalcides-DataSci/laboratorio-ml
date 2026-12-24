@@ -263,6 +263,7 @@ def _treinar_e_salvar(
             "notas_referencia": resultado["notas_referencia"],
             "validacao": resultado.get("validacao", {}),
             "segundos_treino": resultado["segundos_treino"],
+            "reguas": resultado["reguas"],
             "matriz_confusao": guardados.matriz_para_dicionario(
                 resultado.get("matriz_confusao")
             ),
@@ -310,11 +311,15 @@ def _mostrar_notas(resultado: dict) -> None:
         coluna.caption(
             f"No treino: {formato.formatar_numero(resultado['notas_treino'][nome])}"
         )
+    resposta = formato.descrever_resposta_do_chute(resultado["reguas"])
     if resultado["notas_teste"] != resultado["notas_referencia"]:
         st.caption(
             "O chute é um modelo bobo (a classe mais comum, ou a média). "
-            "Se o seu modelo não passa dele, ainda não aprendeu nada."
+            "Se o seu modelo não passa dele, ainda não aprendeu nada. "
+            f"Aqui, ele respondeu sempre {resposta}."
         )
+    else:
+        st.caption(f"Este é o próprio chute: ele respondeu sempre {resposta}.")
 
 
 def _mostrar_validacao(resultado: dict) -> None:

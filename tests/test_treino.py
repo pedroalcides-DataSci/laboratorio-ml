@@ -778,3 +778,29 @@ def test_aviso_do_chute_diz_quando_o_modelo_e_pior_e_nao_igual(teste, chute, tre
         modelos.ARVORE_DECISAO, REGRESSAO, {"R²": 0.0}, {"R²": teste}, {"R²": chute}
     )
     assert trecho in avisos[0] and "não passou do chute" in avisos[0]
+
+
+def test_resposta_do_chute_e_a_mesma_do_modelo_de_chute():
+    tabela = pd.DataFrame({"x": range(60), "alvo": ["sim"] * 20 + ["não"] * 40})
+    resultado = treino.treinar_modelo(
+        tabela, "alvo", ["x"], CLASSIFICACAO, modelos.REFERENCIA, {}, 0.2, 1
+    )
+    assert resultado["reguas"]["chute"]["resposta"] == "não"
+    previsto = resultado["fluxo"].predict(tabela[["x"]])
+    assert set(previsto) == {resultado["classes"].index("não")}
+
+
+def test_resposta_do_chute_na_regressao_e_a_media_so_do_treino():
+    tabela = pd.DataFrame({"x": range(50), "alvo": [10.0] * 40 + [1000.0] * 10})
+    resultado = treino.treinar_modelo(
+        tabela,
+        "alvo",
+        ["x"],
+        REGRESSAO,
+        modelos.REFERENCIA,
+        {},
+        0.2,
+        1,
+        divisao={"modo": "tempo", "coluna": ""},
+    )
+    assert resultado["reguas"]["chute"]["resposta"] == 10.0

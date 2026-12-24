@@ -26,6 +26,7 @@ COLUNAS_JSON = [
     "versoes",
     "matriz_confusao",
     "importancia",
+    "reguas",
 ]
 
 # Colunas adicionadas depois da primeira versão: nome → definição no SQLite.
@@ -57,6 +58,8 @@ COLUNAS_NOVAS: dict[str, str] = {
     # guardado; ver motor/guardados.py).
     "matriz_confusao": "TEXT NOT NULL DEFAULT '{}'",
     "importancia": "TEXT NOT NULL DEFAULT '{}'",
+    # Respostas simples para comparar com o modelo (ver motor/reguas.py).
+    "reguas": "TEXT NOT NULL DEFAULT '{}'",
 }
 
 TAMANHO_MAXIMO_DO_NOME = 60

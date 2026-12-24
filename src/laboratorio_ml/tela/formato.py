@@ -65,6 +65,27 @@ def formatar_duracao(segundos: float) -> str:
     return f"{minutos} min {resto:02d} s"
 
 
+def formatar_resposta(resposta: object) -> str:
+    """Escreve o que uma régua respondeu: "não" (com aspas) ou um número como 250,3."""
+    if not isinstance(resposta, int | float):
+        return f'"{resposta}"'
+    if abs(resposta) >= 100:
+        texto = f"{resposta:,.1f}"
+    elif abs(resposta) >= 1:
+        texto = f"{resposta:.2f}"
+    else:
+        texto = f"{resposta:.4g}"
+    return texto.translate(str.maketrans(",.", ".,"))
+
+
+def descrever_resposta_do_chute(reguas: dict) -> str | None:
+    """A resposta do chute já escrita, ou None se ela não foi guardada."""
+    chute = reguas.get("chute")
+    if not isinstance(chute, dict) or "resposta" not in chute:
+        return None
+    return formatar_resposta(chute["resposta"])
+
+
 def formatar_media_e_desvio(nota: dict) -> str:
     """Escreve a nota da validação como 0,912 ± 0,031."""
     return f"{formatar_numero(nota['media'])} ± {formatar_numero(nota['desvio'])}"

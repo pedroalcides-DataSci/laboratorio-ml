@@ -33,6 +33,7 @@ from laboratorio_ml.motor.modelos import (
     validar_parametros,
 )
 from laboratorio_ml.motor.preparacao import PADRAO_NOVO, criar_preparacao, eh_numerica
+from laboratorio_ml.motor.reguas import resposta_do_chute
 
 MEDIA_MACRO = {"average": "macro", "zero_division": 0}
 
@@ -487,6 +488,12 @@ def calcular_notas_referencia(
     return calcular_notas(tipo_problema, real_teste, chute.predict(entradas_teste))
 
 
+def calcular_reguas(divisao: tuple, classes: list[str]) -> dict:
+    """O que o histórico guarda sobre as réguas: hoje, a resposta do chute."""
+    _, _, real_treino, _ = divisao
+    return {"chute": {"resposta": resposta_do_chute(real_treino, classes)}}
+
+
 def traduzir_avisos(avisos: list) -> list[str]:
     """Transforma os avisos de "não convergiu" do scikit-learn em uma frase clara."""
     if any(issubclass(aviso.category, ConvergenceWarning) for aviso in avisos):
@@ -605,6 +612,9 @@ def treinar_modelo(
     notas_treino = calcular_notas(
         tipo_problema, real_treino, fluxo.predict(entradas_treino)
     )
+    reguas = calcular_reguas(
+        (entradas_treino, entradas_teste, real_treino, real_teste), classes
+    )
     notas_referencia = (
         notas_teste
         if modelo == REFERENCIA
@@ -620,6 +630,7 @@ def treinar_modelo(
         "notas_treino": notas_treino,
         "notas_teste": notas_teste,
         "notas_referencia": notas_referencia,
+        "reguas": reguas,
         "segundos_treino": segundos,
         "importancia": importancia,
         "importancia_desvio": desvio,

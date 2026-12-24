@@ -20,7 +20,13 @@ from laboratorio_ml.motor import (
     preparacao,
     treino,
 )
-from laboratorio_ml.tela import exportacao, pagina_prever, pagina_treinar
+from laboratorio_ml.tela import (
+    exportacao,
+    formato,
+    pagina_historico,
+    pagina_prever,
+    pagina_treinar,
+)
 from laboratorio_ml.tela.controles import FONTE_CSV, FONTE_EXEMPLO
 
 ESPERA_MAXIMA = 60
@@ -1915,3 +1921,12 @@ def test_historico_mostra_os_graficos_guardados_sem_treinar(tela):
     assert not pagina.exception
     assert any("Colunas mais importantes" in m.value for m in pagina.markdown)
     assert not any("não foram guardados" in c.value for c in pagina.caption)
+
+
+def test_tela_e_historico_mostram_o_que_o_chute_respondeu(tela):
+    tela.button(key="treinar").click().run()
+    assert any("ele respondeu sempre" in c.value for c in tela.caption)
+    (salvo,) = historico.listar_experimentos()
+    resposta = salvo["reguas"]["chute"]["resposta"]
+    mostrado = pagina_historico.montar_configuracao(salvo)["Resposta do chute"]
+    assert mostrado == formato.formatar_resposta(resposta)

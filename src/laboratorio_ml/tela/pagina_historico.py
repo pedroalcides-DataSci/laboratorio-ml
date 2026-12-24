@@ -273,6 +273,8 @@ def montar_configuracao(experimento: dict) -> dict[str, str]:
     )
     configuracao["Semente"] = experimento["semente"]
     configuracao["Linhas usadas"] = experimento["linhas"]
+    resposta = formato.descrever_resposta_do_chute(experimento.get("reguas") or {})
+    configuracao["Resposta do chute"] = resposta or NAO_GUARDADO
     segundos = experimento.get("segundos_treino")
     configuracao["Tempo de treino"] = (
         formato.formatar_duracao(segundos) if segundos else NAO_GUARDADO
