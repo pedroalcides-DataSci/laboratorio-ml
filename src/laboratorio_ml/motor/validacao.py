@@ -145,7 +145,9 @@ def validar_em_dobras(
         if progresso:
             progresso(posicao, total)
         if no_tempo and tipo_problema == CLASSIFICACAO:
-            conferir_classes_no_passado(saidas[indices_treino], classes)
+            conferir_classes_no_passado(
+                saidas[indices_treino], classes, (posicao + 1, total)
+            )
         validar_parametros(modelo, parametros, len(indices_treino))
         notas = {}
         for nome in {modelo, REFERENCIA}:

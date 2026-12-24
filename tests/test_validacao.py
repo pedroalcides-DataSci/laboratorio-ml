@@ -250,7 +250,7 @@ def test_janelas_do_tempo_sempre_treinam_com_o_passado():
 def test_validacao_no_tempo_com_classe_que_so_aparece_no_futuro_gera_erro():
     tabela = pd.DataFrame({"x": range(40), "alvo": ["a"] * 30 + ["b"] * 10})
     parametros = modelos.parametros_padrao(modelos.ARVORE_DECISAO)
-    with pytest.raises(ErroLaboratorio, match='"b" só aparece nas linhas mais'):
+    with pytest.raises(ErroLaboratorio, match='"b" ainda não aparece na janela 1'):
         validar_cruzado(
             tabela,
             "alvo",

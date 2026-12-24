@@ -248,3 +248,35 @@ def test_busca_no_tempo_com_classe_so_no_futuro_gera_erro_claro():
         busca.executar_busca(
             tabela, escolhas, {}, {"profundidade_maxima": [2, 3]}, "Acurácia"
         )
+
+
+def tabela_com_classe_que_comeca_no_meio_do_treino():
+    """Cem linhas: a classe "b" só aparece depois das 30 primeiras (o treino tem 25 dela)."""
+    alvo = ["a"] * 30 + ["a", "b"] * 35
+    tabela = pd.DataFrame(
+        {"x": np.arange(100.0), "y": np.arange(100.0) % 7, "alvo": alvo}
+    )
+    escolhas = {
+        "alvo": "alvo",
+        "colunas": ["x", "y"],
+        "tipo_problema": CLASSIFICACAO,
+        "modelo": modelos.ARVORE_DECISAO,
+        "tamanho_teste": 0.2,
+        "semente": 42,
+        "preparacao": None,
+        "divisao": {"modo": "tempo", "coluna": ""},
+    }
+    return tabela, escolhas
+
+
+def test_busca_no_tempo_com_classe_que_falta_so_na_primeira_janela_diz_a_verdade():
+    tabela, escolhas = tabela_com_classe_que_comeca_no_meio_do_treino()
+    with pytest.raises(ErroLaboratorio) as erro:
+        busca.executar_busca(
+            tabela, escolhas, {}, {"profundidade_maxima": [2, 4]}, "Acurácia"
+        )
+    frase = str(erro.value)
+    # O treino TEM a classe "b": só a primeira janela da validação ainda não a tem.
+    assert 'classe "b"' in frase
+    assert "janela 1 de 3" in frase
+    assert "no passado (o treino) ela não existe" not in frase

@@ -136,15 +136,35 @@ def tirar_coluna_do_tempo(colunas: list[str], divisao: dict | None) -> list[str]
     return [coluna for coluna in colunas if coluna != divisao.get("coluna")]
 
 
-def conferir_classes_no_passado(real_treino: np.ndarray, classes: list[str]) -> None:
-    """Gera erro se uma classe só aparece depois do treino (o passado não a conhece)."""
+def conferir_classes_no_passado(
+    real_treino: np.ndarray,
+    classes: list[str],
+    janela: tuple[int, int] | None = None,
+) -> None:
+    """Gera erro se uma classe só aparece depois do treino (o passado não a conhece).
+
+    Na validação em janelas, `janela` = (número da janela, total de janelas): cada
+    janela treina só com o começo dos dados, então a frase fala da janela, e não do
+    treino inteiro (que pode ter a classe).
+    """
     ausentes = np.flatnonzero(np.bincount(real_treino, minlength=len(classes)) == 0)
-    if len(ausentes):
+    if not len(ausentes):
+        return
+    classe = classes[int(ausentes[0])]
+    if janela is not None:
+        numero, total = janela
         raise ErroLaboratorio(
-            f'A classe "{classes[int(ausentes[0])]}" só aparece nas linhas mais '
-            "recentes, e no passado (o treino) ela não existe: o modelo não "
-            "consegue aprendê-la. Use o sorteio, ou mais dados antigos."
+            f'A classe "{classe}" ainda não aparece na janela {numero} de {total} da '
+            "validação: cada janela treina só com o começo dos dados (esta tem "
+            f"{len(real_treino)} linhas), e o modelo não consegue aprender uma classe "
+            "que ele não viu. Use o sorteio, ou deixe cada classe aparecer mais cedo "
+            "nos dados."
         )
+    raise ErroLaboratorio(
+        f'A classe "{classe}" só aparece nas linhas mais recentes, e no passado '
+        "(o treino) ela não existe: o modelo não consegue aprendê-la. Use o "
+        "sorteio, ou mais dados antigos."
+    )
 
 
 def preparar_colunas(tabela: pd.DataFrame) -> pd.DataFrame:
