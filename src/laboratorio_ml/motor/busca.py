@@ -37,7 +37,9 @@ def valores_da_faixa(
 ) -> list:
     """Escolhe valores igualmente espaçados entre o mínimo e o máximo do parâmetro.
 
-    Respeita o passo do parâmetro (inteiros continuam inteiros) e tira repetidos.
+    Inteiros continuam inteiros, e decimais são arredondados nas casas do passo (passo
+    0,01 = duas casas). Os valores não precisam ser múltiplos do passo: de 10 a 500 em
+    3 valores saem 10, 255 e 500. Valores repetidos são tirados.
     """
     if quantidade <= 1 or minimo == maximo:
         return [minimo]
