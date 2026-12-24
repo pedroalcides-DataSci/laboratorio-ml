@@ -374,7 +374,11 @@ def dividir_treino_teste(
 
 
 def conferir_teste(
-    real_teste: np.ndarray, saidas: np.ndarray, tipo_problema: str, classes: list[str]
+    real_teste: np.ndarray,
+    saidas: np.ndarray,
+    tipo_problema: str,
+    classes: list[str],
+    no_tempo: bool = False,
 ) -> None:
     """Gera ErroLaboratorio se o teste não deixa medir o modelo.
 
@@ -386,6 +390,12 @@ def conferir_teste(
         ausentes = np.flatnonzero(no_teste == 0)
         if len(ausentes):
             posicao = int(ausentes[0])
+            if no_tempo:  # não é rara: só parou de aparecer
+                raise ErroLaboratorio(
+                    f'A classe "{classes[posicao]}" não aparece nas linhas mais '
+                    "recentes (o teste), então não dá para medir o modelo nela. Use o "
+                    "sorteio, ou aumente a parte usada no teste."
+                )
             no_total = int(np.bincount(saidas, minlength=len(classes))[posicao])
             raise ErroLaboratorio(
                 f'A classe "{classes[posicao]}" tem só {no_total} exemplos e nenhum '
@@ -552,7 +562,9 @@ def treinar_modelo(
     )
     if tipo_problema == CLASSIFICACAO and divisao_no_tempo(divisao):
         conferir_classes_no_passado(real_treino, classes)
-    conferir_teste(real_teste, saidas, tipo_problema, classes)
+    conferir_teste(
+        real_teste, saidas, tipo_problema, classes, divisao_no_tempo(divisao)
+    )
 
     validar_parametros(modelo, parametros, len(entradas_treino))
     fluxo = criar_fluxo(

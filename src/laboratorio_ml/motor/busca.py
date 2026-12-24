@@ -170,7 +170,9 @@ def executar_busca(
     entradas_treino, entradas_teste, real_treino, real_teste = divisao
     if tipo == CLASSIFICACAO and divisao_no_tempo(divisao_escolhida):
         conferir_classes_no_passado(real_treino, classes)
-    conferir_teste(real_teste, saidas, tipo, classes)
+    conferir_teste(
+        real_teste, saidas, tipo, classes, divisao_no_tempo(divisao_escolhida)
+    )
     notas_chute = calcular_notas_referencia(divisao, tipo, escolhas["preparacao"])
 
     tentativas = []

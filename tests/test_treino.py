@@ -742,3 +742,25 @@ def test_data_no_jeito_americano_avisa_em_vez_de_ordenar_errado(americana):
     datas = pd.Series(["02/01/2024", americana], name="data")
     with pytest.raises(ErroLaboratorio, match="mês/dia/ano"):
         treino.ler_ordem_do_tempo(datas)
+
+
+def test_classe_que_para_de_aparecer_nao_e_tratada_como_rara():
+    # 300 linhas de "antiga" no começo: nenhuma sobra para o teste, que é o fim.
+    tabela = pd.DataFrame(
+        {"x": range(400), "alvo": ["antiga"] * 300 + ["nova", "outra"] * 50}
+    )
+    with pytest.raises(ErroLaboratorio) as erro:
+        treinar_modelo(
+            tabela,
+            "alvo",
+            ["x"],
+            CLASSIFICACAO,
+            modelos.ARVORE_DECISAO,
+            modelos.parametros_padrao(modelos.ARVORE_DECISAO),
+            0.2,
+            42,
+            divisao={"modo": treino.TEMPO, "coluna": ""},
+        )
+    frase = str(erro.value)
+    assert '"antiga" não aparece nas linhas mais recentes' in frase
+    assert "rara" not in frase and "tem só" not in frase
