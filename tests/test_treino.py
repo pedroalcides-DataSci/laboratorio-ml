@@ -804,3 +804,59 @@ def test_resposta_do_chute_na_regressao_e_a_media_so_do_treino():
         divisao={"modo": "tempo", "coluna": ""},
     )
     assert resultado["reguas"]["chute"]["resposta"] == 10.0
+
+
+def tabela_que_sobe(linhas=100):
+    return pd.DataFrame({"x": range(linhas), "alvo": [float(i) for i in range(linhas)]})
+
+
+def treinar_pelo_tempo(tabela, modelo=modelos.ARVORE_DECISAO, tipo=REGRESSAO):
+    return treino.treinar_modelo(
+        tabela,
+        "alvo",
+        ["x"],
+        tipo,
+        modelo,
+        modelos.parametros_padrao(modelo),
+        0.2,
+        1,
+        divisao={"modo": "tempo", "coluna": ""},
+    )
+
+
+def test_chute_recente_usa_so_o_fim_do_treino():
+    recente = treinar_pelo_tempo(tabela_que_sobe())["reguas"]["chute_recente"]
+    # Treino: 0 a 79. As 16 últimas (1 em cada 5) vão de 64 a 79.
+    assert recente["linhas"] == 16
+    assert recente["resposta"] == 71.5
+    # Teste: 80 a 99. O erro médio é a distância até 71,5.
+    assert recente["notas"]["MAE"] == pytest.approx(18.0)
+
+
+def test_chute_recente_nao_olha_o_teste():
+    tabela = tabela_que_sobe()
+    outra = tabela.copy()
+    outra.loc[80:, "alvo"] = -500.0
+    antes = treinar_pelo_tempo(tabela)["reguas"]["chute_recente"]
+    depois = treinar_pelo_tempo(outra)["reguas"]["chute_recente"]
+    assert depois["resposta"] == antes["resposta"]
+
+
+def test_chute_recente_so_existe_na_regressao_pelo_tempo():
+    tabela = tabela_que_sobe()
+    sorteio = treinar(tabela, REGRESSAO, modelos.ARVORE_DECISAO)
+    assert "chute_recente" not in sorteio["reguas"]
+    classes = tabela.assign(alvo=["a", "b"] * 50)
+    resultado = treinar_pelo_tempo(classes, tipo=CLASSIFICACAO)
+    assert "chute_recente" not in resultado["reguas"]
+
+
+def test_avisa_quando_o_modelo_passa_do_chute_mas_nao_do_recente():
+    reguas = {"chute_recente": {"linhas": 16, "notas": {"R²": 0.5}}}
+    avisar = treino.avisos_das_reguas
+    notas = lambda valor: {"R²": valor}
+    (aviso,) = avisar("m", REGRESSAO, notas(0.4), notas(-1.0), reguas)
+    assert "chute recente" in aviso and "16 linhas" in aviso
+    assert avisar("m", REGRESSAO, notas(0.9), notas(-1.0), reguas) == []
+    # Quem não passa do chute comum já recebe o outro aviso.
+    assert avisar("m", REGRESSAO, notas(-1.0), notas(-1.0), reguas) == []

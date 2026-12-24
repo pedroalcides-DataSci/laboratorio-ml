@@ -86,6 +86,24 @@ def descrever_resposta_do_chute(reguas: dict) -> str | None:
     return formatar_resposta(chute["resposta"])
 
 
+def escrever_notas(notas: dict[str, float]) -> str:
+    """Escreve várias notas numa linha: "MAE 1,200 · R² 0,800"."""
+    return " · ".join(f"{nome} {formatar_numero(nota)}" for nome, nota in notas.items())
+
+
+def descrever_chute_recente(reguas: dict) -> str | None:
+    """Frase sobre o chute recente, ou None se este treino não tem um."""
+    recente = reguas.get("chute_recente")
+    if not recente:
+        return None
+    return (
+        "Como os dados foram separados pelo tempo, há também o chute recente: a média "
+        f"só das {recente['linhas']} linhas de treino mais recentes "
+        f"({formatar_resposta(recente['resposta'])}). No teste, ele tirou "
+        f"{escrever_notas(recente['notas'])}."
+    )
+
+
 def formatar_media_e_desvio(nota: dict) -> str:
     """Escreve a nota da validação como 0,912 ± 0,031."""
     return f"{formatar_numero(nota['media'])} ± {formatar_numero(nota['desvio'])}"

@@ -184,7 +184,9 @@ def executar_busca(
         real_teste, saidas, tipo, classes, divisao_no_tempo(divisao_escolhida)
     )
     notas_chute = calcular_notas_referencia(divisao, tipo, escolhas["preparacao"])
-    reguas = calcular_reguas(divisao, classes)
+    reguas = calcular_reguas(
+        divisao, classes, tipo, divisao_no_tempo(divisao_escolhida)
+    )
 
     tentativas = []
     with warnings.catch_warnings(record=True) as avisos:

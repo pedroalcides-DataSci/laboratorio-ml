@@ -320,6 +320,9 @@ def _mostrar_notas(resultado: dict) -> None:
         )
     else:
         st.caption(f"Este é o próprio chute: ele respondeu sempre {resposta}.")
+    frase = formato.descrever_chute_recente(resultado["reguas"])
+    if frase:
+        st.caption(frase)
 
 
 def _mostrar_validacao(resultado: dict) -> None:

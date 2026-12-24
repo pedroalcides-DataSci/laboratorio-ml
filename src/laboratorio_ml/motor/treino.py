@@ -33,7 +33,7 @@ from laboratorio_ml.motor.modelos import (
     validar_parametros,
 )
 from laboratorio_ml.motor.preparacao import PADRAO_NOVO, criar_preparacao, eh_numerica
-from laboratorio_ml.motor.reguas import resposta_do_chute
+from laboratorio_ml.motor.reguas import resposta_do_chute, resposta_recente
 
 MEDIA_MACRO = {"average": "macro", "zero_division": 0}
 
@@ -488,10 +488,29 @@ def calcular_notas_referencia(
     return calcular_notas(tipo_problema, real_teste, chute.predict(entradas_teste))
 
 
-def calcular_reguas(divisao: tuple, classes: list[str]) -> dict:
-    """O que o histórico guarda sobre as réguas: hoje, a resposta do chute."""
-    _, _, real_treino, _ = divisao
-    return {"chute": {"resposta": resposta_do_chute(real_treino, classes)}}
+def _calcular_chute_recente(real_treino, real_teste) -> dict:
+    """Nota no teste de quem responde a média das linhas de treino mais recentes."""
+    resposta, linhas = resposta_recente(real_treino)
+    previsto = np.full(len(real_teste), resposta)
+    return {
+        "resposta": resposta,
+        "linhas": linhas,
+        "notas": calcular_notas(REGRESSAO, real_teste, previsto),
+    }
+
+
+def calcular_reguas(
+    divisao: tuple, classes: list[str], tipo_problema: str, no_tempo: bool
+) -> dict:
+    """O que as réguas responderam e as notas delas no teste (ver motor/reguas.py).
+
+    O chute recente só existe na regressão separada pelo tempo.
+    """
+    _, _, real_treino, real_teste = divisao
+    reguas = {"chute": {"resposta": resposta_do_chute(real_treino, classes)}}
+    if no_tempo and tipo_problema == REGRESSAO:
+        reguas["chute_recente"] = _calcular_chute_recente(real_treino, real_teste)
+    return reguas
 
 
 def traduzir_avisos(avisos: list) -> list[str]:
@@ -565,6 +584,34 @@ def medir_o_treino(fluxo, entradas_treino: pd.DataFrame, real_treino) -> float:
     return time.perf_counter() - inicio
 
 
+def avisos_das_reguas(
+    modelo: str,
+    tipo_problema: str,
+    notas_teste: dict[str, float],
+    notas_referencia: dict[str, float],
+    reguas: dict,
+) -> list[str]:
+    """Avisa quando o modelo passa do chute, mas não de uma régua mais exigente."""
+    nome = NOTA_PRINCIPAL[tipo_problema]
+    teste = notas_teste[nome]
+    # Quem não passa nem do chute já recebeu o aviso mais forte (avisos_do_resultado).
+    if modelo == REFERENCIA or teste <= (
+        notas_referencia[nome] + MARGEM_DE_EMPATE_COM_O_CHUTE
+    ):
+        return []
+    avisos = []
+    recente = reguas.get("chute_recente")
+    if recente and teste <= recente["notas"][nome] + MARGEM_DE_EMPATE_COM_O_CHUTE:
+        avisos.append(
+            f"O modelo passa do chute, mas não do chute recente: a nota {nome} dele no "
+            f"teste ({_numero_em_texto(teste)}) é igual ou pior que a de repetir a "
+            f"média das {recente['linhas']} linhas de treino mais recentes "
+            f"({_numero_em_texto(recente['notas'][nome])}). Os valores podem estar "
+            "mudando com o tempo, e o modelo não está acompanhando."
+        )
+    return avisos
+
+
 def treinar_modelo(
     tabela: pd.DataFrame,
     alvo: str,
@@ -613,7 +660,10 @@ def treinar_modelo(
         tipo_problema, real_treino, fluxo.predict(entradas_treino)
     )
     reguas = calcular_reguas(
-        (entradas_treino, entradas_teste, real_treino, real_teste), classes
+        (entradas_treino, entradas_teste, real_treino, real_teste),
+        classes,
+        tipo_problema,
+        divisao_no_tempo(divisao),
     )
     notas_referencia = (
         notas_teste
@@ -645,6 +695,9 @@ def treinar_modelo(
         + avisos_do_teste(real_teste, tipo_problema, classes)
         + avisos_do_resultado(
             modelo, tipo_problema, notas_treino, notas_teste, notas_referencia
+        )
+        + avisos_das_reguas(
+            modelo, tipo_problema, notas_teste, notas_referencia, reguas
         ),
     }
     if tipo_problema == CLASSIFICACAO:

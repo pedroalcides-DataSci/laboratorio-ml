@@ -248,6 +248,20 @@ def montar_csv(experimentos: list[dict]) -> bytes:
     return exportacao.montar_csv_para_excel(tabela)
 
 
+def _montar_chute_recente(reguas: dict) -> dict[str, str]:
+    """As linhas do chute recente (só existe na regressão pelo tempo)."""
+    recente = reguas.get("chute_recente")
+    if not isinstance(recente, dict) or not {"resposta", "linhas", "notas"} <= set(
+        recente
+    ):
+        return {}
+    resposta = formato.formatar_resposta(recente["resposta"])
+    return {
+        "Chute recente": f"{resposta} (média de {recente['linhas']} linhas)",
+        "Chute recente (notas no teste)": formato.escrever_notas(recente["notas"]),
+    }
+
+
 def montar_configuracao(experimento: dict) -> dict[str, str]:
     """Os parâmetros e as escolhas de um experimento, com rótulos prontos para mostrar."""
     # Um backup de outra versão pode trazer modelo ou parâmetro que esta não conhece:
@@ -275,6 +289,7 @@ def montar_configuracao(experimento: dict) -> dict[str, str]:
     configuracao["Linhas usadas"] = experimento["linhas"]
     resposta = formato.descrever_resposta_do_chute(experimento.get("reguas") or {})
     configuracao["Resposta do chute"] = resposta or NAO_GUARDADO
+    configuracao.update(_montar_chute_recente(experimento.get("reguas") or {}))
     segundos = experimento.get("segundos_treino")
     configuracao["Tempo de treino"] = (
         formato.formatar_duracao(segundos) if segundos else NAO_GUARDADO

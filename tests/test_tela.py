@@ -1930,3 +1930,15 @@ def test_tela_e_historico_mostram_o_que_o_chute_respondeu(tela):
     resposta = salvo["reguas"]["chute"]["resposta"]
     mostrado = pagina_historico.montar_configuracao(salvo)["Resposta do chute"]
     assert mostrado == formato.formatar_resposta(resposta)
+
+
+def test_pelo_tempo_a_tela_e_o_historico_mostram_o_chute_recente(tela_csv):
+    tela_csv.file_uploader(key="arquivo").set_value(
+        ("casas.csv", montar_csv_de_casas(60), "text/csv")
+    ).run()
+    tela_csv.radio(key="divisao_modo").set_value("tempo").run()
+    tela_csv.button(key="treinar").click().run()
+    assert not tela_csv.exception
+    assert any("há também o chute recente" in c.value for c in tela_csv.caption)
+    (salvo,) = historico.listar_experimentos()
+    assert "Chute recente" in pagina_historico.montar_configuracao(salvo)
