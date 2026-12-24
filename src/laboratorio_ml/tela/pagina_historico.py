@@ -7,6 +7,7 @@ import pandas as pd
 import streamlit as st
 
 from laboratorio_ml.motor import (
+    codigo_python,
     dados,
     exemplos,
     guardados,
@@ -17,6 +18,7 @@ from laboratorio_ml.motor import (
     treino,
     versoes,
 )
+from laboratorio_ml.motor.dados import ErroLaboratorio
 from laboratorio_ml.motor.reguas import escrever_resposta
 from laboratorio_ml.tela import (
     exportacao,
@@ -372,6 +374,58 @@ def _mostrar_graficos_guardados(experimento: dict) -> None:
             st.caption(
                 "A importância das colunas não é calculada nas tentativas de uma busca, "
                 "para a busca não ficar lenta. Repita o experimento para vê-la."
+            )
+
+
+def _mostrar_codigo_python(experimento: dict) -> None:
+    """O script que repete o experimento fora do app, para estudar e baixar."""
+    with st.expander("Ver como código Python"):
+        dados = experimento["dados"]
+        if dados in exemplos.APOSENTADOS:
+            st.info(
+                f'Os dados "{dados}" saíram dos exemplos do laboratório, então não há '
+                "como o script lê-los."
+            )
+            return
+        try:
+            if dados in exemplos.EXEMPLOS:
+                # Experimentos antigos usavam outro nome para a coluna a prever.
+                experimento = exemplos.traduzir_nome_antigo_do_alvo(
+                    experimento, exemplos.carregar_exemplo(dados)
+                )
+            script = codigo_python.gerar_script(experimento)
+        except ErroLaboratorio as erro:
+            st.info(str(erro))
+            return
+        st.caption(
+            "Este script repete o treino só com pandas, scikit-learn e XGBoost. Confira "
+            "as linhas do começo, que dizem onde está o arquivo e como lê-lo."
+        )
+        _mostrar_botoes_do_codigo(experimento, script)
+        st.code(script, language="python")
+
+
+def _mostrar_botoes_do_codigo(experimento: dict, script: str) -> None:
+    """Botões para baixar o script e, nos exemplos, o CSV que ele lê."""
+    dados, numero = experimento["dados"], experimento["id"]
+    with st.container(horizontal=True):
+        st.download_button(
+            "Baixar o script (.py)",
+            data=script.encode("utf-8"),
+            file_name=f"experimento_{numero}.py",
+            mime="text/x-python",
+            icon=":material/download:",
+            key="baixar_script",
+        )
+        if dados in exemplos.EXEMPLOS:
+            st.download_button(
+                "Baixar os dados do exemplo (CSV)",
+                # Sem arredondar e só montado no clique.
+                data=lambda: exemplos.carregar_exemplo(dados).to_csv(index=False),
+                file_name=codigo_python.nome_do_arquivo_de_dados(dados),
+                mime="text/csv",
+                icon=":material/download:",
+                key="baixar_dados_do_exemplo",
             )
 
 
@@ -789,6 +843,7 @@ def mostrar() -> None:
         experimento = por_numero[numero]
     _mostrar_detalhes(experimento)
     _mostrar_graficos_guardados(experimento)
+    _mostrar_codigo_python(experimento)
     _mostrar_anotacoes(experimento, listar_etiquetas(todos))
     if st.button("Repetir este experimento", key="repetir", icon=":material/replay:"):
         if experimento["dados"] in exemplos.APOSENTADOS:

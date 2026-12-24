@@ -290,7 +290,7 @@ def test_historico_tem_botao_de_baixar_csv(tela):
     pagina = abrir_pagina_historico()
     assert not pagina.exception
     chaves = {botao.key for botao in pagina.get("download_button")}
-    assert chaves == {"baixar_historico", "baixar_backup"}
+    assert {"baixar_historico", "baixar_backup"} <= chaves
 
 
 def test_notas_mostram_a_diferenca_contra_o_chute(tela):
@@ -1958,3 +1958,34 @@ def test_treino_mostra_a_tabela_de_reguas_e_as_perguntas(tela):
     pagina = abrir_pagina_historico()
     assert not pagina.exception
     assert any("até" in t.value or "?" in t.value for t in pagina.text)
+
+
+def test_historico_mostra_o_experimento_como_codigo_python(tela):
+    tela.button(key="treinar").click().run()
+    pagina = abrir_pagina_historico()
+    assert not pagina.exception
+    (codigo,) = pagina.code
+    assert "fluxo.fit(entradas_treino, real_treino)" in codigo.value
+    assert any(e.label == "Ver como código Python" for e in pagina.expander)
+
+
+def test_exemplo_aposentado_explica_em_vez_de_mostrar_codigo():
+    historico.salvar_experimento(
+        {
+            "dados": exemplos.APOSENTADOS[0],
+            "linhas": 10,
+            "colunas": ["a"],
+            "alvo": "b",
+            "tipo_problema": "Classificação",
+            "modelo": modelos.ARVORE_DECISAO,
+            "parametros": {},
+            "tamanho_teste": 0.2,
+            "semente": 1,
+            "notas_treino": {"F1": 1.0},
+            "notas_teste": {"F1": 1.0},
+        }
+    )
+    pagina = abrir_pagina_historico()
+    assert not pagina.exception
+    assert not pagina.code
+    assert any("saíram dos exemplos" in i.value for i in pagina.info)
