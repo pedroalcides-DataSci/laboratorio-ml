@@ -720,3 +720,25 @@ def test_tirar_coluna_do_tempo_so_age_no_modo_tempo():
     assert treino.tirar_coluna_do_tempo(colunas, NO_TEMPO) == colunas
     assert treino.tirar_coluna_do_tempo(colunas, None) == colunas
     assert treino.tirar_coluna_do_tempo(colunas, treino.DIVISAO_PADRAO) == colunas
+
+
+@pytest.mark.parametrize(
+    "datas",
+    [
+        # Fusos diferentes na mesma coluna (acontece com o horário de verão).
+        ["2024-01-01T23:30-02:00", "2024-01-02T00:00-03:00", "2024-01-01T00:00-03:00"],
+        # Data com fuso junto com datas no jeito brasileiro, sem fuso.
+        ["02/01/2024", "2024-01-03T00:00Z", "01/01/2024"],
+    ],
+    ids=["fusos-diferentes", "com-e-sem-fuso"],
+)
+def test_datas_com_fuso_misturado_sao_ordenadas_sem_erro_tecnico(datas):
+    lidas = treino.ler_ordem_do_tempo(pd.Series(datas, name="data"))
+    assert np.argsort(lidas.to_numpy()).tolist() == [2, 0, 1]
+
+
+@pytest.mark.parametrize("americana", ["01/31/2024", "1-31-2024", "01.31.24 10:00"])
+def test_data_no_jeito_americano_avisa_em_vez_de_ordenar_errado(americana):
+    datas = pd.Series(["02/01/2024", americana], name="data")
+    with pytest.raises(ErroLaboratorio, match="mês/dia/ano"):
+        treino.ler_ordem_do_tempo(datas)

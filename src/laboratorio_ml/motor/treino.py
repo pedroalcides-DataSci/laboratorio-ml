@@ -77,6 +77,10 @@ TEXTO_VAZIO = "(vazio)"
 SORTEIO = "sorteio"
 TEMPO = "tempo"
 ORDEM_DO_ARQUIVO = ""
+# Dois números e depois o ano, com o mesmo sinal entre eles: 31/01/2024, 31-01-24.
+DATA_COM_ANO_NO_FIM = (
+    r"^\s*\d{1,2}(?P<sinal>[/.\-])(?P<segundo>\d{1,2})(?P=sinal)\d{2,4}"
+)
 DIVISAO_PADRAO = {"modo": SORTEIO}
 
 
@@ -85,24 +89,48 @@ def divisao_no_tempo(divisao: dict | None) -> bool:
     return bool(divisao) and divisao.get("modo") == TEMPO
 
 
+def _conferir_que_nao_e_mes_dia(valores: pd.Series) -> None:
+    """Gera erro se uma data só faz sentido como mês/dia/ano.
+
+    O pandas trocaria dia e mês sem avisar, e a ordem do tempo sairia errada.
+    """
+    partes = valores.astype(str).str.extract(DATA_COM_ANO_NO_FIM)
+    americanas = valores[pd.to_numeric(partes["segundo"]) > 12]
+    if len(americanas):
+        raise ErroLaboratorio(
+            f'A coluna "{valores.name}" tem datas no jeito americano, mês/dia/ano (por '
+            f'exemplo: "{americanas.iloc[0]}"). Escreva como 31/01/2024 ou 2024-01-31, '
+            'ou use "A ordem das linhas do arquivo" para separar pelo tempo.'
+        )
+
+
 def ler_ordem_do_tempo(valores: pd.Series) -> pd.Series:
     """Transforma a coluna de tempo em algo que dá para ordenar (números ou datas).
 
     Números ficam como estão. Textos viram datas: lê AAAA-MM-DD e, se sobrar texto
-    sem leitura, tenta o jeito brasileiro DD/MM/AAAA. Gera erro se algo não for lido.
+    sem leitura, tenta o jeito brasileiro DD/MM/AAAA. Gera erro se algo não for lido
+    ou se houver data no jeito americano (mês/dia/ano).
     """
     if eh_numerica(valores):
         lidos = valores.astype(float)
     elif is_datetime64_any_dtype(valores):
         lidos = valores
     else:
-        lidos = pd.to_datetime(valores, format="ISO8601", errors="coerce")
+        # utc=True põe tudo no mesmo fuso: sem isso, fusos misturados dão erro.
+        lidos = pd.to_datetime(valores, format="ISO8601", errors="coerce", utc=True)
         faltando = lidos.isna() & valores.notna()
         if faltando.any():
+            _conferir_que_nao_e_mes_dia(valores[faltando])
             em_ordem_brasileira = pd.to_datetime(
-                valores[faltando], dayfirst=True, format="mixed", errors="coerce"
+                valores[faltando],
+                dayfirst=True,
+                format="mixed",
+                errors="coerce",
+                utc=True,
             )
-            lidos = lidos.where(~faltando, em_ordem_brasileira)
+            lidos = lidos.where(~faltando, em_ordem_brasileira).dt.tz_convert(None)
+        else:
+            lidos = lidos.dt.tz_convert(None)
     sem_leitura = lidos.isna()
     if sem_leitura.any():
         exemplo = valores[sem_leitura].iloc[0]
