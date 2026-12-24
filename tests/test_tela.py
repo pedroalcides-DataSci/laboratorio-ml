@@ -1740,6 +1740,10 @@ def test_coluna_de_data_ordena_o_tempo_e_nao_entra_no_modelo(tela_csv):
     tela_csv.radio(key="divisao_modo").set_value("tempo").run()
     achar_selectbox(tela_csv, "Ordem do tempo").select("data").run()
     assert any('"data" só ordena' in c.value for c in tela_csv.caption)
+    colunas = next(
+        m for m in tela_csv.multiselect if m.label == "Colunas que o modelo pode usar"
+    )
+    colunas.select("data").run()
     tela_csv.button(key="treinar").click().run()
     assert not tela_csv.exception
     assert not tela_csv.error
@@ -1815,11 +1819,16 @@ def test_usar_a_melhor_volta_a_ordem_do_tempo_para_a_das_linhas(tela):
     assert refeito["notas_teste"] == melhor["notas_teste"]
 
 
-@pytest.mark.parametrize(("modo", "vezes"), [("sorteio", 25), ("tempo", 5)])
-def test_legenda_da_curva_conta_so_os_treinos_do_modelo(tela, modo, vezes):
+@pytest.mark.parametrize(
+    ("modo", "vezes", "faixa"),
+    [("sorteio", 25, "entre as dobras"), ("tempo", 5, "há uma divisão só")],
+)
+def test_legendas_da_curva_combinam_com_a_separacao(tela, modo, vezes, faixa):
     tela.radio(key="divisao_modo").set_value(modo).run()
     tela.button(key="treinar").click().run()
     assert any(f"treina o modelo {vezes} vezes" in c.value for c in tela.caption)
+    tela.button(key="curva").click().run()
+    assert any(faixa in c.value for c in tela.caption)
 
 
 def test_semente_pelo_tempo_nao_fala_em_sorteio_e_guarda_o_valor(tela):
