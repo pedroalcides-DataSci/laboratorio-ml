@@ -59,6 +59,18 @@ def test_lista_dos_valores_da_busca_aceita_opcoes_de_texto():
     assert texto == "Colunas por divisão: raiz quadrada, todas"
 
 
+def test_texto_da_barra_de_progresso_avisa_para_nao_mexer_nos_controles():
+    antes = busca_na_tela.escrever_progresso(None, 3)
+    durante = busca_na_tela.escrever_progresso(1, 3)
+    assert antes.startswith("Preparando a busca")
+    assert durante.startswith("Testando a combinação 2 de 3")
+    # Mexer num controle com a busca rodando joga o trabalho fora.
+    assert "Não mexa nos controles" in antes
+    assert "Não mexa nos controles" in durante
+    # A última combinação não passa do total.
+    assert "combinação 3 de 3" in busca_na_tela.escrever_progresso(3, 3)
+
+
 def test_ranking_mostra_so_o_que_variou_com_media_e_desvio():
     ranking = busca_na_tela.montar_ranking(RESULTADO)
     assert list(ranking.columns) == [

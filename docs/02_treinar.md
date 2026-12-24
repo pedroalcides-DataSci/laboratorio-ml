@@ -95,6 +95,7 @@ Uma barra mostra em qual treino a validação está (por exemplo, "treino 3 de 1
 Regras:
 
 - O limite é de **30 combinações**. O app mostra o total e **os valores que serão testados** de cada parâmetro antes de começar. O total é o produto dos valores de cada parâmetro (3 valores × 4 valores = 12).
+- **Não mexa nos controles enquanto a busca roda.** Mexer em qualquer controle reinicia a página e joga o trabalho fora: a barra de progresso lembra disso. As tentativas só vão para o Histórico quando a busca termina.
 - Cada combinação é avaliada com **validação cruzada de 3 dobras, só nos dados de treino**. O teste não entra na escolha. Se entrasse, você acabaria "viciando" o modelo no teste e a nota final seria otimista demais.
 - O ranking ordena pela média da validação. Em empate, vence quem tem menor desvio.
 - O app mostra a nota do teste de cada tentativa só para conferir.

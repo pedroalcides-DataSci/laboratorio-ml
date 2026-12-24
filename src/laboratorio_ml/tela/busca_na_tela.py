@@ -9,6 +9,8 @@ from laboratorio_ml.tela import controles, formato, graficos, repeticao
 # Número da tentativa que acabou de preencher os controles (para avisar junto ao botão).
 CHAVE_MELHOR_APLICADA = "melhor_combinacao_aplicada"
 CHAVE_NOME_APLICADO = "nome_da_melhor_aplicado"
+# Mexer num controle com a busca rodando reinicia a página e joga o trabalho fora.
+AVISO_NAO_MEXER = "Não mexa nos controles até terminar: isso interrompe a busca."
 
 
 def _escolher_faixa(regra: dict, chave: str) -> list:
@@ -82,6 +84,14 @@ def descrever_valores_da_busca(
     )
 
 
+def escrever_progresso(feitas: int | None, total: int) -> str:
+    """Texto da barra: qual combinação está sendo testada (ou "Preparando"), e o aviso."""
+    if feitas is None:
+        return f"Preparando a busca... {AVISO_NAO_MEXER}"
+    atual = min(feitas + 1, total)
+    return f"Testando a combinação {atual} de {total}... {AVISO_NAO_MEXER}"
+
+
 def buscar_e_salvar(
     nome_dados: str,
     impressao: str,
@@ -92,11 +102,10 @@ def buscar_e_salvar(
     nota: str,
 ) -> None:
     """Roda a busca com barra de progresso, salva cada tentativa e guarda o resultado."""
-    barra = st.progress(0.0, text="Preparando a busca...")
+    barra = st.progress(0.0, text=escrever_progresso(None, 0))
 
     def avancar(feitas: int, total: int) -> None:
-        texto = f"Testando a combinação {min(feitas + 1, total)} de {total}..."
-        barra.progress(feitas / total, text=texto)
+        barra.progress(feitas / total, text=escrever_progresso(feitas, total))
 
     try:
         resultado = busca.executar_busca(
