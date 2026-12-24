@@ -18,6 +18,7 @@ from laboratorio_ml.motor import (
     modelos,
     modelos_salvos,
     preparacao,
+    treino,
 )
 from laboratorio_ml.tela import exportacao, pagina_prever, pagina_treinar
 from laboratorio_ml.tela.controles import FONTE_CSV, FONTE_EXEMPLO
@@ -733,6 +734,71 @@ def test_busca_roda_salva_cada_tentativa_e_mostra_ranking(tela):
     assert {e["grupo_busca"] for e in experimentos} == {1}
     assert all(e["validacao"]["dobras"] == 3 for e in experimentos)
     assert all(e["notas_teste"] and e["notas_referencia"] for e in experimentos)
+
+
+@pytest.mark.parametrize("separacao", ["sorteio", "tempo"])
+def test_cada_tentativa_da_busca_vai_para_o_historico_como_foi_mostrada(
+    tela, separacao
+):
+    exemplo = "Demanda alta ou baixa (dias de uma loja)"
+    preparar_busca(tela, exemplo)
+    tela.checkbox(
+        key="busca_Árvore de decisão_profundidade_maxima_variar"
+    ).check().run()
+    # Valores diferentes do padrão, para provar que são eles que ficam gravados.
+    tela.slider(key="tamanho_teste").set_value(0.3)
+    tela.number_input(key="semente").set_value(7)
+    tela.radio(key="divisao_modo").set_value(separacao).run()
+    tela.button(key="buscar").click().run()
+    assert not tela.exception
+    assert not tela.error
+
+    tentativas = tela.session_state["busca"]["tentativas"]
+    salvos = {e["id"]: e for e in historico.listar_experimentos()}
+    assert sorted(salvos) == sorted(t["numero"] for t in tentativas)
+    assert len({t["parametros"]["profundidade_maxima"] for t in tentativas}) == 3
+
+    tabela = exemplos.carregar_exemplo(exemplo)
+    for tentativa in tentativas:
+        salvo = salvos[tentativa["numero"]]
+        for campo in (
+            "parametros",
+            "notas_treino",
+            "notas_teste",
+            "notas_referencia",
+            "validacao",
+        ):
+            assert salvo[campo] == tentativa[campo], campo
+        assert salvo["dados"] == exemplo
+        assert salvo["impressao_digital"] == dados.calcular_impressao_digital(tabela)
+        assert salvo["modelo"] == modelos.ARVORE_DECISAO
+        assert salvo["grupo_busca"] == 1
+        assert (salvo["tamanho_teste"], salvo["semente"]) == (0.3, 7)
+        assert salvo["divisao"]["modo"] == separacao
+        assert set(salvo["parametros"]) == set(
+            modelos.parametros_padrao(modelos.ARVORE_DECISAO)
+        )
+        # Só com o que foi gravado, um treino novo chega às mesmas notas.
+        refeito = treino.treinar_modelo(
+            tabela,
+            **{
+                campo: salvo[campo]
+                for campo in (
+                    "alvo",
+                    "colunas",
+                    "tipo_problema",
+                    "modelo",
+                    "parametros",
+                    "tamanho_teste",
+                    "semente",
+                    "preparacao",
+                    "divisao",
+                )
+            },
+        )
+        assert refeito["notas_treino"] == salvo["notas_treino"]
+        assert refeito["notas_teste"] == salvo["notas_teste"]
+        assert refeito["linhas_usadas"] == salvo["linhas"]
 
 
 def test_busca_com_combinacoes_demais_desliga_o_botao_e_explica(tela):

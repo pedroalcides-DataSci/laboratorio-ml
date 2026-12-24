@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from laboratorio_ml.motor import busca, modelos
+from laboratorio_ml.motor import busca, modelos, treino
 from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
 from tests.apoio import exemplo_com_alvo
 
@@ -79,14 +79,43 @@ def test_busca_ordena_pela_validacao_e_guarda_o_teste_para_conferir():
 
 
 def test_a_validacao_da_busca_nao_olha_o_teste():
-    """O chute e as notas do teste são calculados na mesma divisão para todas."""
-    tabela, escolhas = escolhas_do_iris()
-    resultado = busca.executar_busca(
-        tabela, escolhas, {"minimo_por_folha": 1}, {"profundidade_maxima": [2, 4]},
-        "Acurácia",
-    )  # fmt: skip
-    chutes = {tuple(t["notas_referencia"].items()) for t in resultado["tentativas"]}
-    assert len(chutes) == 1
+    """Mudar o alvo só das linhas de teste não mexe na validação nem na ordem."""
+    tabela = exemplo_com_alvo("Inventados (make_friedman1)").head(150)
+    colunas = [c for c in tabela.columns if c != "alvo"]
+    escolhas = {
+        "alvo": "alvo",
+        "colunas": colunas,
+        "tipo_problema": REGRESSAO,
+        "modelo": modelos.ARVORE_DECISAO,
+        "tamanho_teste": 0.2,
+        "semente": 1,
+        "preparacao": None,
+    }
+    # Na regressão o sorteio não olha o alvo: as linhas de teste continuam as mesmas.
+    entradas, saidas, _, _ = treino.preparar_dados(tabela, "alvo", colunas, REGRESSAO)
+    linhas_de_teste = treino.dividir_treino_teste(entradas, saidas, REGRESSAO, 0.2, 1)[
+        1
+    ].index
+    mudada = tabela.copy()
+    mudada.loc[linhas_de_teste, "alvo"] += 100
+
+    antes, depois = (
+        busca.executar_busca(
+            dados,
+            escolhas,
+            {"minimo_por_folha": 1},
+            {"profundidade_maxima": [2, 4, 8]},
+            "MAE",
+        )["tentativas"]
+        for dados in (tabela, mudada)
+    )
+
+    for campo in ("parametros", "validacao", "notas_treino"):
+        assert [t[campo] for t in antes] == [t[campo] for t in depois], campo
+    for velha, nova in zip(antes, depois):
+        assert nova["notas_teste"]["MAE"] > velha["notas_teste"]["MAE"] + 50
+    chutes = {tuple(t["notas_referencia"].items()) for t in antes}
+    assert len(chutes) == 1  # a mesma divisão vale para todas as combinações
 
 
 def test_busca_em_regressao_ordena_pelo_menor_erro():
