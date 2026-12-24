@@ -696,6 +696,15 @@ def test_busca_sem_escolher_parametro_para_variar_deixa_o_botao_desligado(tela):
     assert any("pelo menos um parâmetro" in c.value for c in tela.caption)
 
 
+def test_lista_de_opcoes_da_busca_nao_mostra_texto_em_ingles(tela):
+    preparar_busca(tela, modelo="Random Forest")
+    chave = "busca_Random Forest_colunas_por_divisao"
+    tela.checkbox(key=f"{chave}_variar").check().run()
+    campo = tela.multiselect(key=f"{chave}_opcoes")
+    # Sem placeholder o Streamlit escreve "Choose options".
+    assert campo.proto.placeholder == "Escolha as opções"
+
+
 def test_busca_roda_salva_cada_tentativa_e_mostra_ranking(tela):
     preparar_busca(tela)
     tela.checkbox(

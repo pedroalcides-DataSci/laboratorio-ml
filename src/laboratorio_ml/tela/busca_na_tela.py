@@ -18,6 +18,7 @@ def _escolher_faixa(regra: dict, chave: str) -> list:
             regra["rotulo"],
             regra["opcoes"],
             default=[regra["padrao"]],
+            placeholder="Escolha as opções",  # sem isto o Streamlit fala inglês
             key=f"{chave}_opcoes",
         )
     minimo, maximo = st.slider(
