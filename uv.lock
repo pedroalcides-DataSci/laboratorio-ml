@@ -300,7 +300,7 @@ wheels = [
 
 [[package]]
 name = "laboratorio-ml"
-version = "0.6.78"
+version = "0.6.79"
 source = { editable = "." }
 dependencies = [
     { name = "altair" },

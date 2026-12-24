@@ -1813,3 +1813,21 @@ def test_usar_a_melhor_volta_a_ordem_do_tempo_para_a_das_linhas(tela):
     assert not tela.exception
     refeito = historico.listar_experimentos()[0]
     assert refeito["notas_teste"] == melhor["notas_teste"]
+
+
+@pytest.mark.parametrize(("modo", "vezes"), [("sorteio", 25), ("tempo", 5)])
+def test_legenda_da_curva_conta_so_os_treinos_do_modelo(tela, modo, vezes):
+    tela.radio(key="divisao_modo").set_value(modo).run()
+    tela.button(key="treinar").click().run()
+    assert any(f"treina o modelo {vezes} vezes" in c.value for c in tela.caption)
+
+
+def test_semente_pelo_tempo_nao_fala_em_sorteio_e_guarda_o_valor(tela):
+    tela.number_input(key="semente").set_value(7).run()
+    assert tela.number_input(key="semente").label == "Semente (repete o mesmo sorteio)"
+    tela.radio(key="divisao_modo").set_value("tempo").run()
+    campo = tela.number_input(key="semente")
+    assert campo.label == "Semente (repete o mesmo resultado)"
+    assert campo.value == 7
+    tela.radio(key="divisao_modo").set_value("sorteio").run()
+    assert tela.number_input(key="semente").value == 7

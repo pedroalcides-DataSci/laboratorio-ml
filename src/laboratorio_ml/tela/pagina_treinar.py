@@ -478,7 +478,8 @@ def _mostrar_curva_de_aprendizado(tipo_problema: str) -> None:
     tabela, escolhas = st.session_state["base_curva"]
     no_tempo = treino.divisao_no_tempo(escolhas.get("divisao"))
     st.markdown("**Curva de aprendizado**")
-    treinos = "10 vezes" if no_tempo else "25 vezes"
+    # 5 tamanhos; no sorteio, cada um em 5 dobras. Os treinos do chute não contam.
+    treinos = "5 vezes" if no_tempo else "25 vezes"
     st.caption(
         f"Mostra se mais dados ajudariam. É lenta (treina o modelo {treinos}), por "
         "isso só calcula quando você pedir."
@@ -737,8 +738,9 @@ def _mostrar_escolhas(fonte: str) -> dict | None:
             format="percent",
             key="tamanho_teste",
         )
+        repete = "resultado" if treino.divisao_no_tempo(divisao) else "sorteio"
         semente = st.number_input(
-            "Semente (repete o mesmo sorteio)",
+            f"Semente (repete o mesmo {repete})",
             min_value=0,
             max_value=config.SEMENTE_MAXIMA,
             value=config.SEMENTE_PADRAO,
