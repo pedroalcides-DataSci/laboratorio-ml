@@ -38,6 +38,27 @@ def test_frase_da_melhor_combinacao_escreve_decimais_com_virgula():
     assert "= 100" in frase  # inteiros ficam como estão
 
 
+def test_lista_dos_valores_que_a_busca_vai_testar_usa_rotulo_e_virgula():
+    faixas = {
+        "taxa_aprendizado": [0.01, 0.5, 1.0],
+        "numero_arvores": [10, 255, 500],
+    }
+    texto = busca_na_tela.descrever_valores_da_busca(
+        modelos.XGBOOST, "regressao", faixas
+    )
+    assert texto == (
+        "Taxa de aprendizado: 0,01, 0,5, 1; Número de árvores: 10, 255, 500"
+    )
+
+
+def test_lista_dos_valores_da_busca_aceita_opcoes_de_texto():
+    faixas = {"colunas_por_divisao": ["raiz quadrada", "todas"]}
+    texto = busca_na_tela.descrever_valores_da_busca(
+        modelos.RANDOM_FOREST, "classificacao", faixas
+    )
+    assert texto == "Colunas por divisão: raiz quadrada, todas"
+
+
 def test_ranking_mostra_so_o_que_variou_com_media_e_desvio():
     ranking = busca_na_tela.montar_ranking(RESULTADO)
     assert list(ranking.columns) == [

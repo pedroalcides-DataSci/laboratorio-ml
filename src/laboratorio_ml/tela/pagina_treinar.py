@@ -777,7 +777,13 @@ def _mostrar_escolhas(fonte: str) -> dict | None:
     if modo_busca:
         motivo = busca_na_tela.explicar_combinacoes(faixas)
         total = busca.contar_combinacoes(faixas)
-        st.caption(motivo or f"A busca testará {total} combinações.")
+        if motivo:
+            st.caption(motivo)
+        else:
+            valores = busca_na_tela.descrever_valores_da_busca(
+                modelo, tipo_problema, faixas
+            )
+            st.caption(f"A busca testará {total} combinações.\n\n{valores}")
         if st.button(
             "Buscar os melhores parâmetros",
             type="primary",

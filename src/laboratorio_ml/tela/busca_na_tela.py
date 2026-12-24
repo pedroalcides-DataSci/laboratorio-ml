@@ -67,6 +67,21 @@ def explicar_combinacoes(faixas: dict) -> str | None:
     return None
 
 
+def descrever_valores_da_busca(
+    modelo: str, tipo_problema: str, faixas: dict[str, list]
+) -> str:
+    """Lista os valores que a busca vai testar: "Número de árvores: 10, 255, 500; ...".
+
+    Decimais saem com vírgula, como no resto da tela.
+    """
+    regras = modelos.regras_do_modelo(modelo, tipo_problema)
+    return "; ".join(
+        f"{regras[nome]['rotulo']}: "
+        + ", ".join(formato.formatar_valor_de_configuracao(v) for v in valores)
+        for nome, valores in faixas.items()
+    )
+
+
 def buscar_e_salvar(
     nome_dados: str,
     impressao: str,
