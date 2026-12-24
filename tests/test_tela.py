@@ -711,7 +711,7 @@ def test_tela_da_busca_lista_os_valores_que_serao_testados(tela):
     tela.checkbox(key="busca_Random Forest_numero_arvores_variar").check().run()
     legendas = [c.value for c in tela.caption]
     assert any("A busca testará 3 combinações" in c for c in legendas)
-    assert any("Número de árvores: 10, 255, 500" in c for c in legendas)
+    assert any("Número de árvores: 10 · 255 · 500" in c for c in legendas)
 
 
 def test_busca_roda_salva_cada_tentativa_e_mostra_ranking(tela):

@@ -47,7 +47,7 @@ def test_lista_dos_valores_que_a_busca_vai_testar_usa_rotulo_e_virgula():
         modelos.XGBOOST, "regressao", faixas
     )
     assert texto == (
-        "Taxa de aprendizado: 0,01, 0,5, 1; Número de árvores: 10, 255, 500"
+        "Taxa de aprendizado: 0,01 · 0,5 · 1; Número de árvores: 10 · 255 · 500"
     )
 
 
@@ -56,7 +56,7 @@ def test_lista_dos_valores_da_busca_aceita_opcoes_de_texto():
     texto = busca_na_tela.descrever_valores_da_busca(
         modelos.RANDOM_FOREST, "classificacao", faixas
     )
-    assert texto == "Colunas por divisão: raiz quadrada, todas"
+    assert texto == "Colunas por divisão: raiz quadrada · todas"
 
 
 def test_texto_da_barra_de_progresso_avisa_para_nao_mexer_nos_controles():
