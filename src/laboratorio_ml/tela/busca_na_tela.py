@@ -159,6 +159,19 @@ def montar_dados_do_grafico(resultado: dict, parametro: str) -> pd.DataFrame:
     )
 
 
+def descrever_melhor_combinacao(resultado: dict) -> str:
+    """Escreve os parâmetros da melhor tentativa: "Taxa de aprendizado = 0,34, ...".
+
+    Os decimais saem com vírgula, como no ranking logo abaixo.
+    """
+    regras = modelos.PARAMETROS[resultado["modelo"]]
+    melhor = resultado["tentativas"][0]["parametros"]
+    return ", ".join(
+        f"{regras[nome]['rotulo']} = {formato.formatar_valor_de_configuracao(melhor[nome])}"
+        for nome in resultado["variados"]
+    )
+
+
 def mostrar_resultado(resultado: dict) -> None:
     """Mostra o ranking, a melhor combinação e um gráfico por parâmetro variado."""
     st.divider()
@@ -185,11 +198,7 @@ def mostrar_resultado(resultado: dict) -> None:
 
     nota = resultado["nota_principal"]
     melhor = resultado["tentativas"][0]
-    regras = modelos.PARAMETROS[resultado["modelo"]]
-    escolhidos = ", ".join(
-        f"{regras[nome]['rotulo']} = {melhor['parametros'][nome]}"
-        for nome in resultado["variados"]
-    )
+    escolhidos = descrever_melhor_combinacao(resultado)
     st.success(
         f"Melhor combinação pela {nota} na validação cruzada: {escolhidos}. "
         f"No teste ela tirou {formato.formatar_numero(melhor['notas_teste'][nota])}."

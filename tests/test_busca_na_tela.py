@@ -24,6 +24,20 @@ RESULTADO = {
 }
 
 
+def test_frase_da_melhor_combinacao_escreve_decimais_com_virgula():
+    resultado = {
+        "modelo": modelos.XGBOOST,
+        "variados": ["taxa_aprendizado", "numero_arvores"],
+        "tentativas": [
+            {"parametros": {"taxa_aprendizado": 0.34, "numero_arvores": 100}}
+        ],
+    }
+    frase = busca_na_tela.descrever_melhor_combinacao(resultado)
+    assert "Taxa de aprendizado = 0,34" in frase
+    assert "= 0.34" not in frase
+    assert "= 100" in frase  # inteiros ficam como estão
+
+
 def test_ranking_mostra_so_o_que_variou_com_media_e_desvio():
     ranking = busca_na_tela.montar_ranking(RESULTADO)
     assert list(ranking.columns) == [
