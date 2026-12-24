@@ -537,7 +537,8 @@ def _aplicar_repeticao_aos_dados(
             f'"{pendente["dados"]}". Abra a página {pagina} e escolha-os, ou cancele.',
         )
         return
-    avisos = repeticao.preencher_alvo_e_colunas(pendente, identificacao, tabela)
+    avisos = repeticao.retirar_avisos()
+    avisos += repeticao.preencher_alvo_e_colunas(pendente, identificacao, tabela)
     repeticao.cancelar_repeticao()
     st.success(
         f"Configuração do experimento Nº {pendente['id']} carregada. "

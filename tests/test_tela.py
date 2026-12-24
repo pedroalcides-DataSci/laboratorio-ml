@@ -1840,3 +1840,53 @@ def test_semente_pelo_tempo_nao_fala_em_sorteio_e_guarda_o_valor(tela):
     assert campo.value == 7
     tela.radio(key="divisao_modo").set_value("sorteio").run()
     assert tela.number_input(key="semente").value == 7
+
+
+def avisos_da_repeticao(nova):
+    """Os avisos da tela, sem o das classes desiguais, que é dos dados."""
+    return [w.value for w in nova.warning if "Classes desiguais" not in w.value]
+
+
+@pytest.mark.parametrize(
+    ("mudanca", "trecho"),
+    [
+        ({"parametros": {"inventado": 1}}, '"inventado" não existe mais'),
+        ({"parametros": {"numero_arvores": 9999}}, "(9999) não é mais aceito"),
+        ({"parametros": {}}, '"Número de árvores": não foi guardado'),
+        ({"tamanho_teste": 0.9}, '"Tamanho do teste"'),
+        ({"semente": -3}, '"Semente"'),
+        ({"preparacao": {"escala": "gigante"}}, '"Escala dos números"'),
+        ({"preparacao": {"magia": "sim"}}, '"magia" não existe mais'),
+        ({"divisao": {"modo": "lua"}}, 'O modo de separar "lua"'),
+        ({"modelo": "Rede neural"}, 'O modelo "Rede neural" não existe'),
+    ],
+)
+def test_repetir_avisa_o_que_nao_deu_para_restaurar(tela, mudanca, trecho):
+    tela.selectbox(key="modelo").select("Random Forest").run()
+    tela.button(key="treinar").click().run()
+    (original,) = historico.listar_experimentos()
+    mudado = original | mudanca
+    for campo in ("parametros", "preparacao"):
+        if mudanca.get(campo):
+            mudado[campo] = original[campo] | mudanca[campo]
+    nova = abrir_tela_repetindo(mudado)
+    assert not nova.exception
+    assert any(trecho in aviso for aviso in avisos_da_repeticao(nova))
+    assert "repeticao_avisos" not in nova.session_state
+
+
+@pytest.mark.parametrize("modelo", list(modelos.PARAMETROS))
+def test_repetir_um_treino_de_agora_nao_gera_aviso(tela, modelo):
+    tela.selectbox(key="modelo").select(modelo).run()
+    tela.button(key="treinar").click().run()
+    (original,) = historico.listar_experimentos()
+    assert avisos_da_repeticao(abrir_tela_repetindo(original)) == []
+
+
+def test_repetir_parametro_que_nao_cabe_volta_ao_padrao(tela):
+    tela.selectbox(key="modelo").select("Random Forest").run()
+    tela.button(key="treinar").click().run()
+    (original,) = historico.listar_experimentos()
+    ruim = original["parametros"] | {"numero_arvores": 9999}
+    nova = abrir_tela_repetindo(original | {"parametros": ruim})
+    assert nova.slider(key="Random Forest_numero_arvores").value == 100
