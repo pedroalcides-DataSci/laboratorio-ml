@@ -54,7 +54,7 @@ Abra **Explorar os dados** antes de treinar.
 |---|---|---|---|
 | **Como separar treino e teste** | Sortear as linhas, ou Pelo tempo | Sortear as linhas | Pelo tempo, o teste são as linhas mais recentes (veja "Separar pelo tempo"). |
 | **Parte dos dados usada no teste** | 0,10 a 0,40 | 0,20 | A nota do teste fica mais confiável, mas sobra menos dado para o modelo aprender. |
-| **Semente** | 0 a 1.000.000 | 42 | Só muda o sorteio. Com o mesmo número, o resultado se repete. |
+| **Semente** | 0 a 1.000.000 | 42 | Controla o que é sorteado (as linhas e o acaso de alguns modelos). Com o mesmo número, o resultado se repete. |
 | **Validação cruzada** | marcada ou não | desmarcada | Treina várias vezes e mostra média ± desvio. Fica mais lento. |
 | **Repetir o sorteio quantas vezes** | 1 a 5 | 1 | Mais repetições dão uma média mais estável, e levam mais tempo. Some quando a separação é pelo tempo, porque não há sorteio. |
 
@@ -65,7 +65,7 @@ Por padrão o app **sorteia** as linhas para o treino e o teste. Isso é bom qua
 Em **Como separar treino e teste**, escolha **Pelo tempo**:
 
 - O app põe as linhas em ordem de tempo. O modelo treina com o começo, e o **teste são as linhas mais recentes** (o fim).
-- Em **Ordem do tempo**, escolha **A ordem das linhas do arquivo** (as linhas já estão da mais antiga para a mais nova) ou uma coluna de data ou de números (como o ano). As datas podem estar como `2024-12-31` ou `31/12/2024`. Valores vazios ou que não são data nem número geram um aviso, e nada é treinado.
+- Em **Ordem do tempo**, escolha **A ordem das linhas do arquivo** (as linhas já estão da mais antiga para a mais nova) ou uma coluna de data ou de números (como o ano). As datas podem estar como `2024-12-31` ou `31/12/2024`. O jeito americano (`12/31/2024`, mês/dia/ano) gera um aviso, para a ordem não sair trocada. Valores vazios ou que não são data nem número geram um aviso, e nada é treinado.
 - A coluna escolhida **só ordena**: ela não entra no modelo. Para usar o mês ou o dia da semana, crie essas colunas no arquivo.
 - A **validação cruzada** anda em **janelas no tempo**: cada janela treina com o passado e testa no trecho seguinte. Como não há sorteio, a opção "Repetir o sorteio" some.
 - A **busca de parâmetros** usa 3 janelas no tempo, só dentro do treino.
@@ -101,7 +101,7 @@ Regras:
 - O app mostra a nota do teste de cada tentativa só para conferir.
 - Cada tentativa vira um experimento no Histórico, ligado à mesma busca (coluna **Busca**).
 - **Nome do melhor modelo (opcional):** o campo logo acima do botão. Dê o nome depois de achar a melhor combinação: ele vai para a tentativa no Histórico e já aparece no campo **Nome do experimento** do treino (você ainda pode mudar). Assim o modelo salvo fica com o mesmo nome na página **Prever**. Vazio: fica só com o número.
-- **Usar a melhor combinação:** o botão, logo abaixo do aviso da melhor combinação, preenche os controles lá em cima (modelo, parâmetros, colunas, teste) com a melhor tentativa e volta ao modo **Um treino**. Aí é só clicar em **Treinar** e, se quiser usar o modelo na página **Prever**, em **Salvar este modelo**.
+- **Usar a melhor combinação:** o botão, logo abaixo do campo do nome, preenche os controles lá em cima (modelo, parâmetros, colunas, teste) com a melhor tentativa e volta ao modo **Um treino**. Aí é só clicar em **Treinar** e, se quiser usar o modelo na página **Prever**, em **Salvar este modelo**.
 
 ## Resultado de um treino
 

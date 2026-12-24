@@ -88,6 +88,8 @@ Mostra o quanto o modelo separa as classes, em todos os limites de decisão.
 
 Treina o modelo com 20%, 40%, 60%, 80% e 100% das linhas e mede a nota de **treino** e de **validação** (validação cruzada). A nota é o **F1** (classificação) ou o **R²** (regressão). A linha **tracejada** é o chute, medido nas mesmas dobras. Ela usa **todas as linhas** do arquivo (treino e teste juntos), e não só o treino: em cada rodada, uma parte fica de fora para a validação.
 
+**Pelo tempo** é diferente: há uma divisão só (as últimas 20% das linhas testam, e o passado treina), cada tamanho usa as linhas mais recentes do passado e não há faixa de variação.
+
 | O que você vê | O que significa | O que fazer |
 |---|---|---|
 | Validação colada na linha do chute | O modelo ainda não aprendeu nada útil. | Revise as colunas, ou tente outro modelo. |
@@ -96,15 +98,16 @@ Treina o modelo com 20%, 40%, 60%, 80% e 100% das linhas e mede a nota de **trei
 | Linhas juntas e altas | O modelo generaliza bem. | Pode parar. |
 | Validação ainda sobe no fim | Mais dados melhorariam a nota. | Junte mais dados. |
 | Validação já parou de subir | Mais dados parecidos ajudam pouco. | Mexa no modelo ou nas colunas. |
+| Validação caiu em relação ao melhor ponto | Com mais linhas a nota piorou. | Veja se os dados antigos são diferentes dos recentes. |
 
 O app escreve essas frases sozinho abaixo do gráfico. As regras: "colada no chute" é uma validação até 0,05 acima da linha do chute (esta frase vem primeiro). "Distantes" é uma diferença maior que 0,1. "Baixas" é abaixo de 0,7 na classificação e de 0,5 na regressão.
 
 ## Gráficos da busca de parâmetros
 
-- **Ranking:** as combinações em ordem. A coluna principal é a média da validação cruzada (3 dobras). A coluna do teste é só para conferir.
+- **Ranking:** as combinações em ordem. A coluna principal é a média da validação cruzada (3 dobras, ou 3 janelas quando a separação é pelo tempo). A coluna do teste é só para conferir.
 - **Nota em cada valor testado:** cada ponto é uma combinação, a linha liga a melhor nota de cada valor e o traço tracejado é o chute. Procure um "morro" (valor ideal) ou uma linha que só sobe (tente valores ainda maiores).
 - **Poucas diferenças:** se todas as combinações têm notas parecidas, os parâmetros importam pouco para estes dados.
 
 ## Comparar experimentos
 
-No Histórico, marque 2 ou mais linhas. O app mostra um gráfico de barras da nota escolhida (com um traço fino para a variação da validação cruzada, quando houve, e uma marca cinza para o chute, e a nota escrita dentro das barras) e uma tabela de configurações lado a lado com as diferenças destacadas. Só compare experimentos com **os mesmos dados e o mesmo alvo**: o app avisa quando não são.
+No Histórico, marque 2 ou mais linhas. O app mostra um gráfico de barras da nota escolhida (com um traço fino para a variação da validação cruzada, quando houve, e uma marca cinza para o chute, e a nota escrita dentro das barras) e uma tabela de configurações lado a lado com as diferenças destacadas. Só compare experimentos com **os mesmos dados e o mesmo alvo**: o app avisa quando não são. Ele também avisa quando as validações cruzadas foram feitas de jeitos diferentes, como sorteio em uma e pelo tempo na outra.

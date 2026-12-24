@@ -58,7 +58,7 @@ Prevê um número.
 | **Número** (`temperatura`) | Usa como está, com a escala escolhida. | Mantenha a unidade igual em todas as linhas. |
 | **Texto** (`dia_da_semana`) | Vira colunas de 0 e 1, ou números. | Poucos valores diferentes (até 30 por coluna). |
 | **Verdadeiro/falso** | Tratado como texto. | Pode usar 0 e 1, que vira número. |
-| **Data** | Tratada como texto. | Separe em colunas `dia`, `mes`, `ano`, `dia_da_semana`. Se os dados seguem o tempo, use a data para **ordenar** ("Pelo tempo"): vale `2024-12-31` ou `31/12/2024`. |
+| **Data** | Tratada como texto. | Separe em colunas `dia`, `mes`, `ano`, `dia_da_semana`. Se os dados seguem o tempo, use a data para **ordenar** ("Pelo tempo"): vale `2024-12-31` ou `31/12/2024` (mês/dia/ano não). |
 | **Identificador** (nome, CPF, código) | Texto com valores quase únicos. | **Não use.** O app deixa de fora quando passa de 20 valores diferentes. |
 
 **Evite:**
@@ -80,7 +80,7 @@ A seção **Explorar os dados** aceita qualquer tabela.
 
 ## Para a busca de parâmetros
 
-O mesmo formato de treino, mas com **mais linhas**: cada combinação usa 3 dobras do treino. Com poucas linhas, os resultados ficam instáveis.
+O mesmo formato de treino, mas com **mais linhas**: cada combinação usa 3 dobras do treino (pelo tempo, 3 janelas). Com poucas linhas, os resultados ficam instáveis.
 
 ## Para a validação cruzada
 
