@@ -1,6 +1,7 @@
 """Separa treino e teste, treina o modelo e calcula as notas."""
 
 import math
+import time
 import warnings
 
 import numpy as np
@@ -541,6 +542,13 @@ def avisos_do_resultado(
     return avisos
 
 
+def medir_o_treino(fluxo, entradas_treino: pd.DataFrame, real_treino) -> float:
+    """Treina o fluxo e devolve quantos segundos o ajuste levou (só o ajuste)."""
+    inicio = time.perf_counter()
+    fluxo.fit(entradas_treino, real_treino)
+    return time.perf_counter() - inicio
+
+
 def treinar_modelo(
     tabela: pd.DataFrame,
     alvo: str,
@@ -575,7 +583,7 @@ def treinar_modelo(
     )
     with warnings.catch_warnings(record=True) as avisos_do_ajuste:
         warnings.simplefilter("always", ConvergenceWarning)
-        fluxo.fit(entradas_treino, real_treino)
+        segundos = medir_o_treino(fluxo, entradas_treino, real_treino)
     previsto_teste = fluxo.predict(entradas_teste)
     notas_teste = calcular_notas(tipo_problema, real_teste, previsto_teste)
     if modelo == REFERENCIA:
@@ -603,6 +611,7 @@ def treinar_modelo(
         "notas_treino": notas_treino,
         "notas_teste": notas_teste,
         "notas_referencia": notas_referencia,
+        "segundos_treino": segundos,
         "importancia": importancia,
         "importancia_desvio": desvio,
         "medida_importancia": MEDIDA_DA_IMPORTANCIA[tipo_problema][1],

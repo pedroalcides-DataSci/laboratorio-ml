@@ -240,6 +240,10 @@ def montar_csv(experimentos: list[dict]) -> bytes:
     tabela["Parte usada no teste"] = [e["tamanho_teste"] for e in experimentos]
     tabela["Semente"] = [e["semente"] for e in experimentos]
     tabela["Linhas usadas"] = [e["linhas"] for e in experimentos]
+    tabela["Segundos de treino"] = [
+        round(e["segundos_treino"], 4) if e.get("segundos_treino") else None
+        for e in experimentos
+    ]
     return exportacao.montar_csv_para_excel(tabela)
 
 
@@ -268,6 +272,10 @@ def montar_configuracao(experimento: dict) -> dict[str, str]:
     )
     configuracao["Semente"] = experimento["semente"]
     configuracao["Linhas usadas"] = experimento["linhas"]
+    segundos = experimento.get("segundos_treino")
+    configuracao["Tempo de treino"] = (
+        formato.formatar_duracao(segundos) if segundos else NAO_GUARDADO
+    )
     guardadas = experimento.get("versoes") or {}
     for nome in versoes.NOMES:
         configuracao[f"Versão: {nome}"] = guardadas.get(nome, NAO_GUARDADO)

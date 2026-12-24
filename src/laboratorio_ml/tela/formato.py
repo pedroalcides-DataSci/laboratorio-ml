@@ -53,6 +53,18 @@ def formatar_valor_de_configuracao(valor: object) -> str:
     return str(valor)
 
 
+def formatar_duracao(segundos: float) -> str:
+    """Escreve um tempo: "0,35 s", "12,4 s" ou "2 min 05 s"."""
+    if segundos < 0.01:
+        return "menos de 0,01 s"
+    if segundos < 10:
+        return f"{segundos:.2f} s".replace(".", ",")
+    if segundos < 60:
+        return f"{segundos:.1f} s".replace(".", ",")
+    minutos, resto = divmod(round(segundos), 60)
+    return f"{minutos} min {resto:02d} s"
+
+
 def formatar_media_e_desvio(nota: dict) -> str:
     """Escreve a nota da validação como 0,912 ± 0,031."""
     return f"{formatar_numero(nota['media'])} ± {formatar_numero(nota['desvio'])}"

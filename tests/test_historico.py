@@ -562,3 +562,12 @@ def test_so_o_scikit_learn_avisa_de_mudanca_pequena():
     assert versoes.comparar_versoes(antes, agora) == [
         "scikit-learn 1.10.0 (agora 1.10.1)"
     ]
+
+
+def test_tempo_de_treino_e_guardado_e_antigo_mostra_nao_guardado():
+    historico.salvar_experimento(EXPERIMENTO)
+    historico.salvar_experimento(EXPERIMENTO | {"segundos_treino": 1.234})
+    novo, antigo = historico.listar_experimentos()
+    mostrar = pagina_historico.montar_configuracao
+    assert mostrar(novo)["Tempo de treino"] == "1,23 s"
+    assert mostrar(antigo)["Tempo de treino"] == "não guardado"

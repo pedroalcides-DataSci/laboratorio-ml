@@ -261,6 +261,7 @@ def _treinar_e_salvar(
             "notas_teste": resultado["notas_teste"],
             "notas_referencia": resultado["notas_referencia"],
             "validacao": resultado.get("validacao", {}),
+            "segundos_treino": resultado["segundos_treino"],
         }
     )
     st.session_state["resultado"] = resultado
@@ -372,6 +373,10 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
             "dados e foi testado nas linhas mais recentes."
         )
     _mostrar_notas(resultado)
+    st.caption(
+        f"O treino levou {formato.formatar_duracao(resultado['segundos_treino'])} "
+        "neste computador (em outro, o tempo pode ser diferente)."
+    )
     _mostrar_validacao(resultado)
 
     esquerda, direita = st.columns(2)

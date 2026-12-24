@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from laboratorio_ml.tela import formato
 
@@ -94,3 +95,16 @@ def test_tabela_com_casas_iguais_tambem_poe_milhar_so_com_casas():
     pronta = formato.formatar_tabela_com_casas_iguais(tabela)
     assert pronta["renda"].tolist() == ["6.135,29", "250.000,00"]
     assert pronta["codigo"].tolist() == ["10234", "10235"]
+
+
+@pytest.mark.parametrize(
+    ("segundos", "texto"),
+    [
+        (0.001, "menos de 0,01 s"),
+        (0.354, "0,35 s"),
+        (12.44, "12,4 s"),
+        (125.2, "2 min 05 s"),
+    ],
+)
+def test_formatar_duracao(segundos, texto):
+    assert formato.formatar_duracao(segundos) == texto

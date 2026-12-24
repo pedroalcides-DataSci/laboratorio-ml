@@ -49,7 +49,12 @@ def buscar(tabela, divisao):
     }
     fixos = {"minimo_por_folha": 1}
     faixas = {"profundidade_maxima": [2, 4, 8]}
-    return busca.executar_busca(tabela, escolhas, fixos, faixas, "R²")["tentativas"]
+    tentativas = busca.executar_busca(tabela, escolhas, fixos, faixas, "R²")[
+        "tentativas"
+    ]
+    for tentativa in tentativas:
+        del tentativa["segundos_treino"]  # o relogio nunca repete o mesmo tempo
+    return tentativas
 
 
 @pytest.mark.parametrize(

@@ -22,6 +22,7 @@ from laboratorio_ml.motor.treino import (
     criar_fluxo,
     dividir_treino_teste,
     divisao_no_tempo,
+    medir_o_treino,
     preparar_dados,
     traduzir_avisos,
     validar_classes,
@@ -121,9 +122,10 @@ def _testar_combinacao(
         escolhas["semente"],
         escolhas["preparacao"],
     )
-    fluxo.fit(entradas_treino, real_treino)
+    segundos = medir_o_treino(fluxo, entradas_treino, real_treino)
     return {
         "parametros": parametros,
+        "segundos_treino": segundos,
         "notas_treino": calcular_notas(
             tipo, real_treino, fluxo.predict(entradas_treino)
         ),

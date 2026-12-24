@@ -129,6 +129,7 @@ def buscar_e_salvar(
                 "notas_teste": tentativa["notas_teste"],
                 "notas_referencia": tentativa["notas_referencia"],
                 "validacao": tentativa["validacao"],
+                "segundos_treino": tentativa["segundos_treino"],
                 "grupo_busca": grupo,
             }
         )

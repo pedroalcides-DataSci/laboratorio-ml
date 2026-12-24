@@ -49,6 +49,8 @@ COLUNAS_NOVAS: dict[str, str] = {
     "divisao": "TEXT NOT NULL DEFAULT '{}'",
     # Versões do app e das bibliotecas no dia do treino (vazio = não guardado).
     "versoes": "TEXT NOT NULL DEFAULT '{}'",
+    # Quanto tempo o ajuste do modelo levou (0 = não guardado).
+    "segundos_treino": "REAL NOT NULL DEFAULT 0",
 }
 
 TAMANHO_MAXIMO_DO_NOME = 60
@@ -319,7 +321,14 @@ def _chave_de_duplicata(linha: dict) -> tuple:
 
 # O formato que cada coluna JSON precisa ter depois de aberta (as outras são dicionários).
 FORMATO_JSON = {"colunas": list, "etiquetas": list}
-COLUNAS_NUMERICAS = ["linhas", "tamanho_teste", "semente", "grupo_busca", "favorito"]
+COLUNAS_NUMERICAS = [
+    "linhas",
+    "tamanho_teste",
+    "semente",
+    "grupo_busca",
+    "favorito",
+    "segundos_treino",
+]
 
 
 def _eh_numero(valor: object) -> bool:

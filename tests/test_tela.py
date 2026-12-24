@@ -1898,3 +1898,10 @@ def test_repetir_com_outra_versao_avisa_qual_mudou(tela):
     antigas = original["versoes"] | {"scikit-learn": "0.1.0"}
     nova = abrir_tela_repetindo(original | {"versoes": antigas})
     assert any("scikit-learn 0.1.0 (agora" in a for a in avisos_da_repeticao(nova))
+
+
+def test_treino_e_busca_guardam_o_tempo(tela):
+    tela.button(key="treinar").click().run()
+    assert any("O treino levou" in c.value for c in tela.caption)
+    (salvo,) = historico.listar_experimentos()
+    assert salvo["segundos_treino"] > 0
