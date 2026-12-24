@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from laboratorio_ml.motor import modelos, preparacao, treino
+from laboratorio_ml.motor import modelos, preparacao, reguas, treino
 from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
 from laboratorio_ml.motor.treino import treinar_modelo
 from tests.apoio import exemplo_com_alvo
@@ -855,8 +855,107 @@ def test_avisa_quando_o_modelo_passa_do_chute_mas_nao_do_recente():
     reguas = {"chute_recente": {"linhas": 16, "notas": {"R²": 0.5}}}
     avisar = treino.avisos_das_reguas
     notas = lambda valor: {"R²": valor}
-    (aviso,) = avisar("m", REGRESSAO, notas(0.4), notas(-1.0), reguas)
+    (aviso,) = avisar("m", {}, REGRESSAO, notas(0.4), notas(-1.0), reguas)
     assert "chute recente" in aviso and "16 linhas" in aviso
-    assert avisar("m", REGRESSAO, notas(0.9), notas(-1.0), reguas) == []
+    assert avisar("m", {}, REGRESSAO, notas(0.9), notas(-1.0), reguas) == []
     # Quem não passa do chute comum já recebe o outro aviso.
-    assert avisar("m", REGRESSAO, notas(-1.0), notas(-1.0), reguas) == []
+    assert avisar("m", {}, REGRESSAO, notas(-1.0), notas(-1.0), reguas) == []
+
+
+def test_arvore_pequena_tem_no_maximo_3_perguntas_e_a_regra_concorda_com_ela():
+    for exemplo, tipo in [
+        ("Calote no crédito (pedidos de empréstimo)", CLASSIFICACAO),
+        ("Preço de imóveis (anúncios de venda)", REGRESSAO),
+    ]:
+        tabela = exemplo_com_alvo(exemplo)
+        colunas = [c for c in tabela.columns if c != "alvo"]
+        entradas, saidas, classes, _ = treino.preparar_dados(
+            tabela, "alvo", colunas, tipo
+        )
+        fluxo = treino.criar_fluxo(
+            entradas,
+            modelos.ARVORE_DECISAO,
+            tipo,
+            reguas.PARAMETROS_DA_ARVORE_PEQUENA,
+            0,
+            preparacao.PADRAO_ANTIGO,
+        ).fit(entradas, saidas)
+        regra = reguas.extrair_regra(fluxo, classes)
+        previsto = fluxo.predict(entradas)
+        medianas = entradas.median(numeric_only=True)
+        for posicao, (_, linha) in enumerate(entradas.iterrows()):
+            esperado = classes[previsto[posicao]] if classes else previsto[posicao]
+            assert seguir_a_regra(regra, linha, medianas) == pytest.approx(esperado)
+        assert contar_perguntas(regra) <= 3
+
+
+def seguir_a_regra(no, linha, medianas):
+    """Responde as perguntas da regra para uma linha (vazio vira a mediana)."""
+    while "resposta" not in no:
+        valor = linha[no["coluna"]]
+        if no["tipo"] == "ate":
+            if pd.isna(valor):
+                valor = medianas[no["coluna"]]
+            sim = valor <= no["valor"]
+        else:
+            sim = valor == no["valor"]
+        no = no["sim" if sim else "nao"]
+    return no["resposta"]
+
+
+def contar_perguntas(no):
+    if "resposta" in no:
+        return 0
+    return 1 + contar_perguntas(no["sim"]) + contar_perguntas(no["nao"])
+
+
+def test_regra_escrita_em_portugues():
+    regra = {
+        "coluna": "área",
+        "tipo": "ate",
+        "valor": 72.5,
+        "sim": {"resposta": 180.25},
+        "nao": {
+            "coluna": "bairro",
+            "tipo": "igual",
+            "valor": "Centro",
+            "sim": {"resposta": 950.0},
+            "nao": {"resposta": 400.0},
+        },
+    }
+    assert reguas.escrever_regra(regra) == [
+        "área até 72,5?",
+        "  sim → responde 180,2",
+        "  não → bairro é Centro?",
+        "        sim → responde 950,0",
+        "        não → responde 400,0",
+    ]
+    assert "nenhuma pergunta" in reguas.escrever_regra({"resposta": "não"})[0]
+
+
+def test_mudar_o_teste_nao_muda_nenhuma_regua():
+    tabela = tabela_que_sobe()
+    outra = tabela.copy()
+    outra.loc[80:, "alvo"] = -500.0
+    antes = treinar_pelo_tempo(tabela)["reguas"]
+    depois = treinar_pelo_tempo(outra)["reguas"]
+    assert depois["arvore"]["regra"] == antes["arvore"]["regra"]
+    assert depois["chute"] == antes["chute"]
+
+
+def test_avisa_quando_o_modelo_nao_passa_da_arvore_pequena():
+    reguas_dadas = {"arvore": {"notas": {"R²": 0.8}}}
+    nota = lambda valor: {"R²": valor}
+
+    def avisar(modelo, parametros, valor):
+        return treino.avisos_das_reguas(
+            modelo, parametros, REGRESSAO, nota(valor), nota(0.0), reguas_dadas
+        )
+
+    (igual,) = avisar(modelos.XGBOOST, {}, 0.805)
+    (pior,) = avisar(modelos.XGBOOST, {}, 0.5)
+    assert "quase igual" in igual and "pior" in pior
+    assert avisar(modelos.XGBOOST, {}, 0.9) == []
+    rasa = {"profundidade_maxima": 2}
+    assert avisar(modelos.ARVORE_DECISAO, rasa, 0.8) == []
+    assert avisar(modelos.ARVORE_DECISAO, {"profundidade_maxima": 0}, 0.8)

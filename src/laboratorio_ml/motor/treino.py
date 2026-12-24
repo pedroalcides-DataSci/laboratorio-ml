@@ -27,13 +27,25 @@ from sklearn.pipeline import Pipeline
 
 from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
 from laboratorio_ml.motor.modelos import (
+    ARVORE_DECISAO,
     RANDOM_FOREST,
     REFERENCIA,
     criar_modelo,
     validar_parametros,
 )
-from laboratorio_ml.motor.preparacao import PADRAO_NOVO, criar_preparacao, eh_numerica
-from laboratorio_ml.motor.reguas import resposta_do_chute, resposta_recente
+from laboratorio_ml.motor.preparacao import (
+    PADRAO_ANTIGO,
+    PADRAO_NOVO,
+    criar_preparacao,
+    eh_numerica,
+)
+from laboratorio_ml.motor.reguas import (
+    PARAMETROS_DA_ARVORE_PEQUENA,
+    escrever_regra,
+    extrair_regra,
+    resposta_do_chute,
+    resposta_recente,
+)
 
 MEDIA_MACRO = {"average": "macro", "zero_division": 0}
 
@@ -499,6 +511,32 @@ def _calcular_chute_recente(real_treino, real_teste) -> dict:
     }
 
 
+def _calcular_arvore_pequena(
+    divisao: tuple, classes: list[str], tipo_problema: str
+) -> dict:
+    """Treina a árvore de até 3 perguntas e devolve a regra e as notas no teste.
+
+    A preparação é sempre a mesma, sem mudar a escala: assim a régua não depende das
+    suas escolhas e as perguntas saem nas unidades do arquivo.
+    """
+    entradas_treino, entradas_teste, real_treino, real_teste = divisao
+    fluxo = criar_fluxo(
+        entradas_treino,
+        ARVORE_DECISAO,
+        tipo_problema,
+        PARAMETROS_DA_ARVORE_PEQUENA,
+        0,
+        PADRAO_ANTIGO,
+    )
+    fluxo.fit(entradas_treino, real_treino)
+    return {
+        "notas": calcular_notas(
+            tipo_problema, real_teste, fluxo.predict(entradas_teste)
+        ),
+        "regra": escrever_regra(extrair_regra(fluxo, classes)),
+    }
+
+
 def calcular_reguas(
     divisao: tuple, classes: list[str], tipo_problema: str, no_tempo: bool
 ) -> dict:
@@ -510,6 +548,7 @@ def calcular_reguas(
     reguas = {"chute": {"resposta": resposta_do_chute(real_treino, classes)}}
     if no_tempo and tipo_problema == REGRESSAO:
         reguas["chute_recente"] = _calcular_chute_recente(real_treino, real_teste)
+    reguas["arvore"] = _calcular_arvore_pequena(divisao, classes, tipo_problema)
     return reguas
 
 
@@ -584,8 +623,16 @@ def medir_o_treino(fluxo, entradas_treino: pd.DataFrame, real_treino) -> float:
     return time.perf_counter() - inicio
 
 
+def _eh_arvore_tao_pequena(modelo: str, parametros: dict) -> bool:
+    """Diz se o modelo treinado é, ele mesmo, uma árvore do tamanho da régua."""
+    maxima = PARAMETROS_DA_ARVORE_PEQUENA["profundidade_maxima"]
+    profundidade = parametros.get("profundidade_maxima", 0)
+    return modelo == ARVORE_DECISAO and 0 < profundidade <= maxima
+
+
 def avisos_das_reguas(
     modelo: str,
+    parametros: dict,
     tipo_problema: str,
     notas_teste: dict[str, float],
     notas_referencia: dict[str, float],
@@ -609,6 +656,18 @@ def avisos_das_reguas(
             f"({_numero_em_texto(recente['notas'][nome])}). Os valores podem estar "
             "mudando com o tempo, e o modelo não está acompanhando."
         )
+    arvore = reguas.get("arvore")
+    if arvore and not _eh_arvore_tao_pequena(modelo, parametros):
+        dela = arvore["notas"][nome]
+        if teste <= dela + MARGEM_DE_EMPATE_COM_O_CHUTE:
+            comparacao = "é igual ou quase igual à"
+            if teste < dela - MARGEM_DE_EMPATE_COM_O_CHUTE:
+                comparacao = "é pior que a"
+            avisos.append(
+                f"Talvez o modelo não valha a complicação: a nota {nome} dele no "
+                f"teste ({_numero_em_texto(teste)}) {comparacao} de uma árvore de "
+                f"no máximo 3 perguntas ({_numero_em_texto(dela)})."
+            )
     return avisos
 
 
@@ -697,7 +756,7 @@ def treinar_modelo(
             modelo, tipo_problema, notas_treino, notas_teste, notas_referencia
         )
         + avisos_das_reguas(
-            modelo, tipo_problema, notas_teste, notas_referencia, reguas
+            modelo, parametros, tipo_problema, notas_teste, notas_referencia, reguas
         ),
     }
     if tipo_problema == CLASSIFICACAO:

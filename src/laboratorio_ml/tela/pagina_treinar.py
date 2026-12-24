@@ -25,6 +25,7 @@ from laboratorio_ml.tela import (
     escolha_dados,
     formato,
     graficos,
+    reguas_na_tela,
     repeticao,
 )
 
@@ -325,6 +326,16 @@ def _mostrar_notas(resultado: dict) -> None:
         st.caption(frase)
 
 
+def _mostrar_as_reguas(resultado: dict) -> None:
+    """Compara o modelo com as réguas. No próprio chute, a linha dele já é a resposta."""
+    eh_o_chute = resultado["notas_teste"] == resultado["notas_referencia"]
+    reguas_na_tela.mostrar_reguas(
+        resultado["reguas"],
+        resultado["notas_referencia"],
+        None if eh_o_chute else resultado["notas_teste"],
+    )
+
+
 def _mostrar_validacao(resultado: dict) -> None:
     """Mostra a média e o desvio das notas da validação cruzada, se ela foi feita."""
     if "validacao" not in resultado:
@@ -395,6 +406,7 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
         "neste computador (em outro, o tempo pode ser diferente)."
     )
     _mostrar_validacao(resultado)
+    _mostrar_as_reguas(resultado)
 
     esquerda, direita = st.columns(2)
     with esquerda:

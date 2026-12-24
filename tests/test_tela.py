@@ -20,6 +20,7 @@ from laboratorio_ml.motor import (
     preparacao,
     treino,
 )
+from laboratorio_ml.motor.reguas import escrever_resposta
 from laboratorio_ml.tela import (
     exportacao,
     formato,
@@ -1086,7 +1087,6 @@ def test_legendas_da_comparacao_nao_dizem_a_cor_da_linha_nem_do_destaque():
 
 
 def test_pluralizar_usa_o_singular_so_para_um():
-    from laboratorio_ml.tela import formato
 
     assert formato.pluralizar(1, "experimento", "experimentos") == "1 experimento"
     assert formato.pluralizar(0, "experimento", "experimentos") == "0 experimentos"
@@ -1929,7 +1929,7 @@ def test_tela_e_historico_mostram_o_que_o_chute_respondeu(tela):
     (salvo,) = historico.listar_experimentos()
     resposta = salvo["reguas"]["chute"]["resposta"]
     mostrado = pagina_historico.montar_configuracao(salvo)["Resposta do chute"]
-    assert mostrado == formato.formatar_resposta(resposta)
+    assert mostrado == escrever_resposta(resposta)
 
 
 def test_pelo_tempo_a_tela_e_o_historico_mostram_o_chute_recente(tela_csv):
@@ -1942,3 +1942,19 @@ def test_pelo_tempo_a_tela_e_o_historico_mostram_o_chute_recente(tela_csv):
     assert any("há também o chute recente" in c.value for c in tela_csv.caption)
     (salvo,) = historico.listar_experimentos()
     assert "Chute recente" in pagina_historico.montar_configuracao(salvo)
+
+
+def test_treino_mostra_a_tabela_de_reguas_e_as_perguntas(tela):
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    (tabela,) = [t.value for t in tela.table]
+    assert list(tabela.index) == [
+        "Chute",
+        "Árvore pequena (até 3 perguntas)",
+        "Seu modelo",
+    ]
+    (salvo,) = historico.listar_experimentos()
+    assert salvo["reguas"]["arvore"]["regra"]
+    pagina = abrir_pagina_historico()
+    assert not pagina.exception
+    assert any("até" in t.value or "?" in t.value for t in pagina.text)

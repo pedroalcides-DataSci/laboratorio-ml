@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from laboratorio_ml.motor.reguas import escrever_resposta
 from laboratorio_ml.tela import formato
 
 
@@ -115,4 +116,4 @@ def test_formatar_duracao(segundos, texto):
     [("não", '"não"'), (1234567.84, "1.234.567,8"), (25.3456, "25,35"), (0.5, "0,5")],
 )
 def test_formatar_resposta_de_uma_regua(resposta, texto):
-    assert formato.formatar_resposta(resposta) == texto
+    assert escrever_resposta(resposta) == texto

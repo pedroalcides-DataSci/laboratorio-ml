@@ -4,7 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from laboratorio_ml.motor import busca, historico, modelos
-from laboratorio_ml.tela import controles, formato, graficos, repeticao
+from laboratorio_ml.tela import controles, formato, graficos, reguas_na_tela, repeticao
 
 # Número da tentativa que acabou de preencher os controles (para avisar junto ao botão).
 CHAVE_MELHOR_APLICADA = "melhor_combinacao_aplicada"
@@ -236,6 +236,12 @@ def mostrar_resultado(resultado: dict) -> None:
         "A nota de validação da melhor combinação é um pouco otimista: ela foi a "
         "melhor entre várias, então parte da sorte entra na conta. A nota justa é a "
         "do teste, que não participou da escolha."
+    )
+    reguas_na_tela.mostrar_reguas(
+        resultado["reguas"],
+        melhor["notas_referencia"],
+        melhor["notas_teste"],
+        "Melhor combinação",
     )
     nome = st.text_input(
         "Nome do melhor modelo (opcional)",

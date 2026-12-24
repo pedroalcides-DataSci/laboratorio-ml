@@ -3,6 +3,8 @@
 import pandas as pd
 import streamlit as st
 
+from laboratorio_ml.motor.reguas import escrever_resposta
+
 SEM_VALOR = "—"
 ALGARISMOS_TABELA_LIVRE = 10
 
@@ -65,25 +67,12 @@ def formatar_duracao(segundos: float) -> str:
     return f"{minutos} min {resto:02d} s"
 
 
-def formatar_resposta(resposta: object) -> str:
-    """Escreve o que uma régua respondeu: "não" (com aspas) ou um número como 250,3."""
-    if not isinstance(resposta, int | float):
-        return f'"{resposta}"'
-    if abs(resposta) >= 100:
-        texto = f"{resposta:,.1f}"
-    elif abs(resposta) >= 1:
-        texto = f"{resposta:.2f}"
-    else:
-        texto = f"{resposta:.4g}"
-    return texto.translate(str.maketrans(",.", ".,"))
-
-
 def descrever_resposta_do_chute(reguas: dict) -> str | None:
     """A resposta do chute já escrita, ou None se ela não foi guardada."""
     chute = reguas.get("chute")
     if not isinstance(chute, dict) or "resposta" not in chute:
         return None
-    return formatar_resposta(chute["resposta"])
+    return escrever_resposta(chute["resposta"])
 
 
 def escrever_notas(notas: dict[str, float]) -> str:
@@ -99,8 +88,8 @@ def descrever_chute_recente(reguas: dict) -> str | None:
     return (
         "Como os dados foram separados pelo tempo, há também o chute recente: a média "
         f"só das {recente['linhas']} linhas de treino mais recentes "
-        f"({formatar_resposta(recente['resposta'])}). No teste, ele tirou "
-        f"{escrever_notas(recente['notas'])}."
+        f"({escrever_resposta(recente['resposta'])}). As notas dele estão na tabela de "
+        "réguas, mais abaixo."
     )
 
 

@@ -17,11 +17,13 @@ from laboratorio_ml.motor import (
     treino,
     versoes,
 )
+from laboratorio_ml.motor.reguas import escrever_resposta
 from laboratorio_ml.tela import (
     exportacao,
     formato,
     graficos,
     navegacao,
+    reguas_na_tela,
     repeticao,
 )
 
@@ -241,6 +243,21 @@ def montar_csv(experimentos: list[dict]) -> bytes:
     tabela["Parte usada no teste"] = [e["tamanho_teste"] for e in experimentos]
     tabela["Semente"] = [e["semente"] for e in experimentos]
     tabela["Linhas usadas"] = [e["linhas"] for e in experimentos]
+    tabela["Resposta do chute"] = [
+        formato.descrever_resposta_do_chute(e.get("reguas") or {}) for e in experimentos
+    ]
+    for regua, rotulo in [
+        ("chute_recente", "chute recente"),
+        ("arvore", "árvore pequena"),
+    ]:
+        notas = [
+            (e.get("reguas") or {}).get(regua, {}).get("notas", {})
+            for e in experimentos
+        ]
+        for nome in dict.fromkeys(nome for uma in notas for nome in uma):
+            tabela[f"{nome} ({rotulo})"] = [
+                round(uma[nome], 3) if nome in uma else None for uma in notas
+            ]
     tabela["Segundos de treino"] = [
         round(e["segundos_treino"], 4) if e.get("segundos_treino") else None
         for e in experimentos
@@ -255,7 +272,7 @@ def _montar_chute_recente(reguas: dict) -> dict[str, str]:
         recente
     ):
         return {}
-    resposta = formato.formatar_resposta(recente["resposta"])
+    resposta = escrever_resposta(recente["resposta"])
     return {
         "Chute recente": f"{resposta} (média de {recente['linhas']} linhas)",
         "Chute recente (notas no teste)": formato.escrever_notas(recente["notas"]),
@@ -290,6 +307,12 @@ def montar_configuracao(experimento: dict) -> dict[str, str]:
     resposta = formato.descrever_resposta_do_chute(experimento.get("reguas") or {})
     configuracao["Resposta do chute"] = resposta or NAO_GUARDADO
     configuracao.update(_montar_chute_recente(experimento.get("reguas") or {}))
+    arvore = (experimento.get("reguas") or {}).get("arvore")
+    configuracao["Árvore pequena (notas no teste)"] = (
+        formato.escrever_notas(arvore["notas"])
+        if isinstance(arvore, dict) and arvore.get("notas")
+        else NAO_GUARDADO
+    )
     segundos = experimento.get("segundos_treino")
     configuracao["Tempo de treino"] = (
         formato.formatar_duracao(segundos) if segundos else NAO_GUARDADO
@@ -319,6 +342,7 @@ def _mostrar_detalhes(experimento: dict) -> None:
     )
     st.markdown("**Colunas usadas**")
     st.text(", ".join(experimento["colunas"]))
+    reguas_na_tela.mostrar_perguntas_da_arvore(experimento.get("reguas") or {})
 
 
 def _mostrar_graficos_guardados(experimento: dict) -> None:
