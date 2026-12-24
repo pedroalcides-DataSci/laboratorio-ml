@@ -3,12 +3,14 @@
 import functools
 import math
 import unicodedata
+from decimal import Decimal
 
 import altair as alt
 import pandas as pd
 import streamlit as st
 
 MAXIMO_COLUNAS_NO_GRAFICO = 15
+CASAS_MAXIMAS_DO_EIXO = 6  # um parâmetro com mais casas que isso não cabe no eixo
 # Na comparação, só escreve a nota dentro da barra se ela tiver ao menos essa fração
 # da maior (barras muito curtas não comportam o número).
 FRACAO_MINIMA_DA_BARRA_COM_VALOR = 0.15
@@ -453,6 +455,18 @@ def _valores_dentro_das_barras(
     )
 
 
+def _formato_dos_valores(valores: list) -> str:
+    """Formato do eixo com as casas que os valores testados precisam: ".2~f" para 0,01.
+
+    Sem isso o eixo arredonda (0,01 vira 0,0). O "~" tira os zeros que sobram (1,0 vira 1).
+    """
+    casas = max(
+        (max(0, -Decimal(str(valor)).as_tuple().exponent) for valor in valores),
+        default=0,
+    )
+    return f".{min(casas, CASAS_MAXIMAS_DO_EIXO)}~f"
+
+
 @_no_formato_brasileiro
 def criar_grafico_busca(
     tentativas: pd.DataFrame,
@@ -476,7 +490,12 @@ def criar_grafico_busca(
     # e deixa uma folga nas pontas, para os pontos não ficarem colados na borda.
     # Textos são categorias: todos os nomes têm de aparecer.
     if numerico:
-        eixo_x = alt.Axis(labelAngle=0, labelLimit=120, values=ordem)
+        eixo_x = alt.Axis(
+            labelAngle=0,
+            labelLimit=120,
+            values=ordem,
+            format=_formato_dos_valores(ordem),
+        )
         escala_x = alt.Scale(nice=False, padding=12)
     else:
         eixo_x = _eixo_com_todos_os_nomes(labelAngle=0, labelLimit=120)

@@ -135,6 +135,23 @@ def test_busca_com_numeros_marca_no_eixo_so_os_valores_testados():
     assert eixo_x["scale"]["padding"] > 0
 
 
+@pytest.mark.parametrize(
+    ("valores", "formato"),
+    [
+        ([0.01, 0.34, 0.67, 1.0], ".2~f"),  # taxa de aprendizado: 0,01 não vira 0,0
+        ([0.5, 1.0, 1.5], ".1~f"),
+        ([10, 50, 100], ".0~f"),
+        ([0.123456789, 0.5], ".6~f"),  # no máximo 6 casas
+    ],
+)
+def test_busca_com_decimais_escreve_no_eixo_as_casas_dos_valores_testados(
+    valores, formato
+):
+    # Sem formato, o eixo mostrava 0,0 / 0,3 / 0,7 para 0,01 / 0,34 / 0,67.
+    eixo_x = _eixo_x_da_busca(valores)
+    assert eixo_x["axis"]["format"] == formato
+
+
 def test_busca_com_textos_nao_forca_marcas_no_eixo():
     eixo_x = _eixo_x_da_busca(["igual", "distancia", "igual"])
     assert "values" not in eixo_x["axis"]
