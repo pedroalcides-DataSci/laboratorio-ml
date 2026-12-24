@@ -5,7 +5,7 @@ from contextlib import closing
 import pytest
 
 from laboratorio_ml import config
-from laboratorio_ml.motor import historico, preparacao
+from laboratorio_ml.motor import historico, preparacao, versoes
 from laboratorio_ml.motor.dados import ErroLaboratorio
 from laboratorio_ml.tela import pagina_historico
 
@@ -121,7 +121,9 @@ def test_banco_antigo_ganha_colunas_novas_sem_perder_experimentos(monkeypatch):
         )
 
     monkeypatch.setattr(
-        historico, "COLUNAS_NOVAS", {"extra": "TEXT NOT NULL DEFAULT 'padrao'"}
+        historico,
+        "COLUNAS_NOVAS",
+        historico.COLUNAS_NOVAS | {"extra": "TEXT NOT NULL DEFAULT 'padrao'"},
     )
     (antigo,) = historico.listar_experimentos()
     assert antigo["dados"] == "vendas.csv"
@@ -539,3 +541,24 @@ def test_configuracao_e_csv_dizem_como_treino_e_teste_foram_separados():
     csv = pagina_historico.montar_csv(guardados).decode("utf-8-sig")
     assert "Separação treino/teste" in csv
     assert "Pelo tempo (coluna data)" in csv
+
+
+def test_salvar_guarda_as_versoes_do_dia():
+    historico.salvar_experimento(EXPERIMENTO)
+    (salvo,) = historico.listar_experimentos()
+    assert set(salvo["versoes"]) == set(versoes.NOMES)
+
+
+def test_experimento_antigo_sem_versoes_mostra_nao_guardado():
+    historico.salvar_experimento(EXPERIMENTO | {"versoes": {}})
+    (salvo,) = historico.listar_experimentos()
+    configuracao = pagina_historico.montar_configuracao(salvo)
+    assert configuracao["Versão: scikit-learn"] == "não guardado"
+
+
+def test_so_o_scikit_learn_avisa_de_mudanca_pequena():
+    antes = {"scikit-learn": "1.10.0", "pandas": "3.1.0"}
+    agora = {"scikit-learn": "1.10.1", "pandas": "3.1.9", "numpy": "2.0.0"}
+    assert versoes.comparar_versoes(antes, agora) == [
+        "scikit-learn 1.10.0 (agora 1.10.1)"
+    ]

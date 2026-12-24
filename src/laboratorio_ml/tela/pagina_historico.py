@@ -14,6 +14,7 @@ from laboratorio_ml.motor import (
     modelos_salvos,
     preparacao,
     treino,
+    versoes,
 )
 from laboratorio_ml.tela import (
     exportacao,
@@ -28,6 +29,7 @@ COR_DESTAQUE_CLARO = "rgba(156, 79, 11, 0.24)"
 COR_DESTAQUE_ESCURO = "rgba(227, 155, 59, 0.24)"
 
 ORIGEM_TESTE = "Teste"
+NAO_GUARDADO = "não guardado"
 ORIGEM_VALIDACAO = "Validação cruzada"
 # Sem dizer a cor das marcas: no tema escuro a linha de variação é clara.
 LEGENDA_DA_COMPARACAO = (
@@ -266,6 +268,9 @@ def montar_configuracao(experimento: dict) -> dict[str, str]:
     )
     configuracao["Semente"] = experimento["semente"]
     configuracao["Linhas usadas"] = experimento["linhas"]
+    guardadas = experimento.get("versoes") or {}
+    for nome in versoes.NOMES:
+        configuracao[f"Versão: {nome}"] = guardadas.get(nome, NAO_GUARDADO)
     # Uma linha por nota: texto único e longo ficava cortado e escondia o R².
     for nome, nota in experimento["validacao"].get("notas_modelo", {}).items():
         configuracao[f"{ORIGEM_VALIDACAO} ({nome})"] = formato.formatar_media_e_desvio(

@@ -6,6 +6,7 @@ from contextlib import closing
 from datetime import datetime
 
 from laboratorio_ml import config
+from laboratorio_ml.motor import versoes
 from laboratorio_ml.motor.dados import ErroLaboratorio
 from laboratorio_ml.motor.preparacao import PADRAO_ANTIGO
 from laboratorio_ml.motor.treino import DIVISAO_PADRAO
@@ -22,6 +23,7 @@ COLUNAS_JSON = [
     "preparacao",
     "etiquetas",
     "divisao",
+    "versoes",
 ]
 
 # Colunas adicionadas depois da primeira versão: nome → definição no SQLite.
@@ -45,6 +47,8 @@ COLUNAS_NOVAS: dict[str, str] = {
     "nome": "TEXT NOT NULL DEFAULT ''",
     # Como treino e teste foram separados: sorteio ou tempo (vazio = sorteio, como antes).
     "divisao": "TEXT NOT NULL DEFAULT '{}'",
+    # Versões do app e das bibliotecas no dia do treino (vazio = não guardado).
+    "versoes": "TEXT NOT NULL DEFAULT '{}'",
 }
 
 TAMANHO_MAXIMO_DO_NOME = 60
@@ -170,6 +174,7 @@ def salvar_experimento(experimento: dict) -> int:
         **experimento,
         "data_hora": datetime.now().isoformat(sep=" ", timespec="seconds"),
     }
+    linha.setdefault("versoes", versoes.versoes_atuais())
     if "nome" in linha:
         linha["nome"] = limpar_nome(linha["nome"])
     for coluna in COLUNAS_JSON:

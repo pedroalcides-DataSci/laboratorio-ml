@@ -1890,3 +1890,11 @@ def test_repetir_parametro_que_nao_cabe_volta_ao_padrao(tela):
     ruim = original["parametros"] | {"numero_arvores": 9999}
     nova = abrir_tela_repetindo(original | {"parametros": ruim})
     assert nova.slider(key="Random Forest_numero_arvores").value == 100
+
+
+def test_repetir_com_outra_versao_avisa_qual_mudou(tela):
+    tela.button(key="treinar").click().run()
+    (original,) = historico.listar_experimentos()
+    antigas = original["versoes"] | {"scikit-learn": "0.1.0"}
+    nova = abrir_tela_repetindo(original | {"versoes": antigas})
+    assert any("scikit-learn 0.1.0 (agora" in a for a in avisos_da_repeticao(nova))

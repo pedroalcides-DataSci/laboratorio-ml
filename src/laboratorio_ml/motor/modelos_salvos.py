@@ -7,7 +7,6 @@ ao ser aberto, por isso o app nunca aceita um arquivo de modelo enviado por algu
 import hashlib
 import os
 import pickle
-import platform
 import warnings
 from functools import partial
 from pathlib import Path
@@ -15,9 +14,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import sklearn
-import xgboost
 
 from laboratorio_ml import config
+from laboratorio_ml.motor import versoes
 from laboratorio_ml.motor.dados import CLASSIFICACAO, ErroLaboratorio
 from laboratorio_ml.motor.preparacao import eh_numerica
 from laboratorio_ml.motor.treino import TEXTO_VAZIO, preparar_colunas
@@ -40,37 +39,11 @@ def _caminho_da_impressao(numero: int) -> Path:
     return _caminho(numero).with_suffix(".sha256")
 
 
-def _versoes_instaladas() -> dict[str, str]:
-    return {
-        "scikit-learn": sklearn.__version__,
-        "xgboost": xgboost.__version__,
-        "pandas": pd.__version__,
-        "numpy": np.__version__,
-        "python": platform.python_version(),
-    }
-
-
 def _versoes_diferentes(pacote: dict) -> list[str]:
-    """Lista as bibliotecas que mudaram desde que o modelo foi salvo.
-
-    No scikit-learn qualquer mudança conta; nas outras, só a versão maior ou menor
-    (1.2 para 1.3), senão toda atualização pequena daria aviso.
-    """
+    """Lista as bibliotecas que mudaram desde que o modelo foi salvo."""
     # Modelos antigos só têm "versao_sklearn".
     antes = pacote.get("versoes", {}) | {"scikit-learn": pacote.get("versao_sklearn")}
-    diferentes = []
-    for nome, agora in _versoes_instaladas().items():
-        antiga = antes.get(nome)
-        if nome != "scikit-learn":
-            if antiga is None:
-                continue  # modelo salvo antes de guardarmos esta versão
-            antiga_curta = antiga.split(".")[:2]
-            if antiga_curta == agora.split(".")[:2]:
-                continue
-        elif antiga == agora:
-            continue
-        diferentes.append(f"{nome} {antiga} (agora {agora})")
-    return diferentes
+    return versoes.comparar_versoes(antes, versoes.versoes_das_bibliotecas())
 
 
 def criar_pacote(
@@ -89,7 +62,7 @@ def criar_pacote(
         "modelo": escolhas["modelo"],
         "dados": nome_dados,
         "versao_sklearn": sklearn.__version__,
-        "versoes": _versoes_instaladas(),
+        "versoes": versoes.versoes_das_bibliotecas(),
     }
 
 

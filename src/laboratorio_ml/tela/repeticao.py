@@ -4,7 +4,14 @@ import pandas as pd
 import streamlit as st
 
 from laboratorio_ml import config
-from laboratorio_ml.motor import dados, exemplos, modelos, preparacao, treino
+from laboratorio_ml.motor import (
+    dados,
+    exemplos,
+    modelos,
+    preparacao,
+    treino,
+    versoes,
+)
 from laboratorio_ml.tela.controles import MODO_UM_TREINO, ROTULOS_DA_SEPARACAO
 from laboratorio_ml.tela.formato import formatar_valor_de_configuracao
 
@@ -164,6 +171,20 @@ def _preencher_preparacao(experimento: dict) -> list[str]:
     return avisos
 
 
+def _avisar_versoes(experimento: dict) -> list[str]:
+    """Avisa se o app ou as bibliotecas mudaram desde o experimento."""
+    mudancas = versoes.comparar_versoes(
+        experimento.get("versoes") or {}, versoes.versoes_atuais()
+    )
+    if not mudancas:
+        return []
+    aviso = (
+        f"As versões mudaram desde este experimento: {', '.join(mudancas)}. "
+        "As notas podem não bater."
+    )
+    return [aviso]
+
+
 def preencher_controles_fixos(experimento: dict) -> list[str]:
     """Preenche os controles que não dependem dos dados: modelo, parâmetros e sorteio.
 
@@ -184,6 +205,7 @@ def preencher_controles_fixos(experimento: dict) -> list[str]:
         _preencher_parametros(experimento)
         + _preencher_sorteio_e_validacao(experimento)
         + _preencher_preparacao(experimento)
+        + _avisar_versoes(experimento)
     )
 
 
