@@ -13,6 +13,7 @@ from laboratorio_ml.motor import (
     modelos,
     modelos_salvos,
     preparacao,
+    treino,
 )
 from laboratorio_ml.tela import (
     exportacao,
@@ -439,21 +440,27 @@ def avisar_diferencas_de_base(experimentos: list[dict]) -> list[str]:
 def avisar_validacoes_diferentes(experimentos: list[dict]) -> str | None:
     """Avisa se as validações cruzadas foram feitas de jeitos diferentes.
 
-    As tentativas da busca usam 3 dobras só nos dados de treino; a validação normal usa
-    5 dobras nos dados todos. As notas não são diretamente comparáveis.
+    As tentativas da busca usam 3 partes só dos dados de treino, a validação normal usa
+    5 dos dados todos, e pelo tempo as partes seguem a ordem em vez do sorteio. As notas
+    não são diretamente comparáveis.
     """
-    jeitos = {
-        (e["validacao"].get("dobras"), bool(e.get("grupo_busca")))
-        for e in experimentos
-        if e["validacao"]
-    }
-    if len(jeitos) > 1:
-        return (
-            "As validações cruzadas foram feitas de jeitos diferentes (as tentativas "
-            "de uma busca usam só os dados de treino, em 3 dobras). Não compare essas "
-            "notas diretamente."
-        )
-    return None
+    validados = [e for e in experimentos if e["validacao"]]
+    modos = {(e.get("divisao") or {}).get("modo") == treino.TEMPO for e in validados}
+    buscas = {bool(e.get("grupo_busca")) for e in validados}
+    partes = {e["validacao"].get("dobras") for e in validados}
+    motivos = []
+    if len(modos) > 1:
+        motivos.append("umas sortearam as linhas e outras seguiram o tempo")
+    if len(buscas) > 1:
+        motivos.append("as tentativas de uma busca usam só os dados de treino")
+    if len(partes) > 1:
+        motivos.append("o número de partes não é o mesmo")
+    if not motivos:
+        return None
+    return (
+        f"As validações cruzadas foram feitas de jeitos diferentes "
+        f"({'; '.join(motivos)}). Não compare essas notas diretamente."
+    )
 
 
 def encontrar_notas_em_comum(experimentos: list[dict]) -> list[str]:

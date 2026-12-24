@@ -146,3 +146,12 @@ def test_ranking_na_tela_alinha_parametros_e_notas_a_direita():
     configuracao = json.loads(roteiro.dataframe[0].proto.columns)
     for coluna in ("Acurácia (validação)", "Acurácia (teste)"):
         assert configuracao[coluna]["alignment"] == "right"
+
+
+def test_aviso_quando_uma_validacao_sorteou_e_a_outra_seguiu_o_tempo():
+    sorteada = experimento_com_validacao(5) | {"divisao": {"modo": "sorteio"}}
+    no_tempo = experimento_com_validacao(5) | {"divisao": {"modo": "tempo"}}
+    aviso = pagina_historico.avisar_validacoes_diferentes([sorteada, no_tempo])
+    assert "sortearam" in aviso and "tempo" in aviso
+    assert "busca" not in aviso
+    assert pagina_historico.avisar_validacoes_diferentes([no_tempo, no_tempo]) is None
