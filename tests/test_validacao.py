@@ -284,3 +284,23 @@ def test_curva_no_tempo_usa_uma_divisao_so_e_nao_tem_faixa():
     assert curva["Exemplos de treino"].iloc[-1] == 80  # 100 linhas, 20 no teste
     assert (curva["Validação (desvio)"] == 0).all()
     assert {"Treino", "Validação", "Chute"} <= set(curva.columns)
+
+
+def test_validacao_com_knn_grande_demais_para_a_janela_diz_quantas_linhas_ha():
+    parametros = modelos.parametros_padrao(modelos.KNN) | {"vizinhos": 25}
+    with pytest.raises(ErroLaboratorio) as erro:
+        validar_cruzado(
+            tabela_com_tendencia(60),
+            "alvo",
+            ["x"],
+            REGRESSAO,
+            modelos.KNN,
+            parametros,
+            42,
+            1,
+            divisao=NO_TEMPO,
+        )
+    frase = str(erro.value)
+    assert "a janela 1 de 5" in frase and "só 10 linhas" in frase
+    # Sem busca não há treino separado: o total são os dados todos.
+    assert "os dados todos têm 60" in frase

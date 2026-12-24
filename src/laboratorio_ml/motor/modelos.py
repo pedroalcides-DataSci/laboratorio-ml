@@ -234,10 +234,23 @@ def criar_modelo(modelo: str, tipo_problema: str, parametros: dict, semente: int
     )
 
 
-def validar_parametros(modelo: str, parametros: dict, linhas_treino: int) -> None:
-    """Gera ErroLaboratorio se os parâmetros não cabem na quantidade de dados."""
+def validar_parametros(
+    modelo: str,
+    parametros: dict,
+    linhas_treino: int,
+    parte: str = "",
+    total: str = "",
+) -> None:
+    """Gera ErroLaboratorio se os parâmetros não cabem na quantidade de dados.
+
+    Na validação cruzada, "parte" diz qual pedaço está treinando e "total" quanto há
+    ao todo: sem isso, o número de linhas parece ser o do treino inteiro.
+    """
     if modelo == KNN and parametros["vizinhos"] > linhas_treino:
+        situacao = f"o treino só tem {linhas_treino} linhas"
+        if parte:
+            situacao = f"{parte} treina com só {linhas_treino} linhas ({total})"
         raise ErroLaboratorio(
-            f"O KNN pede {parametros['vizinhos']} vizinhos, mas o treino só tem "
-            f"{linhas_treino} linhas. Diminua o número de vizinhos."
+            f"O KNN pede {parametros['vizinhos']} vizinhos, mas {situacao}. "
+            "Diminua o número de vizinhos."
         )

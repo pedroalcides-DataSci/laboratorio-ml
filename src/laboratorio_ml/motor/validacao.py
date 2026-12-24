@@ -49,6 +49,21 @@ def _escolher_dobras(
     return min(maximo, menor_classe)
 
 
+def _frase_de_poucos_exemplos(
+    saidas: np.ndarray, tipo_problema: str, classes: list[str] | None
+) -> str:
+    """Explica por que não há dobras. Na classificação, diz qual classe é a rara."""
+    if tipo_problema != CLASSIFICACAO:
+        return "Poucos exemplos para a validação cruzada."
+    contagem = np.bincount(saidas)
+    rara = int(contagem.argmin())
+    return (
+        f'A classe "{classes[rara]}" tem só {contagem[rara]} exemplo no treino, e a '
+        "validação cruzada precisa de pelo menos 2 de cada classe. Diminua o tamanho "
+        "do teste ou use mais dados."
+    )
+
+
 def _resumir(notas_por_dobra: list[dict[str, float]]) -> dict[str, dict[str, float]]:
     """Calcula a média e o desvio de cada nota entre as dobras."""
     tabela = pd.DataFrame(notas_por_dobra)
@@ -122,19 +137,21 @@ def validar_em_dobras(
     progresso: Callable[[int, int], None] | None = None,
     divisao: dict | None = None,
     classes: list[str] | None = None,
+    nome_do_total: str = "os dados todos têm",
 ) -> dict:
     """Faz a validação cruzada em dados já preparados (a busca usa só o treino).
 
     No tempo, as linhas já vêm em ordem e cada janela testa o trecho seguinte ao treino.
+    "nome_do_total" começa a frase de erro que conta as linhas de "entradas".
     """
     no_tempo = divisao_no_tempo(divisao)
     if no_tempo:
         repeticoes = 1  # sem sorteio, repetir daria o mesmo resultado
     dobras = _escolher_dobras(saidas, tipo_problema, dobras_maximas)
-    if dobras < MINIMO_DOBRAS:
-        raise ErroLaboratorio("Poucos exemplos para a validação cruzada.")
-    if no_tempo and tipo_problema == CLASSIFICACAO and classes is None:
+    if tipo_problema == CLASSIFICACAO and classes is None:
         classes = [str(codigo) for codigo in range(int(saidas.max()) + 1)]
+    if dobras < MINIMO_DOBRAS:
+        raise ErroLaboratorio(_frase_de_poucos_exemplos(saidas, tipo_problema, classes))
     divisor = _criar_divisor(tipo_problema, dobras, repeticoes, semente, no_tempo)
 
     notas_modelo, notas_chute = [], []
@@ -148,7 +165,14 @@ def validar_em_dobras(
             conferir_classes_no_passado(
                 saidas[indices_treino], classes, (posicao + 1, total)
             )
-        validar_parametros(modelo, parametros, len(indices_treino))
+        nome_da_parte = "a janela" if no_tempo else "a dobra"
+        validar_parametros(
+            modelo,
+            parametros,
+            len(indices_treino),
+            parte=f"{nome_da_parte} {posicao + 1} de {total} da validação",
+            total=f"{nome_do_total} {len(saidas)}",
+        )
         notas = {}
         for nome in {modelo, REFERENCIA}:
             fluxo = criar_fluxo(

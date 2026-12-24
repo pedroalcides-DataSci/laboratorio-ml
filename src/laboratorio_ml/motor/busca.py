@@ -111,6 +111,7 @@ def _testar_combinacao(
         DOBRAS_BUSCA,
         divisao=escolhas.get("divisao"),
         classes=classes,
+        nome_do_total="o treino todo tem",
     )
     fluxo = criar_fluxo(
         entradas_treino,

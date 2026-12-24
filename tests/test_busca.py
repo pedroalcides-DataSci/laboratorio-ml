@@ -280,3 +280,69 @@ def test_busca_no_tempo_com_classe_que_falta_so_na_primeira_janela_diz_a_verdade
     assert 'classe "b"' in frase
     assert "janela 1 de 3" in frase
     assert "no passado (o treino) ela não existe" not in frase
+
+
+def escolhas_de_knn_numa_reta(linhas, **mudancas):
+    """Tabela em linha reta e as escolhas de uma busca com KNN."""
+    tabela = pd.DataFrame(
+        {"x": np.arange(linhas, dtype=float), "alvo": np.arange(linhas, dtype=float)}
+    )
+    escolhas = {
+        "alvo": "alvo",
+        "colunas": ["x"],
+        "tipo_problema": REGRESSAO,
+        "modelo": modelos.KNN,
+        "tamanho_teste": 0.2,
+        "semente": 1,
+        "preparacao": None,
+    }
+    return tabela, escolhas | mudancas
+
+
+@pytest.mark.parametrize(
+    ("linhas", "mudancas", "vizinhos", "trechos"),
+    [
+        (
+            100,
+            {"divisao": {"modo": "tempo", "coluna": ""}},
+            25,
+            ["a janela 1 de 3", "só 20 linhas", "o treino todo tem 80"],
+        ),
+        (30, {}, 20, ["a dobra 1 de 3", "só 16 linhas", "o treino todo tem 24"]),
+    ],
+)
+def test_busca_com_knn_grande_demais_para_a_validacao_diz_qual_parte(
+    linhas, mudancas, vizinhos, trechos
+):
+    # O treino inteiro comporta os vizinhos: só um pedaço da validação é pequeno.
+    tabela, escolhas = escolhas_de_knn_numa_reta(linhas, **mudancas)
+    with pytest.raises(ErroLaboratorio) as erro:
+        busca.executar_busca(
+            tabela, escolhas, {"peso": "igual"}, {"vizinhos": [5, vizinhos]}, "MAE"
+        )
+    for trecho in trechos:
+        assert trecho in str(erro.value)
+
+
+def test_busca_com_um_exemplo_de_uma_classe_no_treino_diz_qual_classe():
+    # Com 2 exemplos e teste de 50%, sobra 1 no treino: a validação não tem como dividir.
+    tabela = pd.DataFrame(
+        {"x": np.arange(60.0), "alvo": ["a"] * 29 + ["b"] * 29 + ["c"] * 2}
+    )
+    escolhas = {
+        "alvo": "alvo",
+        "colunas": ["x"],
+        "tipo_problema": CLASSIFICACAO,
+        "modelo": modelos.ARVORE_DECISAO,
+        "tamanho_teste": 0.5,
+        "semente": 42,
+        "preparacao": None,
+    }
+    with pytest.raises(ErroLaboratorio, match='"c" tem só 1 exemplo no treino'):
+        busca.executar_busca(
+            tabela,
+            escolhas,
+            {"minimo_por_folha": 1},
+            {"profundidade_maxima": [1, 2]},
+            "F1",
+        )
