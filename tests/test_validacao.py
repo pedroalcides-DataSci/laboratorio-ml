@@ -304,3 +304,25 @@ def test_validacao_com_knn_grande_demais_para_a_janela_diz_quantas_linhas_ha():
     assert "a janela 1 de 5" in frase and "só 10 linhas" in frase
     # Sem busca não há treino separado: o total são os dados todos.
     assert "os dados todos têm 60" in frase
+
+
+@pytest.mark.parametrize(("divisao", "linhas_do_menor"), [(None, 16), (NO_TEMPO, 16)])
+def test_curva_com_knn_grande_demais_diz_que_o_problema_e_o_menor_tamanho(
+    divisao, linhas_do_menor
+):
+    parametros = modelos.parametros_padrao(modelos.KNN) | {"vizinhos": 50}
+    with pytest.raises(ErroLaboratorio) as erro:
+        calcular_curva_aprendizado(
+            tabela_com_tendencia(100),
+            "alvo",
+            ["x"],
+            REGRESSAO,
+            modelos.KNN,
+            parametros,
+            42,
+            divisao=divisao,
+        )
+    frase = str(erro.value)
+    assert "o menor tamanho da curva de aprendizado" in frase
+    assert f"só {linhas_do_menor} linhas" in frase
+    assert "os dados todos têm 100" in frase

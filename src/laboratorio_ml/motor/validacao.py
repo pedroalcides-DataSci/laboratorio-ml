@@ -204,6 +204,19 @@ def validar_em_dobras(
     }
 
 
+def _validar_menor_treino_da_curva(
+    modelo: str, parametros: dict, menor_treino: int, linhas: int
+) -> None:
+    """Confere os parâmetros contra o menor tamanho da curva, dizendo que é ele."""
+    validar_parametros(
+        modelo,
+        parametros,
+        menor_treino,
+        parte="o menor tamanho da curva de aprendizado",
+        total=f"os dados todos têm {linhas}",
+    )
+
+
 def calcular_curva_aprendizado(
     tabela: pd.DataFrame,
     alvo: str,
@@ -243,7 +256,7 @@ def calcular_curva_aprendizado(
         raise ErroLaboratorio("Poucos exemplos para calcular a curva de aprendizado.")
     # O menor treino da curva precisa dar para o modelo (ex.: vizinhos do KNN).
     menor_treino = int(TAMANHOS_DA_CURVA[0] * len(saidas) * (dobras - 1) / dobras)
-    validar_parametros(modelo, parametros, menor_treino)
+    _validar_menor_treino_da_curva(modelo, parametros, menor_treino, len(saidas))
 
     divisor_classe = StratifiedKFold if tipo_problema == CLASSIFICACAO else KFold
     medida = MEDIDA_DA_IMPORTANCIA[tipo_problema][0]
@@ -313,7 +326,8 @@ def _calcular_curva_no_tempo(
         raise ErroLaboratorio("Poucos exemplos para calcular a curva de aprendizado.")
     if tipo_problema == CLASSIFICACAO:
         conferir_classes_no_passado(saidas[:corte], classes)
-    validar_parametros(modelo, parametros, int(TAMANHOS_DA_CURVA[0] * corte))
+    menor_treino = int(TAMANHOS_DA_CURVA[0] * corte)
+    _validar_menor_treino_da_curva(modelo, parametros, menor_treino, len(saidas))
     nota = NOTA_PRINCIPAL[tipo_problema]
     entradas_teste, real_teste = entradas.iloc[corte:], saidas[corte:]
 
