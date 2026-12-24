@@ -218,8 +218,14 @@ def _primeiro_texto(valores: pd.Series) -> str:
     return str(nao_numeros.iloc[0]) if len(nao_numeros) else str(valores.iloc[0])
 
 
-def _texto_do_numero(valor: float) -> str:
-    return f"{valor:g}".replace(".", ",")
+def _texto_do_numero(valor: float, milhar: bool = False) -> str:
+    """Escreve o número com vírgula decimal e sem zeros sobrando: 12,5 (e 7, não 7,0).
+
+    Com `milhar`, o ponto separa os milhares: 250.000. Usa 10 algarismos para não cair
+    em notação científica (1,5e+06), como as tabelas do app.
+    """
+    texto = format(valor, f"{',' if milhar else ''}.10g")
+    return texto.translate(str.maketrans(",.", ".,"))
 
 
 def _achar_dados_estranhos(perfil: dict, entradas: pd.DataFrame) -> pd.Series:
@@ -238,11 +244,14 @@ def _achar_dados_estranhos(perfil: dict, entradas: pd.DataFrame) -> pd.Series:
         elif regra:
             origem = pd.to_numeric(valores, errors="coerce")
             fora = (origem < regra["minimo"]) | (origem > regra["maximo"])
+            # Mesma regra das tabelas: ponto de milhar só em coluna com casas decimais
+            # (uma coluna de inteiros pode ser ano ou código: 2024, não 2.024).
+            milhar = bool((origem.dropna() % 1 != 0).any())
             faixa = (
-                f"{_texto_do_numero(regra['minimo'])} a "
-                f"{_texto_do_numero(regra['maximo'])}"
+                f"{_texto_do_numero(regra['minimo'], milhar)} a "
+                f"{_texto_do_numero(regra['maximo'], milhar)}"
             )
-            frase = partial(_frase_de_numero_fora_da_faixa, coluna, faixa)
+            frase = partial(_frase_de_numero_fora_da_faixa, coluna, faixa, milhar)
         else:
             continue
         # A frase só é montada para as linhas com problema (a maioria costuma estar ok).
@@ -260,8 +269,11 @@ def _frase_de_categoria_nova(coluna: str, valor: object) -> str:
     return f'{coluna}: categoria nova "{valor}"'
 
 
-def _frase_de_numero_fora_da_faixa(coluna: str, faixa: str, valor: float) -> str:
-    return f"{coluna} = {_texto_do_numero(valor)}, fora do que o modelo viu ({faixa})"
+def _frase_de_numero_fora_da_faixa(
+    coluna: str, faixa: str, milhar: bool, valor: float
+) -> str:
+    texto = _texto_do_numero(valor, milhar)
+    return f"{coluna} = {texto}, fora do que o modelo viu ({faixa})"
 
 
 def _calcular_previsao(pacote: dict, entradas: pd.DataFrame) -> tuple:

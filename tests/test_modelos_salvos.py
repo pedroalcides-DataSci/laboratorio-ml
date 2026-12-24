@@ -249,9 +249,9 @@ def test_frase_de_aviso_so_e_montada_para_as_linhas_com_problema(monkeypatch):
     chamadas = []
     original = modelos_salvos._texto_do_numero
 
-    def contando(valor):
+    def contando(valor, milhar=False):
         chamadas.append(valor)
-        return original(valor)
+        return original(valor, milhar)
 
     monkeypatch.setattr(modelos_salvos, "_texto_do_numero", contando)
     previsoes = modelos_salvos.prever(pacote, novas)
@@ -260,6 +260,31 @@ def test_frase_de_aviso_so_e_montada_para_as_linhas_com_problema(monkeypatch):
     assert avisos.iloc[7].startswith("area = 20000")
     # 2 chamadas para escrever a faixa e 1 para a única linha fora dela (não 500)
     assert len(chamadas) == 3
+
+
+def avisos_de_numero(minimo, maximo, valores):
+    """Roda só a busca de dados estranhos, com uma coluna de números."""
+    perfil = {"renda": {"minimo": minimo, "maximo": maximo}}
+    entradas = pd.DataFrame({"renda": valores})
+    return list(modelos_salvos._achar_dados_estranhos(perfil, entradas))
+
+
+def test_aviso_escreve_milhar_quando_a_coluna_tem_casas_decimais():
+    avisos = avisos_de_numero(1200.5, 98000.0, [3000.25, 250000.0])
+    assert avisos[0] == ""
+    assert avisos[1] == "renda = 250.000, fora do que o modelo viu (1.200,5 a 98.000)"
+
+
+def test_aviso_nao_escreve_milhar_em_coluna_de_inteiros():
+    # Uma coluna de inteiros pode ser ano ou código: 2024 não vira 2.024.
+    avisos = avisos_de_numero(1990.0, 2023.0, [2010.0, 2024.0])
+    assert avisos[1] == "renda = 2024, fora do que o modelo viu (1990 a 2023)"
+
+
+def test_aviso_nao_usa_notacao_cientifica_em_numero_grande():
+    avisos = avisos_de_numero(10.5, 2000.0, [1500000.5])
+    assert "e+" not in avisos[0]
+    assert avisos[0].startswith("renda = 1.500.000,5, fora do que")
 
 
 def test_sem_nada_estranho_nao_ha_coluna_de_aviso():
