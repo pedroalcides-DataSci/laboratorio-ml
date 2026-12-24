@@ -416,6 +416,7 @@ def _mostrar_botoes_do_codigo(experimento: dict, script: str) -> None:
             mime="text/x-python",
             icon=":material/download:",
             key="baixar_script",
+            on_click="ignore",
         )
         if dados in exemplos.EXEMPLOS:
             st.download_button(
@@ -426,6 +427,7 @@ def _mostrar_botoes_do_codigo(experimento: dict, script: str) -> None:
                 mime="text/csv",
                 icon=":material/download:",
                 key="baixar_dados_do_exemplo",
+                on_click="ignore",
             )
 
 

@@ -81,12 +81,16 @@ def extrair_regra(fluxo: Pipeline, classes: list[str]) -> dict:
             valor, sim, nao = float(arvore.threshold[no]), esquerda, direita
         else:  # entrada 0 ou 1: o "sim" é o lado do 1
             sim, nao = direita, esquerda
+        lado_sim, lado_nao = montar(sim), montar(nao)
+        # Pergunta que leva à mesma resposta dos dois lados não muda nada: sai.
+        if "resposta" in lado_sim and lado_sim == lado_nao:
+            return lado_sim
         return {
             "coluna": coluna,
             "tipo": tipo,
             "valor": valor,
-            "sim": montar(sim),
-            "nao": montar(nao),
+            "sim": lado_sim,
+            "nao": lado_nao,
         }
 
     return montar(0)

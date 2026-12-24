@@ -11,7 +11,8 @@ ALGARISMOS_TABELA_LIVRE = 10
 
 def formatar_numero(valor: float) -> str:
     """Escreve o número com 3 casas e vírgula: 0,953."""
-    return f"{valor:.3f}".replace(".", ",")
+    # O "z" faz um valor como -0,00001 aparecer como 0,000, e não -0,000.
+    return f"{valor:z.3f}".replace(".", ",")
 
 
 def formatar_diferenca(diferenca: float) -> str:

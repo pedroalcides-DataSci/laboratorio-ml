@@ -117,3 +117,7 @@ def test_formatar_duracao(segundos, texto):
 )
 def test_formatar_resposta_de_uma_regua(resposta, texto):
     assert escrever_resposta(resposta) == texto
+
+
+def test_formatar_numero_quase_zero_nao_mostra_menos_zero():
+    assert formato.formatar_numero(-0.00001) == "0,000"

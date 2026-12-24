@@ -1,6 +1,6 @@
 [project]
 name = "laboratorio-ml"
-version = "0.7.9"
+version = "0.7.10"
 description = "Laboratório para treinar, comparar e guardar experimentos de machine learning"
 readme = "README.md"
 license = "MIT"

@@ -959,3 +959,22 @@ def test_avisa_quando_o_modelo_nao_passa_da_arvore_pequena():
     rasa = {"profundidade_maxima": 2}
     assert avisar(modelos.ARVORE_DECISAO, rasa, 0.8) == []
     assert avisar(modelos.ARVORE_DECISAO, {"profundidade_maxima": 0}, 0.8)
+
+
+def test_pergunta_que_nao_muda_a_resposta_sai_da_regra():
+    # No calote, um dos ramos pergunta e responde "pagou" dos dois lados.
+    tabela = exemplo_com_alvo("Calote no crédito (pedidos de empréstimo)")
+    colunas = [c for c in tabela.columns if c != "alvo"]
+    entradas, saidas, classes, _ = treino.preparar_dados(
+        tabela, "alvo", colunas, CLASSIFICACAO
+    )
+    fluxo = treino.criar_fluxo(
+        entradas,
+        modelos.ARVORE_DECISAO,
+        CLASSIFICACAO,
+        reguas.PARAMETROS_DA_ARVORE_PEQUENA,
+        0,
+        preparacao.PADRAO_ANTIGO,
+    ).fit(entradas, saidas)
+    perguntas_da_arvore = int((fluxo.named_steps["modelo"].tree_.feature >= 0).sum())
+    assert contar_perguntas(reguas.extrair_regra(fluxo, classes)) < perguntas_da_arvore
