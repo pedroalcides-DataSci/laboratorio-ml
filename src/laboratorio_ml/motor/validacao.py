@@ -39,14 +39,22 @@ FRACAO_DO_TESTE_NA_CURVA = 0.2
 
 
 def _escolher_dobras(
-    saidas: np.ndarray, tipo_problema: str, maximo: int = DOBRAS_PADRAO
+    saidas: np.ndarray,
+    tipo_problema: str,
+    maximo: int = DOBRAS_PADRAO,
+    no_tempo: bool = False,
 ) -> int:
-    """Usa o máximo de dobras, ou menos se a classe mais rara não tiver exemplos."""
+    """Usa o máximo de dobras, ou menos se faltarem linhas.
+
+    Na classificação, quem limita é a classe mais rara. Na regressão, cada parte testada
+    precisa de 2 linhas (o R² não existe com uma só).
+    """
     if tipo_problema == CLASSIFICACAO:
-        menor_classe = int(np.bincount(saidas).min())
-    else:
-        menor_classe = len(saidas)
-    return min(maximo, menor_classe)
+        return min(maximo, int(np.bincount(saidas).min()))
+    partes = len(saidas) // 2
+    if no_tempo:
+        partes -= 1  # a primeira parte só treina, nunca é testada
+    return min(maximo, partes)
 
 
 def _frase_de_poucos_exemplos(
@@ -147,7 +155,7 @@ def validar_em_dobras(
     no_tempo = divisao_no_tempo(divisao)
     if no_tempo:
         repeticoes = 1  # sem sorteio, repetir daria o mesmo resultado
-    dobras = _escolher_dobras(saidas, tipo_problema, dobras_maximas)
+    dobras = _escolher_dobras(saidas, tipo_problema, dobras_maximas, no_tempo)
     if tipo_problema == CLASSIFICACAO and classes is None:
         classes = [str(codigo) for codigo in range(int(saidas.max()) + 1)]
     if dobras < MINIMO_DOBRAS:

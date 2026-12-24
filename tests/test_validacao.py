@@ -326,3 +326,14 @@ def test_curva_com_knn_grande_demais_diz_que_o_problema_e_o_menor_tamanho(
     assert "o menor tamanho da curva de aprendizado" in frase
     assert f"só {linhas_do_menor} linhas" in frase
     assert "os dados todos têm 100" in frase
+
+
+@pytest.mark.parametrize(
+    ("linhas", "divisao", "janelas"),
+    [(10, NO_TEMPO, 4), (11, NO_TEMPO, 4), (12, NO_TEMPO, 5), (10, None, 5)],
+)
+def test_regressao_com_poucas_linhas_nao_testa_uma_linha_so(linhas, divisao, janelas):
+    # O R² não existe com uma linha: cada parte testada precisa de pelo menos duas.
+    resultado = validar_regressao(tabela_com_tendencia(linhas), divisao)
+    assert resultado["dobras"] == janelas
+    assert not np.isnan(resultado["notas_modelo"]["R²"]["media"])
