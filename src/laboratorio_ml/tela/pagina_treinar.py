@@ -11,6 +11,7 @@ from laboratorio_ml.motor import (
     dados,
     exemplos,
     exploracao,
+    guardados,
     historico,
     modelos,
     modelos_salvos,
@@ -262,6 +263,14 @@ def _treinar_e_salvar(
             "notas_referencia": resultado["notas_referencia"],
             "validacao": resultado.get("validacao", {}),
             "segundos_treino": resultado["segundos_treino"],
+            "matriz_confusao": guardados.matriz_para_dicionario(
+                resultado.get("matriz_confusao")
+            ),
+            "importancia": guardados.importancia_para_dicionario(
+                resultado["importancia"],
+                resultado["importancia_desvio"],
+                resultado["medida_importancia"],
+            ),
         }
     )
     st.session_state["resultado"] = resultado

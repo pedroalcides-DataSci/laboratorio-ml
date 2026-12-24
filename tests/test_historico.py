@@ -2,10 +2,11 @@ import sqlite3
 import threading
 from contextlib import closing
 
+import pandas as pd
 import pytest
 
 from laboratorio_ml import config
-from laboratorio_ml.motor import historico, preparacao, versoes
+from laboratorio_ml.motor import guardados, historico, preparacao, versoes
 from laboratorio_ml.motor.dados import ErroLaboratorio
 from laboratorio_ml.tela import pagina_historico
 
@@ -571,3 +572,46 @@ def test_tempo_de_treino_e_guardado_e_antigo_mostra_nao_guardado():
     mostrar = pagina_historico.montar_configuracao
     assert mostrar(novo)["Tempo de treino"] == "1,23 s"
     assert mostrar(antigo)["Tempo de treino"] == "não guardado"
+
+
+def test_matriz_e_importancia_vao_e_voltam_do_historico():
+    matriz = pd.DataFrame(
+        [[5, 1], [2, 7]],
+        index=pd.Index(["não", "sim"], name="Real"),
+        columns=pd.Index(["não", "sim"], name="Previsto"),
+    )
+    valores = pd.Series({"cidade": 0.3, "preço": -0.01})
+    desvios = pd.Series({"preço": 0.02, "cidade": 0.05})
+    historico.salvar_experimento(
+        EXPERIMENTO
+        | {
+            "matriz_confusao": guardados.matriz_para_dicionario(matriz),
+            "importancia": guardados.importancia_para_dicionario(
+                valores, desvios, "F1"
+            ),
+        }
+    )
+    (salvo,) = historico.listar_experimentos()
+    pd.testing.assert_frame_equal(
+        guardados.dicionario_para_matriz(salvo["matriz_confusao"]), matriz
+    )
+    lidos, lidos_desvios, medida = guardados.dicionario_para_importancia(
+        salvo["importancia"]
+    )
+    pd.testing.assert_series_equal(lidos, valores)
+    pd.testing.assert_series_equal(lidos_desvios, desvios[valores.index])
+    assert medida == "F1"
+
+
+def test_graficos_nao_guardados_ou_quebrados_viram_none():
+    assert guardados.dicionario_para_matriz({}) is None
+    assert (
+        guardados.dicionario_para_matriz({"classes": ["a"], "contagens": "x"}) is None
+    )
+    assert guardados.dicionario_para_importancia({"colunas": ["a"]}) is None
+
+
+def test_matriz_com_classes_demais_nao_e_guardada():
+    classes = [str(i) for i in range(guardados.MAXIMO_CLASSES_GUARDADAS + 1)]
+    grande = pd.DataFrame(0, index=classes, columns=classes)
+    assert guardados.matriz_para_dicionario(grande) == {}

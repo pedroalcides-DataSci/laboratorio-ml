@@ -542,6 +542,15 @@ def avisos_do_resultado(
     return avisos
 
 
+def montar_matriz_confusao(real, previsto, classes: list[str]) -> pd.DataFrame:
+    """Quantos exemplos de cada classe real foram previstos como cada classe."""
+    return pd.DataFrame(
+        confusion_matrix(real, previsto, labels=range(len(classes))),
+        index=pd.Index(classes, name="Real"),
+        columns=pd.Index(classes, name="Previsto"),
+    )
+
+
 def medir_o_treino(fluxo, entradas_treino: pd.DataFrame, real_treino) -> float:
     """Treina o fluxo e devolve quantos segundos o ajuste levou (só o ajuste)."""
     inicio = time.perf_counter()
@@ -628,10 +637,8 @@ def treinar_modelo(
         ),
     }
     if tipo_problema == CLASSIFICACAO:
-        resultado["matriz_confusao"] = pd.DataFrame(
-            confusion_matrix(real_teste, previsto_teste, labels=range(len(classes))),
-            index=pd.Index(classes, name="Real"),
-            columns=pd.Index(classes, name="Previsto"),
+        resultado["matriz_confusao"] = montar_matriz_confusao(
+            real_teste, previsto_teste, classes
         )
         resultado["curva_roc"] = _calcular_curva_roc(
             fluxo, entradas_teste, real_teste, classes

@@ -11,6 +11,7 @@ import pandas as pd
 from sklearn.exceptions import ConvergenceWarning
 
 from laboratorio_ml.motor.dados import CLASSIFICACAO, ErroLaboratorio
+from laboratorio_ml.motor.guardados import matriz_para_dicionario
 from laboratorio_ml.motor.modelos import validar_parametros
 from laboratorio_ml.motor.treino import (
     METRICAS,
@@ -23,6 +24,7 @@ from laboratorio_ml.motor.treino import (
     dividir_treino_teste,
     divisao_no_tempo,
     medir_o_treino,
+    montar_matriz_confusao,
     preparar_dados,
     traduzir_avisos,
     validar_classes,
@@ -123,14 +125,19 @@ def _testar_combinacao(
         escolhas["preparacao"],
     )
     segundos = medir_o_treino(fluxo, entradas_treino, real_treino)
+    previsto_teste = fluxo.predict(entradas_teste)
+    matriz = None
+    if tipo == CLASSIFICACAO:
+        matriz = montar_matriz_confusao(real_teste, previsto_teste, classes)
     return {
         "parametros": parametros,
         "segundos_treino": segundos,
         "notas_treino": calcular_notas(
             tipo, real_treino, fluxo.predict(entradas_treino)
         ),
-        "notas_teste": calcular_notas(tipo, real_teste, fluxo.predict(entradas_teste)),
+        "notas_teste": calcular_notas(tipo, real_teste, previsto_teste),
         "validacao": validacao,
+        "matriz_confusao": matriz_para_dicionario(matriz),
     }
 
 

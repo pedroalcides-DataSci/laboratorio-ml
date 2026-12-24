@@ -192,7 +192,7 @@ def test_marcar_uma_linha_mostra_so_os_detalhes_dela(monkeypatch, tmp_path):
     assert not tela.exception
     assert [s.value for s in tela.subheader] == ["Detalhes"]
     # O histórico mostra o mais novo primeiro: a linha 1 é o experimento Nº 1.
-    assert "Experimento Nº 1" in tela.caption[-1].value
+    assert any("Experimento Nº 1" in c.value for c in tela.caption)
 
 
 def test_linhas_marcadas_sao_esquecidas_quando_a_lista_muda(monkeypatch, tmp_path):

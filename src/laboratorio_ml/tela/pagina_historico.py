@@ -9,6 +9,7 @@ import streamlit as st
 from laboratorio_ml.motor import (
     dados,
     exemplos,
+    guardados,
     historico,
     modelos,
     modelos_salvos,
@@ -301,6 +302,36 @@ def _mostrar_detalhes(experimento: dict) -> None:
     )
     st.markdown("**Colunas usadas**")
     st.text(", ".join(experimento["colunas"]))
+
+
+def _mostrar_graficos_guardados(experimento: dict) -> None:
+    """Desenha os gráficos que o histórico guardou, sem treinar de novo."""
+    matriz = guardados.dicionario_para_matriz(experimento.get("matriz_confusao") or {})
+    importancia = guardados.dicionario_para_importancia(
+        experimento.get("importancia") or {}
+    )
+    if matriz is None and importancia is None:
+        st.caption(
+            "Os gráficos deste experimento não foram guardados. Repita o experimento "
+            "para vê-los."
+        )
+        return
+    esquerda, direita = st.columns(2)
+    if matriz is not None:
+        with esquerda:
+            st.markdown("**Matriz de confusão (dados de teste)**")
+            st.altair_chart(graficos.criar_grafico_confusao(matriz))
+    with direita:
+        if importancia is not None:
+            valores, desvios, medida = importancia
+            st.markdown("**Colunas mais importantes para o modelo**")
+            st.caption(f"Quanto a nota ({medida}) cai quando a coluna é embaralhada.")
+            st.altair_chart(graficos.criar_grafico_importancia(valores, desvios))
+        elif experimento.get("grupo_busca"):
+            st.caption(
+                "A importância das colunas não é calculada nas tentativas de uma busca, "
+                "para a busca não ficar lenta. Repita o experimento para vê-la."
+            )
 
 
 def _mostrar_anotacoes(experimento: dict, etiquetas_existentes: list[str]) -> None:
@@ -716,6 +747,7 @@ def mostrar() -> None:
         numero = st.selectbox("Número do experimento", list(por_numero), key="detalhe")
         experimento = por_numero[numero]
     _mostrar_detalhes(experimento)
+    _mostrar_graficos_guardados(experimento)
     _mostrar_anotacoes(experimento, listar_etiquetas(todos))
     if st.button("Repetir este experimento", key="repetir", icon=":material/replay:"):
         if experimento["dados"] in exemplos.APOSENTADOS:

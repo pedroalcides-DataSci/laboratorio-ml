@@ -1905,3 +1905,13 @@ def test_treino_e_busca_guardam_o_tempo(tela):
     assert any("O treino levou" in c.value for c in tela.caption)
     (salvo,) = historico.listar_experimentos()
     assert salvo["segundos_treino"] > 0
+
+
+def test_historico_mostra_os_graficos_guardados_sem_treinar(tela):
+    tela.button(key="treinar").click().run()
+    (salvo,) = historico.listar_experimentos()
+    assert salvo["importancia"]["colunas"]
+    pagina = abrir_pagina_historico()
+    assert not pagina.exception
+    assert any("Colunas mais importantes" in m.value for m in pagina.markdown)
+    assert not any("não foram guardados" in c.value for c in pagina.caption)
