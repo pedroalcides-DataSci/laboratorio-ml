@@ -4,7 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from laboratorio_ml import config
-from laboratorio_ml.motor import dados, exemplos, modelos, preparacao
+from laboratorio_ml.motor import dados, exemplos, modelos, preparacao, treino
 from laboratorio_ml.tela.controles import MODO_UM_TREINO, ROTULOS_DA_SEPARACAO
 
 NOVA = "repeticao_nova"  # pedido que a página Treinar ainda não viu
@@ -120,8 +120,12 @@ def _preencher_coluna_do_tempo(
     experimento: dict, chave: str, tabela: pd.DataFrame, alvo: str
 ) -> list[str]:
     """Escolhe de novo a coluna que dava a ordem do tempo (avisa se ela sumiu)."""
-    coluna = (experimento.get("divisao") or {}).get("coluna", "")
+    divisao = experimento.get("divisao") or {}
+    coluna = divisao.get("coluna", treino.ORDEM_DO_ARQUIVO)
     if not coluna:
+        # Sem isto, uma coluna escolhida depois da tentativa continuaria valendo.
+        if divisao.get("modo") == treino.TEMPO:
+            st.session_state[f"divisao_coluna_{chave}"] = treino.ORDEM_DO_ARQUIVO
         return []
     if coluna in tabela.columns and coluna != alvo:
         st.session_state[f"divisao_coluna_{chave}"] = coluna

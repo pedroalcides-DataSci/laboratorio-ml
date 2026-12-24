@@ -1792,3 +1792,24 @@ def test_busca_pelo_tempo_diz_que_a_validacao_anda_em_janelas(tela):
     assert any("janelas no tempo" in c.value for c in tela.caption)
     divisoes = {e["divisao"]["modo"] for e in historico.listar_experimentos()}
     assert divisoes == {"tempo"}
+
+
+def test_usar_a_melhor_volta_a_ordem_do_tempo_para_a_das_linhas(tela):
+    preparar_busca(tela, "Demanda de sorvete (vendas por dia)")
+    tela.radio(key="divisao_modo").set_value("tempo").run()
+    tela.checkbox(
+        key="busca_Árvore de decisão_profundidade_maxima_variar"
+    ).check().run()
+    tela.button(key="buscar").click().run()
+    melhor = tela.session_state["busca"]["tentativas"][0]
+
+    ordem = next(s for s in tela.selectbox if s.label == "Ordem do tempo")
+    ordem.select("temperatura").run()
+    next(b for b in tela.button if b.label == "Usar a melhor combinação").click().run()
+
+    ordem = next(s for s in tela.selectbox if s.label == "Ordem do tempo")
+    assert ordem.value == treino.ORDEM_DO_ARQUIVO
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    refeito = historico.listar_experimentos()[0]
+    assert refeito["notas_teste"] == melhor["notas_teste"]
