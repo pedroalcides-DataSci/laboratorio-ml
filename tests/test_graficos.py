@@ -290,6 +290,22 @@ def test_legenda_da_roc_nao_corta_o_nome_da_curva():
     assert any(legenda.get("symbolLimit") == 0 for legenda in legendas)
 
 
+def test_legenda_da_roc_nao_troca_o_ponto_do_nome_da_classe():
+    # A vírgula é só da AUC: "Dr. Silva" aparecia como "Dr, Silva".
+    roc = pd.DataFrame(
+        {
+            "Classe": ["Dr. Silva", "Dr. Silva", "v1.5", "v1.5"],
+            "AUC": [0.851, 0.851, 1.0, 1.0],
+            "Falsos positivos": [0.0, 1.0] * 2,
+            "Verdadeiros positivos": [0.0, 1.0] * 2,
+        }
+    )
+    camadas = graficos.criar_grafico_roc(roc).to_dict()["layer"]
+    cores = [camada["encoding"]["color"] for camada in camadas]
+    nomes = [cor["scale"]["domain"] for cor in cores if cor["field"] == "Curva"]
+    assert nomes == [["Dr. Silva (AUC 0,851)", "v1.5 (AUC 1,000)"]]
+
+
 def test_paletas_de_categorias_tem_o_mesmo_tamanho_e_nenhuma_cor_repetida():
     assert len(graficos.CATEGORIAS_CLARO) == len(graficos.CATEGORIAS_ESCURO)
     assert len(set(graficos.CATEGORIAS_CLARO)) == len(graficos.CATEGORIAS_CLARO)

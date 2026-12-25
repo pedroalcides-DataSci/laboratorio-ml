@@ -9,6 +9,8 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from laboratorio_ml.tela.formato import formatar_numero
+
 MAXIMO_COLUNAS_NO_GRAFICO = 15
 # Com mais classes que isto, a matriz de confusão encolhe as linhas e os números.
 MAXIMO_CLASSES_COM_QUADROS_GRANDES = 10
@@ -674,7 +676,7 @@ def criar_grafico_roc(curva: pd.DataFrame) -> alt.LayerChart:
     paleta = CATEGORIAS_ESCURO if _tema_escuro() else CATEGORIAS_CLARO
     curva = curva.assign(
         Curva=[
-            f"{classe} (AUC {auc:.3f})".replace(".", ",")
+            f"{classe} (AUC {formatar_numero(auc)})"
             for classe, auc in zip(curva["Classe"], curva["AUC"], strict=True)
         ]
     )
