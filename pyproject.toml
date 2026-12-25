@@ -1,6 +1,6 @@
 [project]
 name = "laboratorio-ml"
-version = "0.7.20"
+version = "0.7.21"
 description = "Laboratório para treinar, comparar e guardar experimentos de machine learning"
 readme = "README.md"
 license = "MIT"
@@ -30,3 +30,7 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
+
+[tool.pytest.ini_options]
+# Sem isto, o pytest também roda as cópias de testes que ficam em tmp/.
+testpaths = ["tests"]
