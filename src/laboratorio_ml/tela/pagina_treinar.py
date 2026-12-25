@@ -4,6 +4,7 @@ import copy
 
 import pandas as pd
 import streamlit as st
+from streamlit.delta_generator import DeltaGenerator
 
 from laboratorio_ml import config
 from laboratorio_ml.motor import (
@@ -858,19 +859,26 @@ def _mostrar_escolhas(fonte: str) -> dict | None:
             )
             _guardar_origem_do_resultado(fonte, assinatura)
     else:
-        nome_experimento = _escolher_nome_do_experimento()
+        area_do_nome = st.empty()
+        nome_experimento = _escolher_nome_do_experimento(area_do_nome)
         if st.button("Treinar", type="primary", key="treinar"):
             repeticao.cancelar_repeticao()
             st.session_state.pop("busca", None)
             _treinar_e_salvar(
                 nome_dados, tabela, escolhas, repeticoes, nome_experimento
             )
+            # Troca o campo por um vazio já agora: senão ele mostraria o nome antigo, e
+            # o próximo treino seria salvo sem nome.
+            _escolher_nome_do_experimento(area_do_nome)
             _guardar_origem_do_resultado(fonte, assinatura)
     return assinatura
 
 
-def _escolher_nome_do_experimento() -> str:
-    """Campo opcional para dar um nome ao experimento (aparece no Histórico e no Prever)."""
+def _escolher_nome_do_experimento(area: DeltaGenerator) -> str:
+    """Campo opcional para dar um nome ao experimento (aparece no Histórico e no Prever).
+
+    A área é um espaço da tela (st.empty) que mostra um campo só: o novo tira o antigo.
+    """
     contador = st.session_state.get(CHAVE_CONTADOR_DE_NOMES, 0)
     chave = f"nome_do_experimento_{contador}"
     # A busca de parâmetros pode pedir um nome (o do melhor modelo): o campo já vem
@@ -878,7 +886,7 @@ def _escolher_nome_do_experimento() -> str:
     nome_pedido = st.session_state.pop(repeticao.NOME_PEDIDO, None)
     if nome_pedido is not None:
         st.session_state[chave] = nome_pedido
-    return st.text_input(
+    return area.text_input(
         "Nome do experimento (opcional)",
         max_chars=historico.TAMANHO_MAXIMO_DO_NOME,
         placeholder="Ex.: Floresta com árvores rasas",

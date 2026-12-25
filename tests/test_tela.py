@@ -1648,9 +1648,23 @@ def test_treino_com_nome_salva_o_nome_mostra_no_titulo_e_esvazia_o_campo(tela):
     (experimento,) = historico.listar_experimentos()
     assert experimento["nome"] == "Floresta rasa"
     assert "Floresta rasa" in tela.session_state["titulo_resultado"]
-    # No clique seguinte o campo volta vazio (a chave dele muda a cada treino).
-    tela.run()
-    assert tela.text_input(key="nome_do_experimento_1").value == ""
+    # O campo já volta vazio na mesma hora: a tela mostra o que o próximo clique salva.
+    assert [(c.key, c.value) for c in tela.text_input] == [
+        ("nome_do_experimento_1", "")
+    ]
+    tela.button(key="treinar").click().run()
+    assert [e["nome"] for e in historico.listar_experimentos()] == ["", "Floresta rasa"]
+
+
+def test_nome_continua_no_campo_quando_o_treino_da_erro(tela_csv):
+    linhas = [f"{i % 7};{'a' if i % 2 else 'b'}" for i in range(40)]
+    _enviar_csv(tela_csv, "x;alvo", linhas)
+    tela_csv.selectbox(key="modelo").select(modelos.KNN).run()
+    tela_csv.slider(key=f"{modelos.KNN}_vizinhos").set_value(50)
+    tela_csv.text_input(key="nome_do_experimento_0").input("Meu KNN").run()
+    tela_csv.button(key="treinar").click().run()
+    assert any("vizinhos" in e.value for e in tela_csv.error)
+    assert tela_csv.text_input(key="nome_do_experimento_0").value == "Meu KNN"
 
 
 def test_treino_sem_nome_continua_com_o_titulo_de_sempre(tela):
