@@ -317,7 +317,9 @@ def _mostrar_notas(resultado: dict) -> None:
         coluna.caption(
             f"No treino: {formato.formatar_numero(resultado['notas_treino'][nome])}"
         )
-    resposta = formato.descrever_resposta_do_chute(resultado["reguas"])
+    resposta = formato.proteger_markdown(
+        formato.descrever_resposta_do_chute(resultado["reguas"])
+    )
     if _treinou_o_proprio_chute(resultado):
         st.caption(f"Este é o próprio chute: ele respondeu sempre {resposta}.")
     else:
@@ -399,7 +401,7 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
         )
 
     for aviso in resultado["avisos"]:
-        st.warning(aviso)
+        st.warning(formato.proteger_markdown(aviso))
     if treino.divisao_no_tempo(resultado.get("divisao")):
         st.caption(
             "Treino e teste separados pelo tempo: o modelo treinou com o começo dos "
@@ -532,7 +534,7 @@ def _mostrar_curva_de_aprendizado(tipo_problema: str) -> None:
                 )
         except dados.ErroLaboratorio as erro:
             st.session_state.pop("curva_aprendizado", None)
-            st.error(str(erro))
+            st.error(formato.proteger_markdown(str(erro)))
     curva = st.session_state.get("curva_aprendizado")
     if curva is None:
         return
@@ -584,7 +586,7 @@ def _aplicar_repeticao_aos_dados(
         "Confira e clique em Treinar."
     )
     for aviso in avisos:
-        st.warning(aviso)
+        st.warning(formato.proteger_markdown(aviso))
 
 
 @st.cache_data(show_spinner=False, max_entries=ANALISES_GUARDADAS)
@@ -648,9 +650,11 @@ def _mostrar_balanco_das_classes(valores: pd.Series) -> None:
     desbalanceado = razao >= exploracao.LIMITE_DESBALANCEAMENTO
     if desbalanceado:
         mais_comum, mais_rara = contagem.iloc[0], contagem.iloc[-1]
+        comum = formato.proteger_markdown(str(mais_comum["Classe"]))
+        rara = formato.proteger_markdown(str(mais_rara["Classe"]))
         st.warning(
-            f'Classes desiguais: "{mais_comum["Classe"]}" tem '
-            f'{mais_comum["Proporção"]:.0%} dos exemplos e "{mais_rara["Classe"]}" só '
+            f'Classes desiguais: "{comum}" tem '
+            f'{mais_comum["Proporção"]:.0%} dos exemplos e "{rara}" só '
             f"{mais_rara['Proporção']:.0%}. Nesse caso a acurácia engana (chutar sempre "
             "a classe comum já acerta muito): olhe também a Precisão, o Recall e o F1. "
             'Em "3. Modelo", a caixa "Peso das classes" dá mais peso à classe rara '
@@ -906,7 +910,7 @@ def mostrar(fonte: str) -> None:
         # Sem isto, o resultado do treino anterior pareceria ser deste.
         for chave in CHAVES_DO_RESULTADO:
             st.session_state.pop(chave, None)
-        st.error(str(erro))
+        st.error(formato.proteger_markdown(str(erro)))
     if "busca" in st.session_state or "resultado" in st.session_state:
         _avisar_se_resultado_desatualizado(assinatura)
     if "busca" in st.session_state:

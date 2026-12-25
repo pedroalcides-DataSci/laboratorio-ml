@@ -134,7 +134,8 @@ def _preencher_sorteio_e_validacao(experimento: dict) -> list[str]:
             estado[chave] = valor
         else:
             avisos.append(
-                f'"{rotulo}": o valor guardado ({valor}) não é aceito. '
+                f'"{rotulo}": o valor guardado '
+                f"({formatar_valor_de_configuracao(valor)}) não é aceito. "
                 "Confira o controle antes de treinar."
             )
     estado["validacao"] = com_validacao
@@ -165,7 +166,8 @@ def _preencher_preparacao(experimento: dict) -> list[str]:
         padrao = preparacao.PADRAO_ANTIGO[campo]
         st.session_state[f"prep_{campo}"] = padrao
         avisos.append(
-            f'"{regra["rotulo"]}": o valor guardado ({valor}) não é aceito. '
+            f'"{regra["rotulo"]}": o valor guardado '
+            f"({formatar_valor_de_configuracao(valor)}) não é aceito. "
             f"Ficou: {regra['valores'][padrao]}."
         )
     return avisos

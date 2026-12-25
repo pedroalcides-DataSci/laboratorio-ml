@@ -338,7 +338,12 @@ def montar_configuracao(experimento: dict) -> dict[str, str]:
 
 def _mostrar_detalhes(experimento: dict) -> None:
     """Mostra os parâmetros e as colunas usadas em um experimento."""
-    configuracao = montar_configuracao(experimento)
+    # A tabela do Streamlit lê formatação, e aqui há classes e colunas do arquivo.
+    proteger = formato.proteger_markdown
+    configuracao = {
+        proteger(nome): proteger(valor)
+        for nome, valor in montar_configuracao(experimento).items()
+    }
     st.table(
         pd.DataFrame(
             {"Valor": list(configuracao.values())},

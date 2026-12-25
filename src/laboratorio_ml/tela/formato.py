@@ -1,5 +1,7 @@
 """Como os números aparecem na tela: vírgula decimal e "—" quando falta valor."""
 
+import re
+
 import pandas as pd
 import streamlit as st
 
@@ -7,7 +9,18 @@ from laboratorio_ml.motor.guardados import eh_numero_finito
 from laboratorio_ml.motor.reguas import escrever_resposta
 
 SEM_VALOR = "—"
+# O que o Streamlit lê como formatação: itálico, link, fórmula ($...$), :cor[...] etc.
+SINAIS_DE_FORMATACAO = re.compile(r"[\\`*_\[\]<>$~&]|:(?=\S)")
 ALGARISMOS_TABELA_LIVRE = 10
+
+
+def proteger_markdown(texto: str) -> str:
+    """Faz um texto com nomes vindos do arquivo aparecer na tela como foi escrito.
+
+    Usar em st.caption, st.warning, st.error e st.table, que leem formatação.
+    """
+    numa_linha_so = " ".join(texto.split())
+    return SINAIS_DE_FORMATACAO.sub(r"\\\g<0>", numa_linha_so)
 
 
 def formatar_numero(valor: float) -> str:

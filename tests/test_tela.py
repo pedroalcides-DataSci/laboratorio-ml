@@ -1863,9 +1863,10 @@ def avisos_da_repeticao(nova):
         ({"parametros": {"inventado": 1}}, '"inventado" não existe mais'),
         ({"parametros": {"numero_arvores": 9999}}, "(9999) não é mais aceito"),
         ({"parametros": {}}, '"Número de árvores": não foi guardado'),
-        ({"tamanho_teste": 0.9}, '"Tamanho do teste"'),
+        ({"tamanho_teste": 0.9}, '"Tamanho do teste": o valor guardado (0,9)'),
         ({"semente": -3}, '"Semente"'),
         ({"preparacao": {"escala": "gigante"}}, '"Escala dos números"'),
+        ({"preparacao": {"escala": 0.5}}, "o valor guardado (0,5)"),
         ({"preparacao": {"magia": "sim"}}, '"magia" não existe mais'),
         ({"divisao": {"modo": "lua"}}, 'O modo de separar "lua"'),
         ({"modelo": "Rede neural"}, 'O modelo "Rede neural" não existe'),
@@ -2067,3 +2068,41 @@ def test_codigo_python_do_historico_quebra_as_linhas_longas(tela):
     tela.button(key="treinar").click().run()
     (codigo,) = abrir_pagina_historico().code
     assert codigo.proto.wrap_lines
+
+
+CLASSE_COM_LINK = "_baixo_ [ver](x)"
+CLASSE_COM_FORMULA = "R$ 1.000 a R$ 2.000"
+
+
+@pytest.mark.parametrize("modelo", [modelos.LINEAR, modelos.REFERENCIA])
+def test_nome_de_classe_do_arquivo_nao_vira_link_nem_formula(tela_csv, modelo):
+    # Poucas linhas da classe rara: aparecem a frase do chute e os dois avisos.
+    azar = np.random.default_rng(0)
+    linhas = [
+        f"{azar.integers(99)};{CLASSE_COM_FORMULA if i % 12 == 0 else CLASSE_COM_LINK}"
+        for i in range(120)
+    ]
+    _enviar_csv(tela_csv, "idade;faixa", linhas)
+    tela_csv.selectbox(key="modelo").select(modelo).run()
+    tela_csv.button(key="treinar").click().run()
+    assert not tela_csv.exception
+    tabela = abrir_pagina_historico().table[0].value["Valor"]
+    textos = [
+        *[c.value for c in tela_csv.caption if "respondeu sempre" in c.value],
+        *[w.value for w in tela_csv.warning],
+        tabela["Resposta do chute"],
+    ]
+    com_nome = [t for t in textos if "baixo" in t or "1.000" in t]
+    assert len(com_nome) == 4
+    for texto in com_nome:
+        assert CLASSE_COM_LINK not in texto and CLASSE_COM_FORMULA not in texto
+        assert r"\[ver\]" in texto or r"R\$ 1.000" in texto
+
+
+def test_nome_de_classe_na_mensagem_de_erro_nao_vira_link(tela_csv):
+    linhas = [f"{i};{'a' if i % 2 else 'b'}" for i in range(40)]
+    _enviar_csv(tela_csv, "idade;faixa", [*linhas, f"3;{CLASSE_COM_LINK}"])
+    tela_csv.button(key="treinar").click().run()
+    (erro,) = tela_csv.error
+    assert "só aparece 1 vez" in erro.value
+    assert r"\_baixo\_ \[ver\](x)" in erro.value

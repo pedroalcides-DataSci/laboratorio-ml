@@ -223,7 +223,7 @@ def mostrar_resultado(resultado: dict) -> None:
             f"Linhas removidas por não terem o alvo: {resultado['linhas_removidas']}"
         )
     for aviso in resultado["avisos"]:
-        st.warning(aviso)
+        st.warning(formato.proteger_markdown(aviso))
 
     nota = resultado["nota_principal"]
     melhor = resultado["tentativas"][0]

@@ -128,3 +128,17 @@ def test_formatar_resposta_de_uma_regua(resposta, texto):
 
 def test_formatar_numero_quase_zero_nao_mostra_menos_zero():
     assert formato.formatar_numero(-0.00001) == "0,000"
+
+
+@pytest.mark.parametrize(
+    ("nome", "protegido"),
+    [
+        ("_baixo_ [ver](x)", r"\_baixo\_ \[ver\](x)"),
+        ("R$ 1.000 a R$ 2.000", r"R\$ 1.000 a R\$ 2.000"),
+        (":red[a] 10:30", r"\:red\[a\] 10\:30"),
+        ("linha\n# título", "linha # título"),
+        ("não: sim (30%)", "não: sim (30%)"),
+    ],
+)
+def test_proteger_markdown_escapa_so_o_que_vira_formatacao(nome, protegido):
+    assert formato.proteger_markdown(nome) == protegido
