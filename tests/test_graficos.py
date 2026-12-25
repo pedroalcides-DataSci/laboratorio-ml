@@ -771,7 +771,9 @@ def test_chute_tem_escala_de_cor_propria_na_roc_e_na_curva_de_aprendizado():
 
 
 @pytest.mark.parametrize(
-    ("quantas", "angulo", "altura"), [(2, 0, 220), (10, 0, 450), (35, -90, 770)]
+    ("quantas", "angulo", "altura"),
+    # Com os nomes em pé a altura é por linha: uma altura total os incluiria.
+    [(2, 0, 220), (10, 0, 450), (35, -90, {"step": 22})],
 )
 def test_matriz_com_muitas_classes_poe_os_nomes_do_topo_em_pe(quantas, angulo, altura):
     classes = [f"classe {i}" for i in range(quantas)]
@@ -784,4 +786,6 @@ def test_matriz_com_muitas_classes_poe_os_nomes_do_topo_em_pe(quantas, angulo, a
     assert grafico["height"] == altura
     for camada in grafico["layer"]:
         assert camada["encoding"]["x"]["axis"]["labelAngle"] == angulo
+        assert camada["encoding"]["x"]["axis"]["labelLimit"] == 220
+        assert camada["encoding"]["y"]["axis"]["labelLimit"] == 220
     assert grafico["layer"][-1]["mark"]["fontSize"] == (15 if quantas <= 10 else 10)

@@ -12,6 +12,7 @@ import streamlit as st
 MAXIMO_COLUNAS_NO_GRAFICO = 15
 # Com mais classes que isto, os nomes no topo da matriz de confusão não cabem deitados.
 MAXIMO_CLASSES_COM_NOMES_DEITADOS = 10
+LARGURA_DOS_NOMES_DA_CONFUSAO = 220  # pixels antes de cortar um nome com "…"
 CASAS_MAXIMAS_DO_EIXO = 6  # um parâmetro com mais casas que isso não cabe no eixo
 # Na comparação, só escreve a nota dentro da barra se ela tiver ao menos essa fração
 # da maior (barras muito curtas não comportam o número).
@@ -242,15 +243,17 @@ def criar_grafico_importancia(
 
 
 def _medidas_da_confusao(quantas_classes: int) -> dict:
-    """Eixo do topo, altura de cada linha e letra da matriz, conforme as classes.
+    """Eixo do topo, altura do gráfico e letra da matriz, conforme as classes.
 
     Com muitas classes os nomes do topo ficam em pé (deitados, um cobriria o outro), e
-    as linhas e os números encolhem para a matriz caber na tela.
+    as linhas e os números encolhem. A altura passa a ser contada por linha (alt.Step):
+    uma altura total incluiria os nomes em pé e espremeria os quadros.
     """
     if quantas_classes <= MAXIMO_CLASSES_COM_NOMES_DEITADOS:
-        return {"eixo": {"labelAngle": 0}, "altura": 45, "letra": 15}
+        altura = max(220, 45 * quantas_classes)
+        return {"eixo": {"labelAngle": 0}, "altura": altura, "letra": 15}
     em_pe = {"labelAngle": -90, "labelAlign": "left", "labelBaseline": "middle"}
-    return {"eixo": em_pe, "altura": 22, "letra": 10}
+    return {"eixo": em_pe, "altura": alt.Step(22), "letra": 10}
 
 
 @_no_formato_brasileiro
@@ -278,9 +281,17 @@ def criar_grafico_confusao(matriz: pd.DataFrame) -> alt.LayerChart:
         x=alt.X(
             "Previsto:N",
             sort=classes,
-            axis=_eixo_com_todos_os_nomes(orient="top", **medidas["eixo"]),
+            axis=_eixo_com_todos_os_nomes(
+                orient="top",
+                labelLimit=LARGURA_DOS_NOMES_DA_CONFUSAO,
+                **medidas["eixo"],
+            ),
         ),
-        y=alt.Y("Real:N", sort=classes, axis=_eixo_com_todos_os_nomes()),
+        y=alt.Y(
+            "Real:N",
+            sort=classes,
+            axis=_eixo_com_todos_os_nomes(labelLimit=LARGURA_DOS_NOMES_DA_CONFUSAO),
+        ),
         tooltip=[
             "Real:N",
             "Previsto:N",
@@ -322,9 +333,7 @@ def criar_grafico_confusao(matriz: pd.DataFrame) -> alt.LayerChart:
             alt.value(cores["texto"]),
         ),
     )
-    return alt.layer(*camadas, numeros).properties(
-        height=max(220, medidas["altura"] * len(classes))
-    )
+    return alt.layer(*camadas, numeros).properties(height=medidas["altura"])
 
 
 def calcular_limites_previsoes(previsoes: pd.DataFrame) -> list[float]:
