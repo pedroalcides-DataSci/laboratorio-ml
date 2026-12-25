@@ -6,6 +6,8 @@ import numpy as np
 import pandas as pd
 from sklearn.pipeline import Pipeline
 
+from laboratorio_ml.motor.guardados import eh_numero_finito
+
 # No máximo 3 perguntas ao todo (2 níveis), e cada resposta vem de 5 linhas ou mais.
 PARAMETROS_DA_ARVORE_PEQUENA = {"profundidade_maxima": 2, "minimo_por_folha": 5}
 # Parte final do treino que o chute recente usa: 1 linha em cada 5, no mínimo 2.
@@ -35,6 +37,8 @@ def escrever_resposta(resposta: object) -> str:
     """Escreve o que uma régua respondeu: "não" (com aspas) ou um número como 250,3."""
     if not isinstance(resposta, int | float):
         return f'"{resposta}"'
+    if not eh_numero_finito(resposta):  # só num backup malformado
+        return "número inválido"
     if abs(resposta) >= 100:
         texto = f"{resposta:,.1f}"
     elif abs(resposta) >= 1:

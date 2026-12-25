@@ -3,6 +3,7 @@
 import pandas as pd
 import streamlit as st
 
+from laboratorio_ml.motor.guardados import eh_numero_finito
 from laboratorio_ml.motor.reguas import escrever_resposta
 
 SEM_VALOR = "—"
@@ -58,6 +59,8 @@ def formatar_valor_de_configuracao(valor: object) -> str:
 
 def formatar_duracao(segundos: float) -> str:
     """Escreve um tempo: "0,35 s", "12,4 s" ou "2 min 05 s"."""
+    if not eh_numero_finito(segundos):  # só num backup malformado
+        return SEM_VALOR
     if segundos < 0.01:
         return "menos de 0,01 s"
     if segundos < 10:
@@ -79,7 +82,7 @@ def ler_regua(reguas: dict, nome: str) -> dict:
     notas = regua.get("notas")
     if not isinstance(notas, dict) or not notas:
         return {}
-    if not all(isinstance(nota, int | float) for nota in notas.values()):
+    if not all(map(eh_numero_finito, notas.values())):
         return {}
     return regua
 

@@ -6,7 +6,7 @@ from contextlib import closing
 from datetime import datetime
 
 from laboratorio_ml import config
-from laboratorio_ml.motor import versoes
+from laboratorio_ml.motor import guardados, versoes
 from laboratorio_ml.motor.dados import ErroLaboratorio
 from laboratorio_ml.motor.preparacao import PADRAO_ANTIGO
 from laboratorio_ml.motor.treino import DIVISAO_PADRAO
@@ -340,8 +340,20 @@ COLUNAS_NUMERICAS = [
 ]
 
 
-def _eh_numero(valor: object) -> bool:
-    return isinstance(valor, int | float) and not isinstance(valor, bool)
+# Gráficos guardados: se há conteúdo, precisa dar para montar o gráfico de volta.
+LEITORES_DE_GRAFICO = {
+    "matriz_confusao": guardados.dicionario_para_matriz,
+    "importancia": guardados.dicionario_para_importancia,
+}
+
+
+def _tem_inteiro_gigante(conteudo: object) -> bool:
+    """Procura, em qualquer nível, um inteiro que não cabe em conta nenhuma."""
+    if isinstance(conteudo, dict):
+        return any(map(_tem_inteiro_gigante, conteudo.values()))
+    if isinstance(conteudo, list):
+        return any(map(_tem_inteiro_gigante, conteudo))
+    return type(conteudo) is int and not guardados.eh_numero_finito(conteudo)
 
 
 def _json_valido(linha: dict) -> bool:
@@ -355,10 +367,17 @@ def _json_valido(linha: dict) -> bool:
                 return False
             if coluna in FORMATO_JSON and not all(isinstance(i, str) for i in conteudo):
                 return False
+            if _tem_inteiro_gigante(conteudo):
+                return False
+            ler_grafico = LEITORES_DE_GRAFICO.get(coluna)
+            if ler_grafico and conteudo and ler_grafico(conteudo) is None:
+                return False
     except TypeError, ValueError:
         return False
     # Um número fora do lugar também quebraria a página do histórico.
-    return all(_eh_numero(linha[c]) for c in COLUNAS_NUMERICAS if c in linha)
+    return all(
+        guardados.eh_numero_finito(linha[c]) for c in COLUNAS_NUMERICAS if c in linha
+    )
 
 
 def importar_banco(conteudo: bytes) -> dict[str, int]:

@@ -4,6 +4,7 @@ from contextlib import closing
 
 import pandas as pd
 import pytest
+from streamlit.testing.v1 import AppTest
 
 from laboratorio_ml import config
 from laboratorio_ml.motor import guardados, historico, preparacao, versoes
@@ -645,6 +646,7 @@ def test_backup_leva_e_traz_as_colunas_novas(tmp_path, monkeypatch):
         {"arvore": "x", "chute_recente": "y", "chute": "z"},
         {"arvore": {"notas": "x", "regra": 3}, "chute_recente": {"notas": []}},
         {"arvore": {"notas": {"F1": "alta"}}, "chute_recente": {"notas": {"F1": None}}},
+        {"arvore": {"notas": {"F1": 10**400}}, "chute": {"resposta": 10**400}},
     ],
 )
 def test_reguas_quebradas_de_um_backup_nao_derrubam_o_historico(reguas):
@@ -654,3 +656,41 @@ def test_reguas_quebradas_de_um_backup_nao_derrubam_o_historico(reguas):
     assert configuracao["Árvore pequena (notas no teste)"] == "não guardado"
     assert "Chute recente" not in configuracao
     assert pagina_historico.montar_csv([salvo])
+
+
+GRAFICO_BOM = {"classes": ["a", "b"], "contagens": [[5, 1], [2, 7]]}
+RANKING_BOM = {"medida": "F1", "colunas": ["a"], "valores": [0.1], "desvios": [0.0]}
+VALORES_IMPOSSIVEIS = [
+    {"matriz_confusao": GRAFICO_BOM | {"contagens": [[float("inf"), 1], [2, 7]]}},
+    {"matriz_confusao": GRAFICO_BOM | {"contagens": [[10**30, 1], [2, 7]]}},
+    {"matriz_confusao": GRAFICO_BOM | {"classes": ["a", "a"]}},
+    {"importancia": RANKING_BOM | {"valores": [10**400]}},
+    {"reguas": {"arvore": {"notas": {"F1": 10**400}, "regra": ["x"]}}},
+    {"reguas": {"chute": {"resposta": 10**400}}},
+    {"segundos_treino": float("inf")},
+]
+
+
+@pytest.mark.parametrize("quebrado", VALORES_IMPOSSIVEIS)
+def test_importar_recusa_valores_impossiveis(tmp_path, monkeypatch, quebrado):
+    historico.salvar_experimento(EXPERIMENTO | quebrado)
+    bom = {"matriz_confusao": GRAFICO_BOM, "importancia": RANKING_BOM}
+    historico.salvar_experimento(EXPERIMENTO | bom | {"semente": 1})
+    backup = historico.exportar_banco()
+    monkeypatch.setattr(config, "CAMINHO_HISTORICO", tmp_path / "outro.db")
+    resultado = historico.importar_banco(backup)
+    assert resultado == {"novos": 1, "repetidos": 0, "ignorados": 1}
+
+
+@pytest.mark.parametrize("quebrado", VALORES_IMPOSSIVEIS)
+def test_valor_impossivel_ja_guardado_nao_derruba_a_pagina(quebrado):
+    # Quem importou o backup numa versão antiga já tem estes valores no banco.
+    def pagina():
+        from laboratorio_ml.tela import pagina_historico
+
+        pagina_historico.mostrar()
+
+    historico.salvar_experimento(EXPERIMENTO | quebrado)
+    tela = AppTest.from_function(pagina, default_timeout=60).run()
+    assert not tela.exception
+    assert pagina_historico.montar_csv(historico.listar_experimentos())
