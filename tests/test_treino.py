@@ -539,9 +539,9 @@ def test_modelo_desconhecido_gera_erro_claro_e_nao_vira_xgboost(
     parametros = modelos.parametros_padrao(modelos.XGBOOST)
     if so_na_lista:  # alguém pôs o modelo na lista e esqueceu o criar_modelo
         regras = modelos.PARAMETROS[modelos.XGBOOST]
-        monkeypatch.setitem(modelos.PARAMETROS, "Árvores extras", regras)
-    with pytest.raises(ErroLaboratorio, match='"Árvores extras" não existe'):
-        modelos.criar_modelo("Árvores extras", tipo, parametros, 1)
+        monkeypatch.setitem(modelos.PARAMETROS, "Modelo inventado", regras)
+    with pytest.raises(ErroLaboratorio, match='"Modelo inventado" não existe'):
+        modelos.criar_modelo("Modelo inventado", tipo, parametros, 1)
 
 
 def tabela_com_classes(**contagens):

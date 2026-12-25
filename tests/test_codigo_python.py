@@ -122,6 +122,19 @@ def valores_fora_do_padrao(regra):
     return [valor for valor in valores if valor != regra["padrao"]]
 
 
+def parametros_diferentes(um, outro):
+    """Os nomes dos parâmetros em que dois modelos diferem.
+
+    Compara como texto porque o XGBoost usa "nan", que é diferente dele mesmo.
+    """
+    de_um, de_outro = um.get_params(), outro.get_params()
+    return [
+        nome
+        for nome in sorted(de_um | de_outro)
+        if str(de_um.get(nome)) != str(de_outro.get(nome))
+    ]
+
+
 @pytest.mark.parametrize(
     ("modelo", "tipo", "nome", "valor"),
     [
@@ -139,11 +152,11 @@ def test_cada_parametro_muda_o_modelo_do_app_e_o_do_script(
     mudados = padrao | {nome: valor}
     do_app = modelos.criar_modelo(modelo, tipo, mudados, 7)
     sem_mudar = modelos.criar_modelo(modelo, tipo, padrao, 7)
-    # Comparado como texto porque o XGBoost usa "nan", que é diferente dele mesmo.
-    assert (type(do_app), str(do_app.get_params())) != (
-        type(sem_mudar),
-        str(sem_mudar.get_params()),
-    ), f'criar_modelo ignora o parâmetro "{nome}"'
+    # O peso das classes do XGBoost muda a classe do modelo, e não um parâmetro.
+    mudou = type(do_app) is not type(sem_mudar) or parametros_diferentes(
+        do_app, sem_mudar
+    )
+    assert mudou, f'criar_modelo ignora o parâmetro "{nome}"'
 
     dados = EXEMPLO_DO_TIPO[tipo]
     tabela = exemplo_com_alvo(dados).head(200)
@@ -162,9 +175,8 @@ def test_cada_parametro_muda_o_modelo_do_app_e_o_do_script(
     }
     feito = rodar(experimento, tabela, tmp_path)
     do_script = feito["modelo"]
-    assert str(do_script.get_params()) == str(do_app.get_params()), (
-        f'o script gerado não usa o parâmetro "{nome}" como o app'
-    )
+    diferentes = parametros_diferentes(do_app, do_script)
+    assert not diferentes, f"o script e o app usam valores diferentes em {diferentes}"
     # O XGBoost não tem class_weight: o app usa uma classe própria, e o script passa os
     # pesos na hora de treinar.
     com_pesos = isinstance(do_app, modelos.XGBClassifierBalanceado)
