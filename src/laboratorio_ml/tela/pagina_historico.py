@@ -427,14 +427,18 @@ def _mostrar_importancia_guardada(
 def _mostrar_graficos_guardados(experimento: dict) -> None:
     """Desenha os gráficos que o histórico guardou, sem treinar de novo.
 
-    Com os dois gráficos, eles ficam lado a lado; um só ocupa a largura toda.
+    Com os dois gráficos, eles ficam lado a lado (ou um embaixo do outro, se os nomes
+    são compridos); um só ocupa a largura toda.
     """
     matriz = guardados.dicionario_para_matriz(experimento.get("matriz_confusao") or {})
     importancia = guardados.dicionario_para_importancia(
         experimento.get("importancia") or {}
     )
     if matriz is not None and importancia is not None:
-        esquerda, direita = st.columns(2)
+        largura_total = graficos.nomes_pedem_largura_total(
+            list(importancia[0].index), list(matriz.index)
+        )
+        esquerda, direita = graficos.criar_areas_dos_graficos(largura_total)
         with esquerda:
             _mostrar_matriz_guardada(matriz)
         with direita:

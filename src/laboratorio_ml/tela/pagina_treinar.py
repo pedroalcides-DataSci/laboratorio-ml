@@ -382,10 +382,10 @@ def _mostrar_validacao(resultado: dict) -> None:
         )
 
 
-def _mostrar_curva_roc(curva: pd.DataFrame) -> None:
+def _mostrar_curva_roc(curva: pd.DataFrame, largura_total: bool) -> None:
     """Mostra a curva ROC (só na classificação) com uma explicação curta."""
-    esquerda, _ = st.columns(2)
-    with esquerda:
+    area = st.container() if largura_total else st.columns(2)[0]
+    with area:
         st.markdown("**Curva ROC (dados de teste)**")
         st.caption(
             "Quanto mais a curva encosta no canto de cima à esquerda, melhor. A linha "
@@ -419,7 +419,12 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
     _mostrar_validacao(resultado)
     _mostrar_as_reguas(resultado)
 
-    esquerda, direita = st.columns(2)
+    matriz = resultado.get("matriz_confusao")
+    largura_total = graficos.nomes_pedem_largura_total(
+        list(resultado["importancia"].index),
+        [] if matriz is None else list(matriz.index),
+    )
+    esquerda, direita = graficos.criar_areas_dos_graficos(largura_total)
     with esquerda:
         if "matriz_confusao" in resultado:
             detalhes = resultado["matriz_confusao"]
@@ -452,7 +457,7 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
             )
 
     if "curva_roc" in resultado:
-        _mostrar_curva_roc(resultado["curva_roc"])
+        _mostrar_curva_roc(resultado["curva_roc"], largura_total)
 
     with st.expander("Ver os números dos gráficos"):
         _mostrar_numeros_dos_graficos(detalhes, resultado)

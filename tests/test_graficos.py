@@ -775,7 +775,7 @@ def test_chute_tem_escala_de_cor_propria_na_roc_e_na_curva_de_aprendizado():
 @pytest.mark.parametrize(
     ("quantas", "angulo", "altura"),
     # Com os nomes em pé a altura é por linha: uma altura total os incluiria.
-    [(2, 0, 220), (10, 0, 450), (35, -90, {"step": 22})],
+    [(2, 0, 220), (10, -90, {"step": 45}), (35, -90, {"step": 22})],
 )
 def test_matriz_com_muitas_classes_poe_os_nomes_do_topo_em_pe(quantas, angulo, altura):
     classes = [f"classe {i}" for i in range(quantas)]
@@ -810,3 +810,40 @@ def test_roc_cresce_com_a_legenda_para_as_curvas_nao_sumirem(quantas, altura):
     assert (
         graficos.criar_grafico_roc(_curvas_roc(quantas)).to_dict()["height"] == altura
     )
+
+
+def test_legenda_do_erro_fica_embaixo_para_nao_espremer_os_pontos():
+    previsoes = pd.DataFrame({"Real": [1.0, 2.0], "Previsto": [1.1, 1.9]})
+    camadas = graficos.criar_grafico_previsoes(previsoes).to_dict()["layer"]
+    assert camadas[1]["encoding"]["color"]["legend"]["orient"] == "bottom"
+
+
+@pytest.mark.parametrize(
+    ("colunas", "classes", "empilha"),
+    [
+        (["temperatura", "tempo_de_emprego_anos"], ["calote", "pagou"], False),
+        (["area_total_construida_em_metros"], [], True),
+        (["x"], ["desgaste", "sem falha", "superaquecimento"], True),
+        (["x"], [str(i) for i in range(11)], False),
+        (["x"], [f"faixa {i}" for i in range(11)], True),
+    ],
+)
+def test_nomes_compridos_pedem_os_graficos_um_embaixo_do_outro(
+    colunas, classes, empilha
+):
+    assert graficos.nomes_pedem_largura_total(colunas, classes) is empilha
+
+
+@pytest.mark.parametrize(
+    ("classes", "angulo"),
+    [
+        (["desgaste", "sem falha", "superaquecimento"], -90),
+        (["calote", "pagou"], 0),
+    ],
+)
+def test_nomes_do_topo_da_matriz_ficam_em_pe_quando_nao_cabem_deitados(classes, angulo):
+    valores = [[1] * len(classes) for _ in classes]
+    matriz = pd.DataFrame(valores, index=classes, columns=classes)
+    matriz.index.name, matriz.columns.name = "Real", "Previsto"
+    eixo = graficos.criar_grafico_confusao(matriz).to_dict()["layer"][0]["encoding"]
+    assert eixo["x"]["axis"]["labelAngle"] == angulo

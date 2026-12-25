@@ -10,8 +10,14 @@ import pandas as pd
 import streamlit as st
 
 MAXIMO_COLUNAS_NO_GRAFICO = 15
-# Com mais classes que isto, os nomes no topo da matriz de confusão não cabem deitados.
-MAXIMO_CLASSES_COM_NOMES_DEITADOS = 10
+# Com mais classes que isto, a matriz de confusão encolhe as linhas e os números.
+MAXIMO_CLASSES_COM_QUADROS_GRANDES = 10
+# "Letras dos nomes" = quantidade de classes × tamanho do maior nome. Acima destes
+# valores, os nomes não cabem deitados numa matriz de meia largura (janela estreita)
+# ou nem na largura toda.
+MAXIMO_LETRAS_LADO_A_LADO = 36
+MAXIMO_LETRAS_DEITADAS = 45
+MAXIMO_LETRAS_DE_COLUNA_LADO_A_LADO = 25  # nome de coluna no ranking de importância
 # A ROC tem uma linha de legenda por classe, e a altura dela inclui a legenda.
 ALTURA_DA_ROC = 380
 ALTURA_DA_ROC_SEM_LEGENDA = 340
@@ -246,18 +252,41 @@ def criar_grafico_importancia(
     return alt.layer(*camadas).properties(height=alt.Step(26))
 
 
-def _medidas_da_confusao(quantas_classes: int) -> dict:
+def _letras_dos_nomes(classes: list) -> int:
+    return len(classes) * max((len(str(classe)) for classe in classes), default=0)
+
+
+def nomes_pedem_largura_total(colunas: list, classes: list) -> bool:
+    """Diz se a matriz, a importância e a ROC ficam melhor uma embaixo da outra.
+
+    O Python não sabe a largura da janela. Decidir pelo tamanho dos nomes garante que,
+    numa janela estreita, os nomes compridos não esmaguem os gráficos lado a lado.
+    """
+    coluna_comprida = any(
+        len(str(coluna)) > MAXIMO_LETRAS_DE_COLUNA_LADO_A_LADO for coluna in colunas
+    )
+    return coluna_comprida or _letras_dos_nomes(classes) > MAXIMO_LETRAS_LADO_A_LADO
+
+
+def criar_areas_dos_graficos(empilhar: bool) -> list:
+    """Duas áreas: lado a lado ou, com nomes compridos, uma embaixo da outra."""
+    return [st.container(), st.container()] if empilhar else st.columns(2)
+
+
+def _medidas_da_confusao(classes: list) -> dict:
     """Eixo do topo, altura do gráfico e letra da matriz, conforme as classes.
 
-    Com muitas classes os nomes do topo ficam em pé (deitados, um cobriria o outro), e
-    as linhas e os números encolhem. A altura passa a ser contada por linha (alt.Step):
-    uma altura total incluiria os nomes em pé e espremeria os quadros.
+    Quando os nomes não cabem deitados no topo, eles ficam em pé, e a altura passa a ser
+    contada por linha (alt.Step): uma altura total incluiria os nomes em pé e espremeria
+    os quadros.
     """
-    if quantas_classes <= MAXIMO_CLASSES_COM_NOMES_DEITADOS:
-        altura = max(220, 45 * quantas_classes)
-        return {"eixo": {"labelAngle": 0}, "altura": altura, "letra": 15}
+    poucas = len(classes) <= MAXIMO_CLASSES_COM_QUADROS_GRANDES
+    linha, letra = (45, 15) if poucas else (22, 10)
+    if poucas and _letras_dos_nomes(classes) <= MAXIMO_LETRAS_DEITADAS:
+        altura = max(220, linha * len(classes))
+        return {"eixo": {"labelAngle": 0}, "altura": altura, "letra": letra}
     em_pe = {"labelAngle": -90, "labelAlign": "left", "labelBaseline": "middle"}
-    return {"eixo": em_pe, "altura": alt.Step(22), "letra": 10}
+    return {"eixo": em_pe, "altura": alt.Step(linha), "letra": letra}
 
 
 @_no_formato_brasileiro
@@ -271,7 +300,7 @@ def criar_grafico_confusao(matriz: pd.DataFrame) -> alt.LayerChart:
     """
     cores = _escolher_cores()
     classes = matriz.index.tolist()
-    medidas = _medidas_da_confusao(len(classes))
+    medidas = _medidas_da_confusao(classes)
     tabela = matriz.stack().reset_index(name="Exemplos")
     tabela["Resultado"] = (tabela["Real"] == tabela["Previsto"]).map(
         {True: "Acerto", False: "Erro"}
@@ -381,7 +410,8 @@ def criar_grafico_previsoes(
             color=alt.Color(
                 "Erro:Q",
                 scale=alt.Scale(range=[cores["acerto"], cores["erro"]]),
-                legend=alt.Legend(title="Tamanho do erro"),
+                # Embaixo: ao lado, numa janela estreita, sobrava um fio de gráfico.
+                legend=alt.Legend(title="Tamanho do erro", orient="bottom"),
             ),
             tooltip=[
                 alt.Tooltip("Real:Q", format=".2f"),
@@ -390,7 +420,7 @@ def criar_grafico_previsoes(
             ],
         )
     )
-    return (linha + pontos).properties(height=380)
+    return (linha + pontos).properties(height=430)
 
 
 @_no_formato_brasileiro

@@ -2046,6 +2046,8 @@ def test_historico_do_chute_em_regressao_nao_manda_repetir(tela):
     [
         ("Demanda de sorvete (vendas por dia)", 0),
         ("Demanda alta ou baixa (dias de uma loja)", 2),
+        # Classes de nomes compridos: um gráfico embaixo do outro.
+        ("Falha de máquinas (sensores de uma fábrica)", 0),
     ],
 )
 def test_grafico_guardado_sozinho_usa_a_largura_toda(tela, exemplo, metades):
@@ -2062,6 +2064,28 @@ def test_grafico_guardado_sozinho_usa_a_largura_toda(tela, exemplo, metades):
         )
     ]
     assert len(com_titulo_de_grafico) == metades
+
+
+@pytest.mark.parametrize(
+    ("exemplo", "lado_a_lado"),
+    [
+        ("Demanda alta ou baixa (dias de uma loja)", 3),
+        ("Falha de máquinas (sensores de uma fábrica)", 0),
+    ],
+)
+def test_resultado_com_nomes_compridos_poe_os_graficos_em_largura_total(
+    tela, exemplo, lado_a_lado
+):
+    tela.selectbox(key="exemplo").select(exemplo).run()
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    titulos = ("Matriz de confusão", "Colunas mais importantes", "Curva ROC")
+    em_colunas = [
+        coluna
+        for coluna in tela.columns
+        if any(titulo in m.value for m in coluna.markdown for titulo in titulos)
+    ]
+    assert len(em_colunas) == lado_a_lado
 
 
 def test_codigo_python_do_historico_quebra_as_linhas_longas(tela):
