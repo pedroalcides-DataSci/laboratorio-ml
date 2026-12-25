@@ -10,6 +10,8 @@ import pandas as pd
 import streamlit as st
 
 MAXIMO_COLUNAS_NO_GRAFICO = 15
+# Com mais classes que isto, os nomes no topo da matriz de confusão não cabem deitados.
+MAXIMO_CLASSES_COM_NOMES_DEITADOS = 10
 CASAS_MAXIMAS_DO_EIXO = 6  # um parâmetro com mais casas que isso não cabe no eixo
 # Na comparação, só escreve a nota dentro da barra se ela tiver ao menos essa fração
 # da maior (barras muito curtas não comportam o número).
@@ -239,6 +241,18 @@ def criar_grafico_importancia(
     return alt.layer(*camadas).properties(height=alt.Step(26))
 
 
+def _medidas_da_confusao(quantas_classes: int) -> dict:
+    """Eixo do topo, altura de cada linha e letra da matriz, conforme as classes.
+
+    Com muitas classes os nomes do topo ficam em pé (deitados, um cobriria o outro), e
+    as linhas e os números encolhem para a matriz caber na tela.
+    """
+    if quantas_classes <= MAXIMO_CLASSES_COM_NOMES_DEITADOS:
+        return {"eixo": {"labelAngle": 0}, "altura": 45, "letra": 15}
+    em_pe = {"labelAngle": -90, "labelAlign": "left", "labelBaseline": "middle"}
+    return {"eixo": em_pe, "altura": 22, "letra": 10}
+
+
 @_no_formato_brasileiro
 def criar_grafico_confusao(matriz: pd.DataFrame) -> alt.LayerChart:
     """Quadro de acertos (verde) e erros (laranja).
@@ -250,6 +264,7 @@ def criar_grafico_confusao(matriz: pd.DataFrame) -> alt.LayerChart:
     """
     cores = _escolher_cores()
     classes = matriz.index.tolist()
+    medidas = _medidas_da_confusao(len(classes))
     tabela = matriz.stack().reset_index(name="Exemplos")
     tabela["Resultado"] = (tabela["Real"] == tabela["Previsto"]).map(
         {True: "Acerto", False: "Erro"}
@@ -263,7 +278,7 @@ def criar_grafico_confusao(matriz: pd.DataFrame) -> alt.LayerChart:
         x=alt.X(
             "Previsto:N",
             sort=classes,
-            axis=_eixo_com_todos_os_nomes(labelAngle=0, orient="top"),
+            axis=_eixo_com_todos_os_nomes(orient="top", **medidas["eixo"]),
         ),
         y=alt.Y("Real:N", sort=classes, axis=_eixo_com_todos_os_nomes()),
         tooltip=[
@@ -299,7 +314,7 @@ def criar_grafico_confusao(matriz: pd.DataFrame) -> alt.LayerChart:
         f"(datum.Resultado == '{resultado}' && datum['Proporção'] > {limite})"
         for resultado, limite in limites.items()
     )
-    numeros = base.mark_text(fontSize=15).encode(
+    numeros = base.mark_text(fontSize=medidas["letra"]).encode(
         text="Exemplos:Q",
         color=alt.condition(
             quadro_forte,
@@ -307,7 +322,9 @@ def criar_grafico_confusao(matriz: pd.DataFrame) -> alt.LayerChart:
             alt.value(cores["texto"]),
         ),
     )
-    return alt.layer(*camadas, numeros).properties(height=max(220, 45 * len(classes)))
+    return alt.layer(*camadas, numeros).properties(
+        height=max(220, medidas["altura"] * len(classes))
+    )
 
 
 def calcular_limites_previsoes(previsoes: pd.DataFrame) -> list[float]:

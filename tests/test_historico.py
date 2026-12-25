@@ -7,7 +7,13 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from laboratorio_ml import config
-from laboratorio_ml.motor import guardados, historico, preparacao, versoes
+from laboratorio_ml.motor import (
+    guardados,
+    historico,
+    modelos,
+    preparacao,
+    versoes,
+)
 from laboratorio_ml.motor.dados import ErroLaboratorio
 from laboratorio_ml.tela import pagina_historico
 
@@ -694,3 +700,36 @@ def test_valor_impossivel_ja_guardado_nao_derruba_a_pagina(quebrado):
     tela = AppTest.from_function(pagina, default_timeout=60).run()
     assert not tela.exception
     assert pagina_historico.montar_csv(historico.listar_experimentos())
+
+
+MATRIZ_GUARDADA = {"classes": ["a", "b"], "contagens": [[5, 1], [2, 7]]}
+
+
+@pytest.mark.parametrize(
+    ("mudanca", "trechos"),
+    [
+        # Repetir não cria nenhum gráfico: a frase não pode mandar repetir.
+        (
+            {"modelo": modelos.REFERENCIA, "tipo_problema": "Regressão"},
+            ["O chute não olha as colunas"],
+        ),
+        (
+            {"importancia": {"colunas": ["a"]}, "tem_importancia": True},
+            ["mais de 30 classes"],
+        ),
+        ({"tipo_problema": "Regressão", "tem_importancia": True}, []),
+        (
+            {"matriz_confusao": MATRIZ_GUARDADA, "tem_matriz": True, "grupo_busca": 3},
+            ["não é calculada nas tentativas de uma busca"],
+        ),
+        # Experimento de antes de os gráficos serem guardados.
+        ({}, ["A matriz de confusão deste", "A importância das colunas deste"]),
+    ],
+)
+def test_historico_explica_por_que_falta_cada_grafico(mudanca, trechos):
+    tem = {"tem_matriz": False, "tem_importancia": False}
+    tem |= {chave: mudanca[chave] for chave in tem if chave in mudanca}
+    frases = pagina_historico.explicar_graficos_ausentes(EXPERIMENTO | mudanca, **tem)
+    assert len(frases) == len(trechos)
+    for trecho, frase in zip(trechos, frases, strict=True):
+        assert trecho in frase

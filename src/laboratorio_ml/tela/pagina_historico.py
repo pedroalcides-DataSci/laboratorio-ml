@@ -350,34 +350,87 @@ def _mostrar_detalhes(experimento: dict) -> None:
     reguas_na_tela.mostrar_perguntas_da_arvore(experimento.get("reguas") or {})
 
 
+def _explicar_a_falta_da_matriz(experimento: dict) -> str:
+    # O chute guardado (reguas) e a importância só existem em treinos que já guardavam
+    # a matriz. Neles, ela só fica vazia quando há classes demais.
+    guardava = experimento.get("reguas") or experimento.get("importancia")
+    if guardava and not experimento.get("matriz_confusao"):
+        return (
+            "A matriz de confusão não foi guardada porque há mais de "
+            f"{guardados.MAXIMO_CLASSES_GUARDADAS} classes. Ela aparece ao repetir o "
+            "treino."
+        )
+    return (
+        "A matriz de confusão deste experimento não foi guardada. Repita o experimento "
+        "para vê-la."
+    )
+
+
+def _explicar_a_falta_da_importancia(experimento: dict) -> str:
+    if experimento["modelo"] == modelos.REFERENCIA:
+        return "O chute não olha as colunas, então não há importância para mostrar."
+    if experimento.get("grupo_busca"):
+        return (
+            "A importância das colunas não é calculada nas tentativas de uma busca, "
+            "para a busca não ficar lenta. Repita o experimento para vê-la."
+        )
+    return (
+        "A importância das colunas deste experimento não foi guardada. Repita o "
+        "experimento para vê-la."
+    )
+
+
+def explicar_graficos_ausentes(
+    experimento: dict, tem_matriz: bool, tem_importancia: bool
+) -> list[str]:
+    """Diz por que falta cada gráfico, e só manda repetir o treino quando adianta.
+
+    Na regressão não existe matriz de confusão: a falta dela não precisa de explicação.
+    """
+    frases = []
+    if experimento["tipo_problema"] == dados.CLASSIFICACAO and not tem_matriz:
+        frases.append(_explicar_a_falta_da_matriz(experimento))
+    if not tem_importancia:
+        frases.append(_explicar_a_falta_da_importancia(experimento))
+    return frases
+
+
+def _mostrar_matriz_guardada(matriz: pd.DataFrame) -> None:
+    st.markdown("**Matriz de confusão (dados de teste)**")
+    st.altair_chart(graficos.criar_grafico_confusao(matriz))
+
+
+def _mostrar_importancia_guardada(
+    valores: pd.Series, desvios: pd.Series, medida: str
+) -> None:
+    st.markdown("**Colunas mais importantes para o modelo**")
+    st.caption(f"Quanto a nota ({medida}) cai quando a coluna é embaralhada.")
+    st.altair_chart(graficos.criar_grafico_importancia(valores, desvios))
+
+
 def _mostrar_graficos_guardados(experimento: dict) -> None:
-    """Desenha os gráficos que o histórico guardou, sem treinar de novo."""
+    """Desenha os gráficos que o histórico guardou, sem treinar de novo.
+
+    Com os dois gráficos, eles ficam lado a lado; um só ocupa a largura toda.
+    """
     matriz = guardados.dicionario_para_matriz(experimento.get("matriz_confusao") or {})
     importancia = guardados.dicionario_para_importancia(
         experimento.get("importancia") or {}
     )
-    if matriz is None and importancia is None:
-        st.caption(
-            "Os gráficos deste experimento não foram guardados. Repita o experimento "
-            "para vê-los."
-        )
-        return
-    esquerda, direita = st.columns(2)
-    if matriz is not None:
+    if matriz is not None and importancia is not None:
+        esquerda, direita = st.columns(2)
         with esquerda:
-            st.markdown("**Matriz de confusão (dados de teste)**")
-            st.altair_chart(graficos.criar_grafico_confusao(matriz))
-    with direita:
-        if importancia is not None:
-            valores, desvios, medida = importancia
-            st.markdown("**Colunas mais importantes para o modelo**")
-            st.caption(f"Quanto a nota ({medida}) cai quando a coluna é embaralhada.")
-            st.altair_chart(graficos.criar_grafico_importancia(valores, desvios))
-        elif experimento.get("grupo_busca"):
-            st.caption(
-                "A importância das colunas não é calculada nas tentativas de uma busca, "
-                "para a busca não ficar lenta. Repita o experimento para vê-la."
-            )
+            _mostrar_matriz_guardada(matriz)
+        with direita:
+            _mostrar_importancia_guardada(*importancia)
+    elif matriz is not None:
+        _mostrar_matriz_guardada(matriz)
+    elif importancia is not None:
+        _mostrar_importancia_guardada(*importancia)
+    for frase in explicar_graficos_ausentes(
+        experimento, matriz is not None, importancia is not None
+    ):
+        st.caption(frase)
 
 
 def _mostrar_codigo_python(experimento: dict) -> None:
@@ -405,7 +458,7 @@ def _mostrar_codigo_python(experimento: dict) -> None:
             "as linhas do começo, que dizem onde está o arquivo e como lê-lo."
         )
         _mostrar_botoes_do_codigo(experimento, script)
-        st.code(script, language="python")
+        st.code(script, language="python", wrap_lines=True)
 
 
 def _mostrar_botoes_do_codigo(experimento: dict, script: str) -> None:

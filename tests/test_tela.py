@@ -1924,7 +1924,7 @@ def test_historico_mostra_os_graficos_guardados_sem_treinar(tela):
     pagina = abrir_pagina_historico()
     assert not pagina.exception
     assert any("Colunas mais importantes" in m.value for m in pagina.markdown)
-    assert not any("não foram guardados" in c.value for c in pagina.caption)
+    assert not any("não foi guardada" in c.value for c in pagina.caption)
 
 
 def test_tela_e_historico_mostram_o_que_o_chute_respondeu(tela):
@@ -2027,3 +2027,43 @@ def test_tela_sem_a_arvore_pequena_mostra_as_outras_linhas(tela_csv):
     assert not tela_csv.exception
     assert not tela_csv.error
     assert list(tela_csv.table[0].value.index) == ["Chute", "Seu modelo"]
+
+
+def test_historico_do_chute_em_regressao_nao_manda_repetir(tela):
+    tela.selectbox(key="exemplo").select("Demanda de sorvete (vendas por dia)")
+    tela.selectbox(key="modelo").select(modelos.REFERENCIA).run()
+    tela.button(key="treinar").click().run()
+    pagina = abrir_pagina_historico()
+    assert not pagina.exception
+    legendas = [c.value for c in pagina.caption]
+    assert any("O chute não olha as colunas" in legenda for legenda in legendas)
+    assert not any("Repita o experimento" in legenda for legenda in legendas)
+
+
+@pytest.mark.parametrize(
+    ("exemplo", "metades"),
+    [
+        ("Demanda de sorvete (vendas por dia)", 0),
+        ("Demanda alta ou baixa (dias de uma loja)", 2),
+    ],
+)
+def test_grafico_guardado_sozinho_usa_a_largura_toda(tela, exemplo, metades):
+    tela.selectbox(key="exemplo").select(exemplo).run()
+    tela.button(key="treinar").click().run()
+    pagina = abrir_pagina_historico()
+    assert not pagina.exception
+    com_titulo_de_grafico = [
+        coluna
+        for coluna in pagina.columns
+        if any(
+            "Matriz de confusão" in m.value or "Colunas mais importantes" in m.value
+            for m in coluna.markdown
+        )
+    ]
+    assert len(com_titulo_de_grafico) == metades
+
+
+def test_codigo_python_do_historico_quebra_as_linhas_longas(tela):
+    tela.button(key="treinar").click().run()
+    (codigo,) = abrir_pagina_historico().code
+    assert codigo.proto.wrap_lines

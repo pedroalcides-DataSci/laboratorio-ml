@@ -3,6 +3,7 @@ import re
 import tomllib
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -767,3 +768,20 @@ def test_chute_tem_escala_de_cor_propria_na_roc_e_na_curva_de_aprendizado():
         resolucao = grafico.to_dict()["resolve"]
         assert resolucao["scale"]["color"] == "independent"
         assert resolucao["legend"]["color"] == "independent"
+
+
+@pytest.mark.parametrize(
+    ("quantas", "angulo", "altura"), [(2, 0, 220), (10, 0, 450), (35, -90, 770)]
+)
+def test_matriz_com_muitas_classes_poe_os_nomes_do_topo_em_pe(quantas, angulo, altura):
+    classes = [f"classe {i}" for i in range(quantas)]
+    matriz = pd.DataFrame(
+        np.eye(quantas, dtype=int),
+        index=pd.Index(classes, name="Real"),
+        columns=pd.Index(classes, name="Previsto"),
+    )
+    grafico = graficos.criar_grafico_confusao(matriz).to_dict()
+    assert grafico["height"] == altura
+    for camada in grafico["layer"]:
+        assert camada["encoding"]["x"]["axis"]["labelAngle"] == angulo
+    assert grafico["layer"][-1]["mark"]["fontSize"] == (15 if quantas <= 10 else 10)
