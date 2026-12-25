@@ -7,13 +7,13 @@ busca gravam nela.
 import json
 import sqlite3
 from contextlib import closing
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 from streamlit.testing.v1 import AppTest
 
 from laboratorio_ml import config
-from laboratorio_ml.motor import dados, exemplos, versoes
+from laboratorio_ml.motor import dados, exemplos, historico, versoes
 from laboratorio_ml.tela import controles, pagina_treinar
 
 CLASSES = "Demanda alta ou baixa (dias de uma loja)"
@@ -97,7 +97,9 @@ def montar_esperado(tela, linha, exemplo, medidas, **proprios) -> dict:
     """Os 28 campos que a linha precisa ter. "proprios" muda entre treino e busca."""
     escolhas = tela.session_state[pagina_treinar.CHAVE_ASSINATURA]["escolhas"]
     assert (escolhas["tamanho_teste"], escolhas["semente"]) == (0.3, 7)
-    datetime.fromisoformat(linha["data_hora"])  # dá erro se não for uma data
+    # A data é a de agora (com folga, porque o banco guarda só até os segundos).
+    idade = datetime.now() - datetime.fromisoformat(linha["data_hora"])
+    assert timedelta(0) <= idade < timedelta(minutes=5)
     tabela = exemplos.carregar_exemplo(exemplo)
     esperado = {
         "data_hora": linha["data_hora"],
@@ -220,4 +222,44 @@ def test_busca_grava_todos_os_campos_de_cada_tentativa(exemplo, separacao):
             validacao=tentativa["validacao"],
             matriz_confusao=tentativa["matriz_confusao"],
             importancia={},  # não é calculada: deixaria a busca lenta
+        )
+
+
+@pytest.mark.parametrize(
+    ("modo", "botao"),
+    [(controles.MODO_UM_TREINO, "treinar"), (controles.MODO_BUSCA, "buscar")],
+)
+def test_linhas_sem_o_alvo_nao_entram_na_conta(modo, botao):
+    def pagina():
+        from laboratorio_ml.tela import controles, pagina_treinar
+
+        pagina_treinar.mostrar(controles.FONTE_CSV)
+
+    # 100 linhas, 20 delas com o alvo vazio: o histórico guarda as 80 usadas.
+    linhas = [f"{i % 13};{'' if i % 5 == 0 else 'ab'[i % 2]}" for i in range(100)]
+    conteudo = "\n".join(["valor;classe", *linhas]).encode()
+    tela = AppTest.from_function(pagina, default_timeout=60).run()
+    tela.file_uploader(key="arquivo").set_value(("t.csv", conteudo, "text/csv")).run()
+    tela.selectbox(key="modelo").select(ARVORE).run()
+    tela.radio(key="modo").set_value(modo).run()
+    if modo == controles.MODO_BUSCA:
+        chave = f"busca_{ARVORE}_profundidade_maxima"
+        tela.checkbox(key=f"{chave}_variar").check().run()
+    clicar(tela, botao)
+    assert {linha["linhas"] for linha in ler_linhas_do_banco()} == {80}
+
+
+@pytest.mark.parametrize("esquecido", historico.CAMPOS_MEDIDOS)
+def test_esquecer_uma_medida_da_erro_em_vez_de_salvar_em_branco(esquecido):
+    medidas = {campo: {} for campo in historico.CAMPOS_MEDIDOS if campo != esquecido}
+    with pytest.raises(KeyError, match=esquecido):
+        historico.montar_registro(
+            {},
+            medidas,
+            dados="vendas.csv",
+            impressao_digital="",
+            linhas=1,
+            nome="",
+            grupo_busca=0,
+            importancia={},
         )
