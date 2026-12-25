@@ -43,7 +43,7 @@ Como ler:
 - **Modelo quase igual a ela:** talvez a regra de poucas perguntas já baste, e ela você consegue explicar para qualquer pessoa.
 - **Chute recente melhor que o chute comum:** os valores estão subindo ou caindo com o tempo. Se for pior, os dados provavelmente variam em ciclos (como as estações do ano).
 
-A árvore pequena usa as mesmas colunas e o mesmo treino do seu modelo, mas a preparação é sempre a mesma (sem mudar a escala), para as perguntas saírem nas unidades do arquivo. Quando as duas respostas de uma pergunta são iguais, ela não aparece. A validação cruzada e os gráficos continuam comparando só com o chute.
+A árvore pequena usa as mesmas colunas e o mesmo treino do seu modelo, mas a preparação é sempre a mesma (sem mudar a escala), para as perguntas saírem nas unidades do arquivo. O limite de uma pergunta só ganha ponto de milhar em colunas com casas decimais (`renda até 1.098,8?`): numa coluna só de inteiros ele pode ser um ano ou um código (`ano até 2020,5?`). Quando as duas respostas de uma pergunta são iguais, ela não aparece. A validação cruzada e os gráficos continuam comparando só com o chute.
 
 ## Treino × teste
 

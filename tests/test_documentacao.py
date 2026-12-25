@@ -1,4 +1,5 @@
 import re
+from pathlib import Path
 
 import pytest
 from streamlit.testing.v1 import AppTest
@@ -153,3 +154,17 @@ def test_documentacao_explica_a_separacao_pelo_tempo(texto_dos_docs):
     assert "### Separar pelo tempo" in texto_dos_docs
     assert "janelas no tempo" in texto_dos_docs
     assert "31/12/2024" in texto_dos_docs
+
+
+def test_documentacao_do_tema_cita_so_o_que_existe_no_menu():
+    raiz = Path(__file__).parent.parent
+    for arquivo in ("README.md", "docs/01_comece_aqui.md"):
+        texto = (raiz / arquivo).read_text(encoding="utf-8")
+        assert "Settings" not in texto and "system setting" not in texto
+        assert "**System**" in texto and "**Light**" in texto
+
+
+def test_documentacao_avisa_que_o_historico_guarda_valores_do_csv():
+    raiz = Path(__file__).parent.parent
+    for arquivo in ("README.md", "docs/06_historico_e_prever.md"):
+        assert "bairro é Jardins?" in (raiz / arquivo).read_text(encoding="utf-8")

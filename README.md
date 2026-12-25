@@ -93,7 +93,7 @@ No navegador:
 
 Pronto: o laboratório está funcionando. Para saber o que cada parte faz, abra a página **Documentação** no menu.
 
-O visual tem **tema claro e escuro**. Para trocar, clique no menu **⋮** (canto de cima, à direita), em **Settings**, e escolha o tema (ou deixe seguir o do seu Windows).
+O visual tem **tema claro e escuro**. Para trocar, clique no menu **⋮** (canto de cima, à direita) e escolha **Light** (claro), **Dark** (escuro) ou **System** (segue o do seu Windows).
 
 ### Passo 6. Fechar o laboratório
 
@@ -154,6 +154,8 @@ Tudo o que você faz fica **só no seu computador**, dentro da pasta do projeto,
   - **Baixar:** exporta a tabela em CSV (abre direto no Excel em português).
 
 O CSV enviado é usado só na memória. O histórico guarda apenas o nome do arquivo, uma "impressão digital" dele (um código curto que muda se o conteúdo mudar), os nomes das colunas e das classes, os resultados (notas, réguas, matriz de confusão, importância) e as versões das bibliotecas.
+
+**Atenção:** a regra da árvore pequena guarda também **alguns valores do seu CSV**, como em `bairro é Jardins?` ou `area_m2 até 72,5?`, e eles vão junto no backup. Se os seus dados são pessoais, pense nisso antes de passar o backup para alguém.
 
 ## Como o código se divide
 

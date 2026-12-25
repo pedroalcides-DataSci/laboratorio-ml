@@ -53,6 +53,8 @@ Abra **Backup do histórico**.
 
 **O backup não inclui os modelos salvos** (a pasta `dados/processados/modelos/`). Para guardar os modelos, copie a pasta.
 
+**O backup leva alguns valores do seu CSV:** a regra da árvore pequena cita valores das colunas, como em `bairro é Jardins?`. Se os dados são pessoais, pense nisso antes de passar o arquivo para alguém.
+
 Dica: faça um backup depois de uma sessão longa de testes e antes de atualizar o projeto.
 
 ## Prever

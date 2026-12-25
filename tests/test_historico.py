@@ -733,3 +733,16 @@ def test_historico_explica_por_que_falta_cada_grafico(mudanca, trechos):
     assert len(frases) == len(trechos)
     for trecho, frase in zip(trechos, frases, strict=True):
         assert trecho in frase
+
+
+def test_csv_do_historico_diz_de_qual_regua_e_cada_nota():
+    reguas = {
+        "arvore": {"notas": {"MAE": 2.0}, "regra": ["x"]},
+        "chute_recente": {"notas": {"MAE": 3.0}, "resposta": 1.0, "linhas": 5},
+    }
+    historico.salvar_experimento(EXPERIMENTO | {"reguas": reguas})
+    csv = pagina_historico.montar_csv(historico.listar_experimentos())
+    titulos, valores = csv.decode("utf-8-sig").splitlines()
+    lido = dict(zip(titulos.split(";"), valores.split(";"), strict=True))
+    assert lido["MAE (árvore pequena)"] == "2,0"
+    assert lido["MAE (chute recente)"] == "3,0"

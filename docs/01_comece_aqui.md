@@ -20,7 +20,7 @@ O laboratório ensina um modelo a prever algo a partir de uma tabela e mostra se
 | **Prever** | Usar um modelo salvo em um arquivo novo. |
 | **Documentação** | Esta página. |
 
-**Tema claro ou escuro:** clique no menu **⋮** (três pontinhos, no canto de cima à direita), em **Settings**, e escolha o tema. A opção "Use system setting" segue o tema do seu Windows.
+**Tema claro ou escuro:** clique no menu **⋮** (três pontinhos, no canto de cima à direita), e escolha **Light** (claro), **Dark** (escuro) ou **System** (segue o tema do seu Windows).
 
 ## Roteiro de 5 minutos
 
