@@ -598,10 +598,16 @@ def _aplicar_repeticao_aos_dados(
     avisos = repeticao.retirar_avisos()
     avisos += repeticao.preencher_alvo_e_colunas(pendente, identificacao, tabela)
     repeticao.cancelar_repeticao()
-    st.success(
-        f"Configuração do experimento Nº {pendente['id']} carregada. "
-        "Confira e clique em Treinar."
-    )
+    if pendente["modelo"] in modelos.PARAMETROS:
+        st.success(
+            f"Configuração do experimento Nº {pendente['id']} carregada. "
+            "Confira e clique em Treinar."
+        )
+    else:  # backup de outra versão: o aviso abaixo diz qual é o modelo
+        st.info(
+            f"Do experimento Nº {pendente['id']}, só os dados, o alvo e as colunas "
+            "foram preenchidos. Escolha o modelo e confira o resto antes de treinar."
+        )
     for aviso in avisos:
         st.warning(formato.proteger_markdown(aviso))
 

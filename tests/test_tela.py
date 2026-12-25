@@ -368,6 +368,17 @@ def abrir_tela_repetindo(experimento, fonte=None):
     return abrir_pagina_de_treino(fonte, {"repeticao_nova": experimento})
 
 
+def test_repetir_modelo_desconhecido_nao_diz_que_carregou_a_configuracao(tela):
+    tela.button(key="treinar").click().run()
+    (original,) = historico.listar_experimentos()
+    futuro = original | {"modelo": "SVM (versão futura)", "parametros": {}}
+    nova = abrir_tela_repetindo(futuro)
+    assert not nova.exception
+    assert not nova.success
+    assert any("só os dados, o alvo e as colunas" in i.value for i in nova.info)
+    assert any('"SVM (versão futura)" não existe' in w.value for w in nova.warning)
+
+
 def test_repetir_experimento_de_exemplo_preenche_os_controles(tela):
     tela.selectbox(key="exemplo").select("Calote no crédito (pedidos de empréstimo)")
     tela.selectbox(key="modelo").select("XGBoost").run()
