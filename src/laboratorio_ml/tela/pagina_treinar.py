@@ -299,6 +299,16 @@ def _treinou_o_proprio_chute(resultado: dict) -> bool:
     return resultado["modelo"] == modelos.REFERENCIA
 
 
+def _cor_da_diferenca(diferenca: float, casas: int, maior_e_melhor: bool) -> str:
+    """Verde se o modelo ganhou do chute, vermelho se perdeu, cinza se deu +0,000."""
+    if formato.formatar_diferenca(diferenca, casas) == formato.formatar_diferenca(
+        0, casas
+    ):
+        return "off"
+    # Em MAE e RMSE, cair é bom: a cor precisa inverter.
+    return "normal" if maior_e_melhor else "inverse"
+
+
 def _mostrar_notas(resultado: dict) -> None:
     """Mostra cada nota no teste, a do treino e a diferença para o chute."""
     notas = resultado["notas_teste"]
@@ -311,8 +321,7 @@ def _mostrar_notas(resultado: dict) -> None:
             f"{nome} no teste",
             formato.formatar_numero(nota, casas),
             delta=f"{formato.formatar_diferenca(nota - chute, casas)} contra o chute",
-            # Em MAE e RMSE, cair é bom: a cor precisa inverter.
-            delta_color="normal" if maior_e_melhor else "inverse",
+            delta_color=_cor_da_diferenca(nota - chute, casas, maior_e_melhor),
             delta_arrow="off",
         )
         no_treino = resultado["notas_treino"][nome]
@@ -370,14 +379,13 @@ def _mostrar_validacao(resultado: dict) -> None:
     escritas = formato.escrever_validacao(validado)
     for coluna, (nome, nota) in zip(st.columns(len(notas)), notas.items(), strict=True):
         chute = validado["notas_referencia"][nome]["media"]
-        diferenca = formato.formatar_diferenca(
-            nota["media"] - chute, formato.casas_da_nota(nome, chute)
-        )
+        casas = formato.casas_da_nota(nome, chute)
+        diferenca = nota["media"] - chute
         coluna.metric(
             f"{nome} (média)",
             escritas[nome],
-            delta=f"{diferenca} contra o chute",
-            delta_color="normal" if metricas[nome][2] else "inverse",
+            delta=f"{formato.formatar_diferenca(diferenca, casas)} contra o chute",
+            delta_color=_cor_da_diferenca(diferenca, casas, metricas[nome][2]),
             delta_arrow="off",
         )
 

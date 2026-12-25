@@ -293,6 +293,33 @@ def test_historico_tem_botao_de_baixar_csv(tela):
     assert {"baixar_historico", "baixar_backup"} <= chaves
 
 
+def test_diferenca_zero_contra_o_chute_fica_cinza(tela):
+    tela.selectbox(key="exemplo").select("Preço de imóveis (anúncios de venda)").run()
+    tela.selectbox(key="modelo").select(modelos.REFERENCIA).run()
+    tela.checkbox(key="validacao").check().run()
+    tela.button(key="treinar").click().run()
+    assert not tela.exception
+    assert len(tela.metric) == 6  # as 3 notas do teste e as 3 da validação
+    for metrica in tela.metric:
+        assert metrica.delta.startswith("+0,000")
+        assert metrica.proto.color == metrica.proto.MetricColor.GRAY
+
+
+@pytest.mark.parametrize(
+    ("diferenca", "maior_e_melhor", "cor"),
+    [
+        (0.2, True, "normal"),
+        (-0.2, True, "normal"),
+        (-0.2, False, "inverse"),
+        (0.0, False, "off"),
+        (-0.0004, False, "off"),  # na tela aparece +0,000
+        (0.0006, False, "inverse"),  # na tela aparece +0,001
+    ],
+)
+def test_cor_da_diferenca_acompanha_o_que_esta_escrito(diferenca, maior_e_melhor, cor):
+    assert pagina_treinar._cor_da_diferenca(diferenca, 3, maior_e_melhor) == cor
+
+
 def test_notas_mostram_a_diferenca_contra_o_chute(tela):
     tela.button(key="treinar").click().run()
     assert not tela.exception
