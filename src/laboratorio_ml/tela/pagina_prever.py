@@ -130,9 +130,11 @@ def _avisar_dados_estranhos(previsoes) -> None:
     if coluna is None:
         return
     com_aviso = previsoes[coluna] != ""
+    quantas = int(com_aviso.sum())
+    tem, dessas = ("tem", "dessa linha") if quantas == 1 else ("têm", "dessas linhas")
     st.warning(
-        f"{int(com_aviso.sum())} de {len(previsoes)} linhas têm dados fora do que o "
-        f'modelo viu no treino (veja a coluna "{coluna}"). A previsão dessas linhas '
+        f"{quantas} de {len(previsoes)} linhas {tem} dados fora do que o "
+        f'modelo viu no treino (veja a coluna "{coluna}"). A previsão {dessas} '
         "tem muito menos base: confira antes de usar. "
         f"Primeiro caso: {previsoes.loc[com_aviso, coluna].iloc[0]}."
     )

@@ -1727,6 +1727,22 @@ def test_historico_mostra_e_troca_o_nome_do_experimento(tela):
     assert historico.buscar_experimento(numero)["nome"] == "Segundo"
 
 
+@pytest.mark.parametrize(
+    ("avisos", "trechos"),
+    [
+        (["novo", ""], ["1 de 2 linhas tem dados", "A previsão dessa linha tem"]),
+        (["novo", "x"], ["2 de 2 linhas têm dados", "A previsão dessas linhas tem"]),
+    ],
+)
+def test_aviso_do_prever_concorda_com_a_quantidade(monkeypatch, avisos, trechos):
+    mostrados = []
+    monkeypatch.setattr(pagina_prever.st, "warning", mostrados.append)
+    previsoes = pd.DataFrame({"previsao": [1, 2], "aviso": avisos})
+    previsoes.attrs["coluna_aviso"] = "aviso"
+    pagina_prever._avisar_dados_estranhos(previsoes)
+    assert all(trecho in mostrados[0] for trecho in trechos), mostrados[0]
+
+
 def test_lista_de_modelos_do_prever_mostra_o_nome_quando_existe():
     experimento = {
         "id": 5,
