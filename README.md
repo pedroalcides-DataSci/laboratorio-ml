@@ -165,6 +165,19 @@ O CSV enviado é usado só na memória. O histórico guarda apenas o nome do arq
 | `src/laboratorio_ml/tela/` | Front-end: as páginas e os gráficos, feitos com Streamlit. |
 | `tests/` | Testes do motor e da tela. |
 
+### Onde mexer
+
+Os caminhos abaixo ficam dentro de `src/laboratorio_ml/`, menos `docs/`, `tests/` e o `README.md`.
+
+| O que você quer fazer | Arquivos que mudam |
+|---|---|
+| **Um modelo novo** | `motor/modelos.py` (o nome, `PARAMETROS` e `criar_modelo`), `motor/codigo_python.py` (`_importacoes` e `_argumentos_do_modelo`), `docs/03_modelos_e_parametros.md` e a lista de modelos deste `README.md`. Se o modelo usa distância, como o KNN, também `tela/pagina_treinar.py` (`_avisar_texto_em_ordem`). |
+| **Um parâmetro novo em um modelo** | `motor/modelos.py` (`PARAMETROS` e `criar_modelo`), `motor/codigo_python.py` (`_argumentos_do_modelo`) e `docs/03_modelos_e_parametros.md`. A tela, a busca e o histórico se ajustam sozinhos. |
+| **Uma informação nova no histórico** | Sempre: `motor/historico.py` (`COLUNAS_NOVAS` e `montar_registro`; se for lista ou dicionário, `COLUNAS_JSON`; se for número, `COLUNAS_NUMERICAS`), `motor/treino.py` e `motor/busca.py` (onde ela é calculada), `tela/pagina_historico.py` (onde ela aparece) e `tests/test_registro_do_historico.py`. Às vezes: `tela/pagina_treinar.py` e `tela/busca_na_tela.py` (se ela for diferente no treino e na busca), `tela/formato.py` e `docs/06_historico_e_prever.md`. |
+| **Um gráfico novo** | `tela/graficos.py`, a página que mostra o gráfico e `docs/05_notas_e_graficos.md`. Se ele precisar de um dado novo, também `motor/treino.py`. |
+
+Se você esquecer um lugar, quase sempre um teste falha e diz o que faltou.
+
 ## Fiscais de qualidade
 
 ```powershell
@@ -172,6 +185,14 @@ uv run ruff check .
 uv run ruff format .
 uv run pytest
 ```
+
+A suíte inteira leva cerca de 5 minutos. No dia a dia, dá para rodar só os testes rápidos (cerca de 1,5 minuto), que pulam as telas:
+
+```powershell
+uv run pytest --ignore=tests/test_tela.py
+```
+
+Antes de cada commit, rode a suíte inteira.
 
 ## Identidade visual
 
