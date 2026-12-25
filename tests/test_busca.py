@@ -375,3 +375,47 @@ def test_busca_com_um_exemplo_de_uma_classe_no_treino_diz_qual_classe():
             {"profundidade_maxima": [1, 2]},
             "F1",
         )
+
+
+def test_numero_grande_demais_para_a_arvore_pequena_nao_impede_a_busca():
+    x = np.arange(60, dtype=float)
+    tabela = pd.DataFrame({"massa": x * 1e39, "alvo": x * 2 + x % 7})
+    escolhas = {
+        "alvo": "alvo",
+        "colunas": ["massa"],
+        "tipo_problema": REGRESSAO,
+        "modelo": modelos.LINEAR,
+        "tamanho_teste": 0.2,
+        "semente": 42,
+        "preparacao": None,
+    }
+    resultado = busca.executar_busca(
+        tabela, escolhas, {}, {"forca_regularizacao": [0.1, 1.0]}, "R²"
+    )
+    assert "arvore" not in resultado["reguas"]
+    assert resultado["tentativas"][0]["notas_teste"]["R²"] > 0.9
+
+
+def test_matriz_da_busca_conta_os_erros_de_verdade():
+    tabela, escolhas = escolhas_do_iris()
+    resultado = busca.executar_busca(
+        tabela,
+        escolhas,
+        {"minimo_por_folha": 1},
+        {"profundidade_maxima": [1, 3]},
+        "Acurácia",
+    )
+    for tentativa in resultado["tentativas"]:
+        refeito = treino.treinar_modelo(
+            tabela, **escolhas, parametros=tentativa["parametros"]
+        )
+        matriz = refeito["matriz_confusao"].to_numpy()
+        assert tentativa["matriz_confusao"]["contagens"] == matriz.tolist()
+    # Com 1 pergunta só, a árvore não separa as 3 flores: a matriz não é perfeita.
+    rasa = next(
+        t
+        for t in resultado["tentativas"]
+        if t["parametros"]["profundidade_maxima"] == 1
+    )
+    contagens = np.array(rasa["matriz_confusao"]["contagens"])
+    assert np.trace(contagens) < contagens.sum()

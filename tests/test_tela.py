@@ -774,7 +774,11 @@ def test_cada_tentativa_da_busca_vai_para_o_historico_como_foi_mostrada(
             "notas_teste",
             "notas_referencia",
             "validacao",
+            "reguas",
+            "matriz_confusao",
+            "segundos_treino",
         ):
+            assert tentativa[campo], campo
             assert salvo[campo] == tentativa[campo], campo
         assert salvo["dados"] == exemplo
         assert salvo["impressao_digital"] == dados.calcular_impressao_digital(tabela)
@@ -1906,7 +1910,7 @@ def test_repetir_com_outra_versao_avisa_qual_mudou(tela):
     assert any("scikit-learn 0.1.0 (agora" in a for a in avisos_da_repeticao(nova))
 
 
-def test_treino_e_busca_guardam_o_tempo(tela):
+def test_treino_guarda_o_tempo(tela):
     tela.button(key="treinar").click().run()
     assert any("O treino levou" in c.value for c in tela.caption)
     (salvo,) = historico.listar_experimentos()
@@ -2012,3 +2016,14 @@ def test_treinar_o_chute_diz_que_e_o_proprio_chute(tela):
     tela.button(key="treinar").click().run()
     assert any("Este é o próprio chute" in c.value for c in tela.caption)
     assert "Seu modelo" not in tela.table[0].value.index
+
+
+def test_tela_sem_a_arvore_pequena_mostra_as_outras_linhas(tela_csv):
+    # O alvo oscila bastante, para "massa" não parecer uma cópia dele.
+    linhas = [f"{i}5e39;{i + i * 7 % 60}" for i in range(1, 60)]
+    _enviar_csv(tela_csv, "massa;valor", linhas)
+    tela_csv.selectbox(key="modelo").select(modelos.LINEAR).run()
+    tela_csv.button(key="treinar").click().run()
+    assert not tela_csv.exception
+    assert not tela_csv.error
+    assert list(tela_csv.table[0].value.index) == ["Chute", "Seu modelo"]

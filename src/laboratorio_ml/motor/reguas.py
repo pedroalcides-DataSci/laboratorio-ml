@@ -1,6 +1,9 @@
 """Réguas: respostas simples para saber se um modelo vale a complicação."""
 
+from decimal import Decimal
+
 import numpy as np
+import pandas as pd
 from sklearn.pipeline import Pipeline
 
 # No máximo 3 perguntas ao todo (2 níveis), e cada resposta vem de 5 linhas ou mais.
@@ -8,7 +11,11 @@ PARAMETROS_DA_ARVORE_PEQUENA = {"profundidade_maxima": 2, "minimo_por_folha": 5}
 # Parte final do treino que o chute recente usa: 1 linha em cada 5, no mínimo 2.
 PARTES_DO_TREINO = 5
 MINIMO_DE_LINHAS_RECENTES = 2
-ALGARISMOS_DO_LIMITE = 6
+ALGARISMOS_DO_NUMERO_PEQUENO = 4
+# A árvore do scikit-learn guarda cada número com uns 7 algarismos (float32). Até este
+# tamanho, ler o limite assim tira a sobra da conta: 72,45499801 volta a ser 72,455.
+MAIOR_LIMITE_EM_FLOAT32 = 1_000_000
+NUMERO_BRASILEIRO = str.maketrans(",.", ".,")
 
 
 def resposta_do_chute(real_treino: np.ndarray, classes: list[str]) -> str | float:
@@ -33,8 +40,14 @@ def escrever_resposta(resposta: object) -> str:
     elif abs(resposta) >= 1:
         texto = f"{resposta:.2f}"
     else:
-        texto = f"{resposta:.4g}"
-    return texto.translate(str.maketrans(",.", ".,"))
+        # Por extenso: 0,00003417, e não 3,417e-05. O "+ 0.0" evita o "-0".
+        texto = np.format_float_positional(
+            resposta + 0.0,
+            precision=ALGARISMOS_DO_NUMERO_PEQUENO,
+            fractional=False,
+            trim="-",
+        )
+    return texto.translate(NUMERO_BRASILEIRO)
 
 
 def _descrever_entradas(fluxo: Pipeline) -> list[tuple[str, str, object]]:
@@ -60,10 +73,22 @@ def _descrever_entradas(fluxo: Pipeline) -> list[tuple[str, str, object]]:
     return entradas
 
 
-def extrair_regra(fluxo: Pipeline, classes: list[str]) -> dict:
+def _so_tem_zero_e_um(valores: pd.Series) -> bool:
+    return bool(valores.dropna().isin([0, 1]).all())
+
+
+def _tem_casas_decimais(valores: pd.Series) -> bool:
+    return bool((valores.dropna() % 1 != 0).any())
+
+
+def extrair_regra(
+    fluxo: Pipeline, classes: list[str], entradas_treino: pd.DataFrame
+) -> dict:
     """Transforma a árvore treinada em perguntas encadeadas, com a resposta no fim.
 
-    Cada nó é {"resposta": ...} ou {"coluna", "tipo", "valor", "sim", "nao"}.
+    Cada nó é {"resposta": ...} ou {"coluna", "tipo", "valor", "sim", "nao"}. Nas
+    perguntas "até", "milhar" diz se o limite ganha ponto de milhar: só nas colunas com
+    casas decimais, porque uma de inteiros pode ser um ano ou um código.
     """
     modelo = fluxo.named_steps["modelo"]
     arvore = modelo.tree_
@@ -77,8 +102,12 @@ def extrair_regra(fluxo: Pipeline, classes: list[str]) -> dict:
                 return {"resposta": classes[int(codigo)]}
             return {"resposta": float(arvore.value[no][0][0])}
         coluna, tipo, valor = entradas[arvore.feature[no]]
+        milhar = False
         if tipo == "ate":
             valor, sim, nao = float(arvore.threshold[no]), esquerda, direita
+            milhar = _tem_casas_decimais(entradas_treino[coluna])
+            if _so_tem_zero_e_um(entradas_treino[coluna]):
+                tipo, valor = "igual", 0  # "é 0?" é mais claro que "até 0,5?"
         else:  # entrada 0 ou 1: o "sim" é o lado do 1
             sim, nao = direita, esquerda
         lado_sim, lado_nao = montar(sim), montar(nao)
@@ -89,6 +118,7 @@ def extrair_regra(fluxo: Pipeline, classes: list[str]) -> dict:
             "coluna": coluna,
             "tipo": tipo,
             "valor": valor,
+            "milhar": milhar,
             "sim": lado_sim,
             "nao": lado_nao,
         }
@@ -96,13 +126,19 @@ def extrair_regra(fluxo: Pipeline, classes: list[str]) -> dict:
     return montar(0)
 
 
+def _escrever_limite(limite: float, milhar: bool) -> str:
+    """Escreve o limite sem arredondar: arredondado, ele mandaria linhas ao lado errado."""
+    if abs(limite) < MAIOR_LIMITE_EM_FLOAT32:
+        limite = np.float32(limite)
+    exato = Decimal(np.format_float_positional(limite + 0.0, trim="-"))
+    return f"{exato:{',' if milhar else ''}f}".translate(NUMERO_BRASILEIRO)
+
+
 def _escrever_pergunta(no: dict) -> str:
     coluna = " ".join(str(no["coluna"]).split())  # sem quebras de linha no nome
     if no["tipo"] == "ate":
-        limite = np.format_float_positional(
-            no["valor"], precision=ALGARISMOS_DO_LIMITE, fractional=False, trim="-"
-        )
-        return f"{coluna} até {limite.replace('.', ',')}?"
+        limite = _escrever_limite(no["valor"], no["milhar"])
+        return f"{coluna} até {limite}?"
     if no["tipo"] == "rara":
         return f"{coluna} é uma categoria rara?"
     return f"{coluna} é {' '.join(str(no['valor']).split())}?"

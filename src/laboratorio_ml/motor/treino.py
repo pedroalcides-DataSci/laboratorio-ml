@@ -533,7 +533,7 @@ def _calcular_arvore_pequena(
         "notas": calcular_notas(
             tipo_problema, real_teste, fluxo.predict(entradas_teste)
         ),
-        "regra": escrever_regra(extrair_regra(fluxo, classes)),
+        "regra": escrever_regra(extrair_regra(fluxo, classes, entradas_treino)),
     }
 
 
@@ -542,13 +542,17 @@ def calcular_reguas(
 ) -> dict:
     """O que as réguas responderam e as notas delas no teste (ver motor/reguas.py).
 
-    O chute recente só existe na regressão separada pelo tempo.
+    O chute recente só existe na regressão separada pelo tempo. A árvore pequena fica de
+    fora se não aceitar os dados: uma régua a menos não pode impedir o treino.
     """
     _, _, real_treino, real_teste = divisao
     reguas = {"chute": {"resposta": resposta_do_chute(real_treino, classes)}}
     if no_tempo and tipo_problema == REGRESSAO:
         reguas["chute_recente"] = _calcular_chute_recente(real_treino, real_teste)
-    reguas["arvore"] = _calcular_arvore_pequena(divisao, classes, tipo_problema)
+    try:
+        reguas["arvore"] = _calcular_arvore_pequena(divisao, classes, tipo_problema)
+    except ValueError:  # números acima de 3,4 × 10^38 não cabem na árvore
+        pass
     return reguas
 
 

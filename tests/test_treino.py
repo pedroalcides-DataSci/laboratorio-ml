@@ -880,7 +880,7 @@ def test_arvore_pequena_tem_no_maximo_3_perguntas_e_a_regra_concorda_com_ela():
             0,
             preparacao.PADRAO_ANTIGO,
         ).fit(entradas, saidas)
-        regra = reguas.extrair_regra(fluxo, classes)
+        regra = reguas.extrair_regra(fluxo, classes, entradas)
         previsto = fluxo.predict(entradas)
         medianas = entradas.median(numeric_only=True)
         for posicao, (_, linha) in enumerate(entradas.iterrows()):
@@ -893,9 +893,9 @@ def seguir_a_regra(no, linha, medianas):
     """Responde as perguntas da regra para uma linha (vazio vira a mediana)."""
     while "resposta" not in no:
         valor = linha[no["coluna"]]
+        if pd.isna(valor):
+            valor = medianas[no["coluna"]]
         if no["tipo"] == "ate":
-            if pd.isna(valor):
-                valor = medianas[no["coluna"]]
             sim = valor <= no["valor"]
         else:
             sim = valor == no["valor"]
@@ -914,6 +914,7 @@ def test_regra_escrita_em_portugues():
         "coluna": "área",
         "tipo": "ate",
         "valor": 72.5,
+        "milhar": True,
         "sim": {"resposta": 180.25},
         "nao": {
             "coluna": "bairro",
@@ -977,4 +978,100 @@ def test_pergunta_que_nao_muda_a_resposta_sai_da_regra():
         preparacao.PADRAO_ANTIGO,
     ).fit(entradas, saidas)
     perguntas_da_arvore = int((fluxo.named_steps["modelo"].tree_.feature >= 0).sum())
-    assert contar_perguntas(reguas.extrair_regra(fluxo, classes)) < perguntas_da_arvore
+    assert (
+        contar_perguntas(reguas.extrair_regra(fluxo, classes, entradas))
+        < perguntas_da_arvore
+    )
+
+
+def regra_da_arvore_pequena(coluna, alvo, nome="x"):
+    """Treina com 80% das linhas (as primeiras) e devolve a regra escrita."""
+    tabela = pd.DataFrame({nome: coluna, "alvo": alvo})
+    resultado = treinar_modelo(
+        tabela,
+        "alvo",
+        [nome],
+        REGRESSAO,
+        modelos.REFERENCIA,
+        {},
+        0.2,
+        1,
+        divisao={"modo": "tempo", "coluna": ""},
+    )
+    return resultado["reguas"]["arvore"]["regra"]
+
+
+@pytest.mark.parametrize(
+    ("abaixo", "acima", "limite"),
+    [
+        (202203, 202204, "202203,5"),
+        (20240214, 20240216, "20240215"),
+        (1098.81, 1098.82, "1.098,815"),
+        (72.0, 72.91, "72,455"),
+        (-0.5, -0.25, "-0,375"),
+        (1_000_000.25, 3_000_000.75, "2.000.000,5"),
+        (0.00001, 0.00005, "0,00003"),
+    ],
+)
+def test_limite_da_pergunta_nao_e_arredondado(abaixo, acima, limite):
+    coluna = [abaixo, acima] * 30
+    alvo = [0.0, 50.0] * 30
+    assert regra_da_arvore_pequena(coluna, alvo)[0] == f"x até {limite}?"
+
+
+def test_coluna_de_0_e_1_pergunta_se_e_zero():
+    regra = regra_da_arvore_pequena([0, 1, None] * 20, [5.0, 90.0, 90.0] * 20, "feira")
+    assert regra == [
+        "feira é 0?",
+        "  sim → responde 5,00",
+        "  não → responde 90,00",
+    ]
+    # Com um 2 no meio, já não é coluna de sim ou não.
+    assert "até 0,5?" in regra_da_arvore_pequena([0, 1, 2] * 20, [5.0, 90, 90] * 20)[0]
+
+
+def test_pergunta_da_categoria_rara_nao_troca_o_sim_com_o_nao():
+    comuns = [f"comum {i}" for i in range(29)] * 10
+    raras = [f"rara {i}" for i in range(20)] * 3
+    sorteio = np.random.default_rng(0).permutation(len(comuns) + len(raras))
+    cidade = np.array(comuns + raras)[sorteio]
+    alvo = np.array([10.0] * len(comuns) + [900.0] * len(raras))[sorteio]
+    assert regra_da_arvore_pequena(cidade, alvo) == [
+        "x é uma categoria rara?",
+        "  sim → responde 900,0",
+        "  não → responde 10,00",
+    ]
+
+
+def test_cada_resposta_da_arvore_pequena_vem_de_5_linhas_ou_mais():
+    # Só as 2 primeiras linhas são altas: a árvore não pode separar só as duas.
+    regra = regra_da_arvore_pequena(range(60), [1000.0] * 2 + [0.0] * 58)
+    assert regra[0] == "x até 4,5?"
+
+
+def test_nota_da_arvore_pequena_e_medida_no_teste():
+    notas = treinar_pelo_tempo(tabela_que_sobe())["reguas"]["arvore"]["notas"]
+    # Treino: 0 a 79, em 4 grupos de 20. O último grupo responde 69,5, e é nele que
+    # caem as linhas do teste (80 a 99, média 89,5).
+    assert notas["MAE"] == pytest.approx(20.0)
+    assert notas["R²"] == pytest.approx(1 - (20**2 + 33.25) / 33.25)
+
+
+def test_numero_grande_demais_para_a_arvore_pequena_nao_impede_o_treino():
+    x = np.arange(60, dtype=float)
+    tabela = pd.DataFrame({"massa": x * 1e39, "alvo": x * 2 + x % 7})
+    resultado = treinar(tabela, REGRESSAO, modelos.REFERENCIA)
+    assert "arvore" not in resultado["reguas"]
+    assert "chute" in resultado["reguas"]
+    linear = treinar_modelo(
+        tabela,
+        "alvo",
+        ["massa"],
+        REGRESSAO,
+        modelos.LINEAR,
+        modelos.parametros_padrao(modelos.LINEAR),
+        0.2,
+        1,
+    )
+    assert linear["notas_teste"]["R²"] > 0.9
+    assert not any("complicação" in aviso for aviso in linear["avisos"])

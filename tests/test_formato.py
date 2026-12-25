@@ -113,7 +113,14 @@ def test_formatar_duracao(segundos, texto):
 
 @pytest.mark.parametrize(
     ("resposta", "texto"),
-    [("não", '"não"'), (1234567.84, "1.234.567,8"), (25.3456, "25,35"), (0.5, "0,5")],
+    [
+        ("não", '"não"'),
+        (1234567.84, "1.234.567,8"),
+        (25.3456, "25,35"),
+        (0.5, "0,5"),
+        (0.00003417, "0,00003417"),
+        (-0.0, "0"),
+    ],
 )
 def test_formatar_resposta_de_uma_regua(resposta, texto):
     assert escrever_resposta(resposta) == texto
