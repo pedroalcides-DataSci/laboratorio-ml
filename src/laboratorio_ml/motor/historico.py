@@ -64,6 +64,18 @@ COLUNAS_NOVAS: dict[str, str] = {
 
 TAMANHO_MAXIMO_DO_NOME = 60
 
+# O que todo treino mede. Se faltar um destes, montar_registro dá erro em vez de salvar
+# o campo em branco.
+CAMPOS_MEDIDOS = [
+    "notas_treino",
+    "notas_teste",
+    "notas_referencia",
+    "validacao",
+    "segundos_treino",
+    "reguas",
+    "matriz_confusao",
+]
+
 COLUNAS_BASE = [
     "data_hora",
     "dados",
@@ -177,6 +189,34 @@ def _montar_insercao(colunas: list[str]) -> str:
 def limpar_nome(nome: str) -> str:
     """Arruma o nome escolhido: sem espaços sobrando e com no máximo 60 letras."""
     return " ".join(nome.split())[:TAMANHO_MAXIMO_DO_NOME].strip()
+
+
+def montar_registro(
+    escolhas: dict,
+    medidas: dict,
+    *,
+    dados: str,
+    impressao_digital: str,
+    linhas: int,
+    nome: str,
+    grupo_busca: int,
+    importancia: dict,
+) -> dict:
+    """Junta tudo o que o histórico guarda de um treino ou de uma tentativa da busca.
+
+    As medidas já chegam prontas para guardar: a matriz de confusão e a importância são
+    dicionários (ver motor/guardados.py). Nada tem valor padrão, para ninguém esquecer.
+    """
+    return {
+        **escolhas,
+        **{campo: medidas[campo] for campo in CAMPOS_MEDIDOS},
+        "dados": dados,
+        "impressao_digital": impressao_digital,
+        "linhas": linhas,
+        "nome": nome,
+        "grupo_busca": grupo_busca,
+        "importancia": importancia,
+    }
 
 
 def salvar_experimento(experimento: dict) -> int:

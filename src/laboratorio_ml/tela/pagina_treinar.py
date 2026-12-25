@@ -252,29 +252,28 @@ def _treinar_e_salvar(
         resultado = treino.treinar_modelo(tabela, **escolhas)
     if repeticoes:
         resultado["validacao"] = _validar_com_progresso(tabela, escolhas, repeticoes)
-    numero = historico.salvar_experimento(
-        {
-            **escolhas,
-            "dados": nome_dados,
-            "nome": nome_experimento,
-            "impressao_digital": dados.calcular_impressao_digital(tabela),
-            "linhas": resultado["linhas_usadas"],
-            "notas_treino": resultado["notas_treino"],
-            "notas_teste": resultado["notas_teste"],
-            "notas_referencia": resultado["notas_referencia"],
-            "validacao": resultado.get("validacao", {}),
-            "segundos_treino": resultado["segundos_treino"],
-            "reguas": resultado["reguas"],
-            "matriz_confusao": guardados.matriz_para_dicionario(
-                resultado.get("matriz_confusao")
-            ),
-            "importancia": guardados.importancia_para_dicionario(
-                resultado["importancia"],
-                resultado["importancia_desvio"],
-                resultado["medida_importancia"],
-            ),
-        }
+    # Uma cópia com a matriz convertida: a tela ainda desenha a tabela do resultado.
+    medidas = resultado | {
+        "validacao": resultado.get("validacao", {}),
+        "matriz_confusao": guardados.matriz_para_dicionario(
+            resultado.get("matriz_confusao")
+        ),
+    }
+    registro = historico.montar_registro(
+        escolhas,
+        medidas,
+        dados=nome_dados,
+        impressao_digital=dados.calcular_impressao_digital(tabela),
+        linhas=resultado["linhas_usadas"],
+        nome=nome_experimento,
+        grupo_busca=0,  # 0 = treino único
+        importancia=guardados.importancia_para_dicionario(
+            resultado["importancia"],
+            resultado["importancia_desvio"],
+            resultado["medida_importancia"],
+        ),
     )
+    numero = historico.salvar_experimento(registro)
     st.session_state["resultado"] = resultado
     # Guarda o que a curva de aprendizado precisa e esquece a curva do treino anterior.
     st.session_state["base_curva"] = (tabela, escolhas)

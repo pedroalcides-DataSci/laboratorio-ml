@@ -114,27 +114,23 @@ def buscar_e_salvar(
         )
     finally:
         barra.empty()
+    # Um número só para a busca inteira: por isso é pedido antes do laço.
     grupo = historico.proximo_grupo_busca()
     # Da pior para a melhor: no histórico (do mais novo ao mais antigo) a melhor aparece
     # primeiro.
     for tentativa in reversed(resultado["tentativas"]):
-        tentativa["numero"] = historico.salvar_experimento(
-            {
-                **{k: v for k, v in escolhas.items() if k != "parametros"},
-                "parametros": tentativa["parametros"],
-                "dados": nome_dados,
-                "impressao_digital": impressao,
-                "linhas": resultado["linhas_usadas"],
-                "notas_treino": tentativa["notas_treino"],
-                "notas_teste": tentativa["notas_teste"],
-                "notas_referencia": tentativa["notas_referencia"],
-                "validacao": tentativa["validacao"],
-                "segundos_treino": tentativa["segundos_treino"],
-                "reguas": tentativa["reguas"],
-                "matriz_confusao": tentativa["matriz_confusao"],
-                "grupo_busca": grupo,
-            }
+        registro = historico.montar_registro(
+            # As escolhas só têm os parâmetros fixos: os completos estão na tentativa.
+            escolhas | {"parametros": tentativa["parametros"]},
+            tentativa,
+            dados=nome_dados,
+            impressao_digital=impressao,
+            linhas=resultado["linhas_usadas"],
+            nome="",  # a pessoa dá o nome depois, só à melhor
+            grupo_busca=grupo,
+            importancia={},  # não é calculada, para a busca não ficar lenta
         )
+        tentativa["numero"] = historico.salvar_experimento(registro)
     resultado["grupo"] = grupo
     resultado["variados"] = list(faixas)
     resultado["modelo"] = escolhas["modelo"]
