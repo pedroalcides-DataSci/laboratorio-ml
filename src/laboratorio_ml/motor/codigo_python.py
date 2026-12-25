@@ -1,7 +1,7 @@
 """Escreve um experimento do histórico como um script Python que roda fora do app.
 
-O script usa só pandas, scikit-learn e XGBoost e repete os passos de motor/treino.py,
-motor/preparacao.py e motor/modelos.py. Se um deles mudar, este arquivo muda junto (os
+O script usa só pandas, scikit-learn e XGBoost e repete os passos de motor/dados.py (a
+leitura), motor/treino.py, motor/preparacao.py e motor/modelos.py. Se um deles mudar, este arquivo muda junto (os
 testes rodam o script e comparam as notas).
 
 Tudo o que vem do arquivo da pessoa (nomes de colunas, dos dados, das classes) entra no
@@ -12,7 +12,13 @@ import math
 import unicodedata
 
 from laboratorio_ml.motor import exemplos, modelos, preparacao
-from laboratorio_ml.motor.dados import CLASSIFICACAO, ErroLaboratorio
+from laboratorio_ml.motor.dados import (
+    CLASSIFICACAO,
+    DECIMAL_COM_ZERO,
+    NUMERO_BRASILEIRO,
+    PROVA_DE_MILHAR,
+    ErroLaboratorio,
+)
 from laboratorio_ml.motor.treino import TEXTO_VAZIO, divisao_no_tempo
 
 MENSAGEM_SEM_SCRIPT = (
@@ -95,6 +101,9 @@ def _importacoes(experimento: dict) -> list[str]:
         else "mean_absolute_error, r2_score, root_mean_squared_error"
     )
     linhas = [
+        "from io import StringIO",
+        "from pathlib import Path",
+        "",
         "import numpy as np",
         "import pandas as pd",
         "from pandas.api.types import is_bool_dtype, is_numeric_dtype",
@@ -149,7 +158,6 @@ def _escolhas(experimento: dict) -> list[str]:
         f"CAMINHO_DADOS = {_literal(nome_do_arquivo_de_dados(dados))}",
         f"SEPARADOR = {_literal(separador)}",
         f"DECIMAL = {_literal(decimal)}",
-        'MILHAR = None  # troque por "." se os números vêm como 1.234,5',
         "",
         f"ALVO = {_literal(experimento['alvo'])}",
         f"COLUNAS = {_literal(colunas)}",
@@ -162,19 +170,50 @@ def _escolhas(experimento: dict) -> list[str]:
     return linhas
 
 
-LER_DADOS = """
-# 2. Ler o arquivo
+LER_DADOS = f"""
+# 2. Ler o arquivo, do mesmo jeito que o laboratório
+NUMERO_BRASILEIRO = r"{NUMERO_BRASILEIRO}"
+PROVA_DE_MILHAR = r"{PROVA_DE_MILHAR}"
+DECIMAL_COM_ZERO = r"{DECIMAL_COM_ZERO}"
+
+
 def eh_numero(valores):
     return is_numeric_dtype(valores) and not is_bool_dtype(valores)
 
 
+def tirar_espacos(nomes):
+    limpos = [nome.strip() for nome in nomes]
+    # "a" e " a" ficariam iguais: nesse caso os dois nomes continuam como estão.
+    return [
+        nome if limpos.count(limpo) > 1 else limpo
+        for nome, limpo in zip(nomes, limpos)
+    ]
+
+
+def tem_milhar(valores):
+    # Só se a coluna inteira é de números como 1.234,5 (a data 31.01.2024 não é).
+    if is_numeric_dtype(valores):
+        return False
+    textos = valores.dropna().astype(str).str.strip()
+    if textos.empty or not textos.str.fullmatch(NUMERO_BRASILEIRO).all():
+        return False
+    if textos.str.fullmatch(DECIMAL_COM_ZERO).any():  # 0.500 é decimal, não milhar
+        return False
+    return textos.str.fullmatch(PROVA_DE_MILHAR).any()
+
+
 def ler_dados():
-    opcoes = {"sep": SEPARADOR, "decimal": DECIMAL, "thousands": MILHAR}
+    conteudo = Path(CAMINHO_DADOS).read_bytes()
     try:
-        tabela = pd.read_csv(CAMINHO_DADOS, encoding="utf-8-sig", **opcoes)
+        texto = conteudo.decode("utf-8-sig")
     except UnicodeDecodeError:  # o padrão do Excel no Windows em português
-        tabela = pd.read_csv(CAMINHO_DADOS, encoding="cp1252", **opcoes)
-    tabela.columns = [str(nome).strip() for nome in tabela.columns]
+        texto = conteudo.decode("cp1252", errors="replace")
+    tabela = pd.read_csv(StringIO(texto), sep=SEPARADOR, decimal=DECIMAL)
+    tabela.columns = tirar_espacos([str(nome) for nome in tabela.columns])
+    for coluna in tabela.columns:
+        if DECIMAL == "," and tem_milhar(tabela[coluna]):
+            textos = tabela[coluna].str.strip().str.replace(".", "", regex=False)
+            tabela[coluna] = pd.to_numeric(textos.str.replace(",", ".", regex=False))
     return tabela
 
 
