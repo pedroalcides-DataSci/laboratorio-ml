@@ -530,6 +530,20 @@ def test_peso_das_classes_so_vale_na_classificacao_e_experimento_antigo_continua
     assert type(criado).__name__ == "RandomForestRegressor"
 
 
+@pytest.mark.parametrize("tipo", [CLASSIFICACAO, REGRESSAO])
+@pytest.mark.parametrize("so_na_lista", [False, True])
+def test_modelo_desconhecido_gera_erro_claro_e_nao_vira_xgboost(
+    monkeypatch, tipo, so_na_lista
+):
+    # Com os parâmetros do XGBoost: era assim que o nome errado passava sem erro.
+    parametros = modelos.parametros_padrao(modelos.XGBOOST)
+    if so_na_lista:  # alguém pôs o modelo na lista e esqueceu o criar_modelo
+        regras = modelos.PARAMETROS[modelos.XGBOOST]
+        monkeypatch.setitem(modelos.PARAMETROS, "Árvores extras", regras)
+    with pytest.raises(ErroLaboratorio, match='"Árvores extras" não existe'):
+        modelos.criar_modelo("Árvores extras", tipo, parametros, 1)
+
+
 def tabela_com_classes(**contagens):
     rotulos = [classe for classe, quantas in contagens.items() for _ in range(quantas)]
     return pd.DataFrame({"x": np.arange(len(rotulos), dtype=float), "alvo": rotulos})

@@ -239,6 +239,20 @@ def test_backup_com_modelo_desconhecido_nao_quebra_a_configuracao_nem_a_comparac
     assert list(tabela.columns) == [f"Nº {e['id']}" for e in experimentos]
 
 
+def test_pagina_do_historico_abre_com_modelo_que_esta_versao_nao_conhece():
+    def pagina():
+        from laboratorio_ml.tela import pagina_historico
+
+        pagina_historico.mostrar()
+
+    historico.salvar_experimento(
+        EXPERIMENTO | {"modelo": "SVM (versão futura)", "parametros": {"kernel": "rbf"}}
+    )
+    tela = AppTest.from_function(pagina, default_timeout=60).run()
+    assert not tela.exception
+    assert tela.dataframe[0].value["Modelo"].tolist() == ["SVM (versão futura)"]
+
+
 def test_backup_com_parametro_desconhecido_mostra_o_nome_guardado():
     parametros = EXPERIMENTO["parametros"] | {"criterio": "gini"}
     historico.salvar_experimento(EXPERIMENTO | {"parametros": parametros})

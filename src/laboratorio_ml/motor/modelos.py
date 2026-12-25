@@ -219,18 +219,23 @@ def criar_modelo(modelo: str, tipo_problema: str, parametros: dict, semente: int
             n_jobs=-1,
             **pesos,
         )
-    if not classificacao:
-        classe = XGBRegressor
-    else:
-        classe = XGBClassifierBalanceado if peso else XGBClassifier
-    return classe(
-        n_estimators=parametros["numero_arvores"],
-        max_depth=parametros["profundidade_maxima"],
-        learning_rate=parametros["taxa_aprendizado"],
-        subsample=parametros["fracao_linhas"],
-        reg_lambda=parametros["regularizacao_l2"],
-        random_state=semente,
-        n_jobs=-1,
+    if modelo == XGBOOST:
+        if not classificacao:
+            classe = XGBRegressor
+        else:
+            classe = XGBClassifierBalanceado if peso else XGBClassifier
+        return classe(
+            n_estimators=parametros["numero_arvores"],
+            max_depth=parametros["profundidade_maxima"],
+            learning_rate=parametros["taxa_aprendizado"],
+            subsample=parametros["fracao_linhas"],
+            reg_lambda=parametros["regularizacao_l2"],
+            random_state=semente,
+            n_jobs=-1,
+        )
+    # Fica no fim para pegar também o modelo posto em PARAMETROS e esquecido aqui.
+    raise ErroLaboratorio(
+        f'O modelo "{modelo}" não existe nesta versão do laboratório.'
     )
 
 
