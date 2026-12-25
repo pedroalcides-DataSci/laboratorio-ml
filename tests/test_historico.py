@@ -466,6 +466,20 @@ def test_banco_novo_apaga_modelos_de_um_historico_antigo(tmp_path):
     assert (pasta / "leia-me.txt").exists()
 
 
+def test_comparar_validacao_sem_a_nota_do_chute_ou_do_modelo_nao_quebra():
+    sem_chute = {"notas_modelo": {"Acurácia": {"media": 0.9, "desvio": 0.1}}}
+    historico.salvar_experimento(EXPERIMENTO | {"validacao": sem_chute})
+    historico.salvar_experimento(
+        EXPERIMENTO | {"validacao": {"notas_referencia": sem_chute["notas_modelo"]}}
+    )
+    experimentos = historico.listar_experimentos()
+    dados_do_grafico = pagina_historico.montar_dados_comparacao(
+        experimentos, "Acurácia", usar_validacao=True
+    )
+    assert dados_do_grafico["Nota"].tolist() == [0.9]
+    assert dados_do_grafico["Chute"].isna().all()
+
+
 def test_banco_ja_existente_mantem_os_modelos_salvos(tmp_path):
     historico.listar_experimentos()  # cria o banco
     pasta = tmp_path / "nova" / config.NOME_PASTA_MODELOS
@@ -674,6 +688,15 @@ VALORES_IMPOSSIVEIS = [
     {"reguas": {"arvore": {"notas": {"F1": 10**400}, "regra": ["x"]}}},
     {"reguas": {"chute": {"resposta": 10**400}}},
     {"segundos_treino": float("inf")},
+    # Formato errado: texto no lugar da nota, lista no lugar de uma escolha.
+    {"notas_teste": {"Acurácia": "alta"}},
+    {"notas_treino": {}},
+    {"notas_referencia": {"Acurácia": None}},
+    {"validacao": {"notas_modelo": [1]}},
+    {"validacao": {"notas_modelo": {"Acurácia": 0.9}}},
+    {"preparacao": {"escala": ["padrao"]}},
+    {"parametros": {"numero_arvores": [1, 2]}},
+    {"divisao": {"tipo": ["tempo"]}},
 ]
 
 

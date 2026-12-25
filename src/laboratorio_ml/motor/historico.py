@@ -195,12 +195,61 @@ def salvar_experimento(experimento: dict) -> int:
         return conexao.execute(_montar_insercao(list(linha)), linha).lastrowid
 
 
+def _sao_notas(conteudo: object) -> bool:
+    """{"F1": 0.9}. O NaN conta como número: o R² de um teste de uma linha é assim."""
+    return isinstance(conteudo, dict) and all(
+        type(nota) in (int, float) for nota in conteudo.values()
+    )
+
+
+def _sao_escolhas(conteudo: dict) -> bool:
+    """Cada escolha (parâmetro, preparação, divisão) é um valor só, e não uma lista."""
+    return not any(isinstance(valor, dict | list) for valor in conteudo.values())
+
+
+def _eh_validacao(conteudo: dict) -> bool:
+    """Cada nota da validação (do modelo ou do chute) precisa de média e desvio."""
+    for grupo in ("notas_modelo", "notas_referencia"):
+        notas = conteudo.get(grupo, {})
+        if not isinstance(notas, dict):
+            return False
+        for nota in notas.values():
+            if not _sao_notas(nota) or not {"media", "desvio"} <= set(nota):
+                return False
+    outros = {n: v for n, v in conteudo.items() if not n.startswith("notas_")}
+    return _sao_escolhas(outros)
+
+
+def _colunas_com_formato_errado(experimento: dict) -> list[str]:
+    """Colunas que derrubariam a página (só acontece com um backup adulterado)."""
+    erradas = [
+        coluna
+        for coluna in ("parametros", "preparacao", "divisao")
+        if not _sao_escolhas(experimento.get(coluna, {}))
+    ]
+    notas_teste = experimento.get("notas_teste", {})
+    if not _sao_notas(notas_teste):
+        erradas.append("notas_teste")
+        notas_teste = {}
+    notas_treino = experimento.get("notas_treino", {})
+    if not _sao_notas(notas_treino) or not set(notas_teste) <= set(notas_treino):
+        erradas += ["notas_treino", "notas_teste"]
+    if not _sao_notas(experimento.get("notas_referencia", {})):
+        erradas.append("notas_referencia")
+    if not _eh_validacao(experimento.get("validacao", {})):
+        erradas.append("validacao")
+    return erradas
+
+
 def _abrir_experimento(linha: sqlite3.Row) -> dict:
     """Transforma uma linha do banco em experimento (os campos JSON viram listas)."""
     experimento = dict(linha)
     for coluna in COLUNAS_JSON:
         if coluna in experimento:
             experimento[coluna] = json.loads(experimento[coluna])
+    # Um backup adulterado, importado numa versão antiga, aparece sem esses dados.
+    for coluna in _colunas_com_formato_errado(experimento):
+        experimento[coluna] = {}
     # Experimento antigo: a preparação ainda não era uma escolha, e era sempre esta.
     if "preparacao" in experimento and not experimento["preparacao"]:
         experimento["preparacao"] = dict(PADRAO_ANTIGO)
@@ -359,10 +408,11 @@ def _tem_inteiro_gigante(conteudo: object) -> bool:
 def _json_valido(linha: dict) -> bool:
     """Confere se uma linha do backup tem o formato certo (JSON do tipo esperado)."""
     try:
+        abertas = {c: json.loads(linha[c]) for c in COLUNAS_JSON if c in linha}
         for coluna in COLUNAS_JSON:
             if coluna not in linha:
                 continue
-            conteudo = json.loads(linha[coluna])
+            conteudo = abertas[coluna]
             if not isinstance(conteudo, FORMATO_JSON.get(coluna, dict)):
                 return False
             if coluna in FORMATO_JSON and not all(isinstance(i, str) for i in conteudo):
@@ -372,6 +422,8 @@ def _json_valido(linha: dict) -> bool:
             ler_grafico = LEITORES_DE_GRAFICO.get(coluna)
             if ler_grafico and conteudo and ler_grafico(conteudo) is None:
                 return False
+        if _colunas_com_formato_errado(abertas):
+            return False
     except TypeError, ValueError:
         return False
     # Um número fora do lugar também quebraria a página do histórico.

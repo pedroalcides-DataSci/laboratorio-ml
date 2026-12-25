@@ -695,11 +695,11 @@ def montar_dados_comparacao(
     for experimento in experimentos:
         validado = experimento["validacao"]
         if usar_validacao:
-            if not validado:
+            nota = validado.get("notas_modelo", {}).get(nome_nota)
+            if not nota:
                 continue
-            nota = validado["notas_modelo"][nome_nota]
             media, desvio = nota["media"], nota["desvio"]
-            chute = validado["notas_referencia"][nome_nota]["media"]
+            chute = validado.get("notas_referencia", {}).get(nome_nota, {}).get("media")
         else:
             media, desvio = experimento["notas_teste"][nome_nota], None
             chute = experimento["notas_referencia"].get(nome_nota)
