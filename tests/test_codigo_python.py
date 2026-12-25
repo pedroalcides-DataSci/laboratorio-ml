@@ -116,6 +116,63 @@ def test_script_repete_o_peso_para_a_classe_rara(tmp_path, modelo):
     conferir_notas(rodar(experimento, tabela, tmp_path), experimento)
 
 
+def valores_fora_do_padrao(regra):
+    """O mínimo e o máximo do controle (ou cada opção da lista), menos o padrão."""
+    valores = regra.get("opcoes") or [regra["minimo"], regra["maximo"]]
+    return [valor for valor in valores if valor != regra["padrao"]]
+
+
+@pytest.mark.parametrize(
+    ("modelo", "tipo", "nome", "valor"),
+    [
+        (modelo, tipo, nome, valor)
+        for modelo in modelos.PARAMETROS
+        for tipo in (CLASSIFICACAO, REGRESSAO)
+        for nome, regra in modelos.regras_do_modelo(modelo, tipo).items()
+        for valor in valores_fora_do_padrao(regra)
+    ],
+)
+def test_cada_parametro_muda_o_modelo_do_app_e_o_do_script(
+    tmp_path, modelo, tipo, nome, valor
+):
+    padrao = modelos.parametros_padrao(modelo)
+    mudados = padrao | {nome: valor}
+    do_app = modelos.criar_modelo(modelo, tipo, mudados, 7)
+    sem_mudar = modelos.criar_modelo(modelo, tipo, padrao, 7)
+    # Comparado como texto porque o XGBoost usa "nan", que é diferente dele mesmo.
+    assert (type(do_app), str(do_app.get_params())) != (
+        type(sem_mudar),
+        str(sem_mudar.get_params()),
+    ), f'criar_modelo ignora o parâmetro "{nome}"'
+
+    dados = EXEMPLO_DO_TIPO[tipo]
+    tabela = exemplo_com_alvo(dados).head(200)
+    experimento = {
+        "dados": dados,
+        "alvo": "alvo",
+        "colunas": [c for c in tabela.columns if c != "alvo"],
+        "tipo_problema": tipo,
+        "modelo": modelo,
+        "parametros": mudados,
+        "tamanho_teste": 0.2,
+        "semente": 7,
+        "preparacao": preparacao.PADRAO_NOVO,
+        "divisao": {"modo": "sorteio"},
+        "notas_teste": {},
+    }
+    feito = rodar(experimento, tabela, tmp_path)
+    do_script = feito["modelo"]
+    assert str(do_script.get_params()) == str(do_app.get_params()), (
+        f'o script gerado não usa o parâmetro "{nome}" como o app'
+    )
+    # O XGBoost não tem class_weight: o app usa uma classe própria, e o script passa os
+    # pesos na hora de treinar.
+    com_pesos = isinstance(do_app, modelos.XGBClassifierBalanceado)
+    assert ("pesos" in feito) == com_pesos
+    if not com_pesos:
+        assert type(do_script) is type(do_app)
+
+
 def tabela_de_vendas():
     """Datas fora de ordem, no jeito brasileiro, com vírgula decimal e textos vazios."""
     gerador = np.random.default_rng(3)
