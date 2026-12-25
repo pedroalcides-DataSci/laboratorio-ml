@@ -131,6 +131,8 @@ Diferença entre negativa e positiva no daltonismo (normal / protan / deutan / t
 
 Em quadros bem fortes, o número troca de cor para continuar legível: `sobre_forte` é `#FBF8F2` no claro (5,60:1 sobre o âmbar) e `#1E1B17` no escuro (7,37:1 sobre o âmbar). Os limites estão no bloco de Python da seção 11 (`LIMITE_TEXTO_CORRELACAO` e `LIMITE_TEXTO_CONFUSAO`), medidos de forma que os dois textos tenham o mesmo contraste.
 
+Na matriz de confusão, os números usam o par `numero` e `numero_forte`. No claro são as mesmas cores do texto; no escuro são branco e preto puros, para nenhum quadro ficar abaixo de 4,5:1.
+
 ---
 
 ## 5. Letras
@@ -350,12 +352,12 @@ CATEGORIAS_ESCURO = [
 # contraste, medido em cada tema.
 LIMITE_TEXTO_CORRELACAO = {"claro": (0.84, 0.84), "escuro": (0.58, 0.60)}
 # Matriz de confusão: acima desta fração da linha (classe real), o número troca para
-# "sobre_forte". Um limite por resultado, pois o verde e o laranja têm brilhos
+# "numero_forte". Um limite por resultado, pois o verde e o laranja têm brilhos
 # diferentes. Acima de 1 = nunca troca (no tema claro o texto escuro vence em todo
 # quadro laranja). Medido com as cores de cada tema.
 LIMITE_TEXTO_CONFUSAO = {
     "claro": {"Acerto": 0.75, "Erro": 1.01},
-    "escuro": {"Acerto": 0.80, "Erro": 0.54},
+    "escuro": {"Acerto": 0.81, "Erro": 0.55},
 }
 
 
@@ -368,7 +370,9 @@ def _escolher_cores() -> dict[str, str]:
 
     forte = cor principal (âmbar); negativo = verde-petróleo da correlação;
     fraco = começo da rampa de importância; apoio = cinza das linhas de referência
-    (o "chute"); sobre_forte = cor do texto por cima de uma célula forte.
+    (o "chute"); sobre_forte = cor do texto por cima de uma célula forte; numero e
+    numero_forte = o mesmo par, só para a matriz de confusão. No escuro são branco e
+    preto puros: com os textos do tema, os quadros de força média ficavam difíceis de ler.
     """
     if _tema_escuro():
         return {
@@ -380,6 +384,8 @@ def _escolher_cores() -> dict[str, str]:
             "forte": "#E39B3B",  # âmbar
             "texto": "#ECE5D8",
             "sobre_forte": "#1E1B17",
+            "numero": "#FFFFFF",
+            "numero_forte": "#000000",
             "apoio": "#9C9489",  # cinza do chute
         }
     return {
@@ -391,6 +397,8 @@ def _escolher_cores() -> dict[str, str]:
         "forte": "#9C4F0B",
         "texto": "#17120D",
         "sobre_forte": "#FBF8F2",
+        "numero": "#17120D",
+        "numero_forte": "#FBF8F2",
         "apoio": "#776F65",
     }
 ```

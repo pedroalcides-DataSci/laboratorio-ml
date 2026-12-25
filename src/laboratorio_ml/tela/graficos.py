@@ -63,12 +63,12 @@ CATEGORIAS_ESCURO = [
 # contraste, medido em cada tema.
 LIMITE_TEXTO_CORRELACAO = {"claro": (0.84, 0.84), "escuro": (0.58, 0.60)}
 # Matriz de confusão: acima desta fração da linha (classe real), o número troca para
-# "sobre_forte". Um limite por resultado, pois o verde e o laranja têm brilhos
+# "numero_forte". Um limite por resultado, pois o verde e o laranja têm brilhos
 # diferentes. Acima de 1 = nunca troca (no tema claro o texto escuro vence em todo
 # quadro laranja). Medido com as cores de cada tema.
 LIMITE_TEXTO_CONFUSAO = {
     "claro": {"Acerto": 0.75, "Erro": 1.01},
-    "escuro": {"Acerto": 0.80, "Erro": 0.54},
+    "escuro": {"Acerto": 0.81, "Erro": 0.55},
 }
 
 
@@ -81,7 +81,9 @@ def _escolher_cores() -> dict[str, str]:
 
     forte = cor principal (âmbar); negativo = verde-petróleo da correlação;
     fraco = começo da rampa de importância; apoio = cinza das linhas de referência
-    (o "chute"); sobre_forte = cor do texto por cima de uma célula forte.
+    (o "chute"); sobre_forte = cor do texto por cima de uma célula forte; numero e
+    numero_forte = o mesmo par, só para a matriz de confusão. No escuro são branco e
+    preto puros: com os textos do tema, os quadros de força média ficavam difíceis de ler.
     """
     if _tema_escuro():
         return {
@@ -93,6 +95,8 @@ def _escolher_cores() -> dict[str, str]:
             "forte": "#E39B3B",  # âmbar
             "texto": "#ECE5D8",
             "sobre_forte": "#1E1B17",
+            "numero": "#FFFFFF",
+            "numero_forte": "#000000",
             "apoio": "#9C9489",  # cinza do chute
         }
     return {
@@ -104,6 +108,8 @@ def _escolher_cores() -> dict[str, str]:
         "forte": "#9C4F0B",
         "texto": "#17120D",
         "sobre_forte": "#FBF8F2",
+        "numero": "#17120D",
+        "numero_forte": "#FBF8F2",
         "apoio": "#776F65",
     }
 
@@ -351,7 +357,7 @@ def criar_grafico_confusao(matriz: pd.DataFrame) -> alt.LayerChart:
         .encode(fillOpacity=forca, strokeWidth=borda)
         for resultado, chave in [("Acerto", "acerto"), ("Erro", "erro")]
     ]
-    # Nos quadros bem fortes o texto troca para a cor "sobre_forte" (claro no tema
+    # Nos quadros bem fortes o texto troca para a cor "numero_forte" (claro no tema
     # claro, escuro no escuro), para o número continuar legível.
     limites = LIMITE_TEXTO_CONFUSAO["escuro" if _tema_escuro() else "claro"]
     quadro_forte = " || ".join(
@@ -362,8 +368,8 @@ def criar_grafico_confusao(matriz: pd.DataFrame) -> alt.LayerChart:
         text="Exemplos:Q",
         color=alt.condition(
             quadro_forte,
-            alt.value(cores["sobre_forte"]),
-            alt.value(cores["texto"]),
+            alt.value(cores["numero_forte"]),
+            alt.value(cores["numero"]),
         ),
     )
     return alt.layer(*camadas, numeros).properties(height=medidas["altura"])

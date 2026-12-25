@@ -374,7 +374,7 @@ def test_limite_de_texto_da_confusao_muda_com_o_tema_e_com_o_resultado(monkeypat
     # Acima de 1 = nunca troca (o texto escuro vence em todo quadro laranja do claro).
     assert graficos.LIMITE_TEXTO_CONFUSAO == {
         "claro": {"Acerto": 0.75, "Erro": 1.01},
-        "escuro": {"Acerto": 0.80, "Erro": 0.54},
+        "escuro": {"Acerto": 0.81, "Erro": 0.55},
     }
     matriz = _matriz_de_confusao([[8, 2], [1, 9]])
     for escuro, tema in [(False, "claro"), (True, "escuro")]:
@@ -384,11 +384,14 @@ def test_limite_de_texto_da_confusao_muda_com_o_tema_e_com_o_resultado(monkeypat
         for resultado, limite in graficos.LIMITE_TEXTO_CONFUSAO[tema].items():
             assert f"datum.Resultado == '{resultado}'" in teste
             assert f"> {limite}" in teste
+        cores, cor = graficos._escolher_cores(), camadas[-1]["encoding"]["color"]
+        assert cor["condition"]["value"] == cores["numero_forte"]
+        assert cor["value"] == cores["numero"]
 
 
-@pytest.mark.parametrize("tema", ["light", "dark"])
-def test_numeros_da_confusao_tem_contraste_de_pelo_menos_3_7_em_qualquer_quadro(
-    monkeypatch, tema
+@pytest.mark.parametrize(("tema", "minimo"), [("light", 4.1), ("dark", 4.5)])
+def test_numeros_da_confusao_tem_contraste_suficiente_em_qualquer_quadro(
+    monkeypatch, tema, minimo
 ):
     # Quadro = cor do resultado diluída no fundo (de 6% a 100%, pela proporção).
     with CAMINHO_CONFIG.open("rb") as arquivo:
@@ -406,9 +409,9 @@ def test_numeros_da_confusao_tem_contraste_de_pelo_menos_3_7_em_qualquer_quadro(
                 for c, f in zip(_rgb(cores[chave]), fundo, strict=True)
             ]
             troca = proporcao > limites[resultado]
-            texto = cores["sobre_forte"] if troca else cores["texto"]
+            texto = cores["numero_forte"] if troca else cores["numero"]
             pior = min(pior, _contraste(_rgb(texto), quadro))
-    assert pior >= 3.7, f"pior contraste: {pior:.2f}"
+    assert pior >= minimo, f"pior contraste: {pior:.2f}"
 
 
 def test_fundos_do_config_nao_sao_branco_nem_preto_puro():
