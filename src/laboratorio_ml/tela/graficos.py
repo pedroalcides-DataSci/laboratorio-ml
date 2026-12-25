@@ -12,6 +12,10 @@ import streamlit as st
 MAXIMO_COLUNAS_NO_GRAFICO = 15
 # Com mais classes que isto, os nomes no topo da matriz de confusão não cabem deitados.
 MAXIMO_CLASSES_COM_NOMES_DEITADOS = 10
+# A ROC tem uma linha de legenda por classe, e a altura dela inclui a legenda.
+ALTURA_DA_ROC = 380
+ALTURA_DA_ROC_SEM_LEGENDA = 340
+ALTURA_DA_LINHA_DE_LEGENDA = 20
 LARGURA_DOS_NOMES_DA_CONFUSAO = 220  # pixels antes de cortar um nome com "…"
 CASAS_MAXIMAS_DO_EIXO = 6  # um parâmetro com mais casas que isso não cabe no eixo
 # Na comparação, só escreve a nota dentro da barra se ela tiver ao menos essa fração
@@ -670,7 +674,15 @@ def criar_grafico_roc(curva: pd.DataFrame) -> alt.LayerChart:
                 scale=alt.Scale(domain=ordem, range=paleta),
                 # Uma curva por linha: em duas colunas a legenda era cortada.
                 # labelLimit=0: sem limite, senão "(AUC 0,925)" era cortado com "…".
-                legend=alt.Legend(title=None, orient="bottom", columns=1, labelLimit=0),
+                # symbolLimit=0: senão, acima de 30 classes, o resto virava
+                # "…6 entries", em inglês.
+                legend=alt.Legend(
+                    title=None,
+                    orient="bottom",
+                    columns=1,
+                    labelLimit=0,
+                    symbolLimit=0,
+                ),
             ),
             tooltip=[
                 "Curva:N",
@@ -679,12 +691,15 @@ def criar_grafico_roc(curva: pd.DataFrame) -> alt.LayerChart:
             ],
         )
     )
+    # Sem crescer com a legenda (curvas + chute), muitas classes apagavam as curvas.
+    legenda = ALTURA_DA_LINHA_DE_LEGENDA * (len(ordem) + 1)
+    altura = max(ALTURA_DA_ROC, ALTURA_DA_ROC_SEM_LEGENDA + legenda)
     # Escalas e legendas independentes: o "chute" não pode tomar a cor das curvas.
     return (
         alt.layer(diagonal, linhas)
         .resolve_scale(color="independent")
         .resolve_legend(color="independent")
-        .properties(height=380)
+        .properties(height=altura)
     )
 
 

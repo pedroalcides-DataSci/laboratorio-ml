@@ -286,6 +286,8 @@ def test_legenda_da_roc_nao_corta_o_nome_da_curva():
     ]
     assert legendas
     assert all(legenda["labelLimit"] == 0 for legenda in legendas)
+    # E nem deixa classes de fora: sem isto, a legenda para na 30ª.
+    assert any(legenda.get("symbolLimit") == 0 for legenda in legendas)
 
 
 def test_paletas_de_categorias_tem_o_mesmo_tamanho_e_nenhuma_cor_repetida():
@@ -789,3 +791,22 @@ def test_matriz_com_muitas_classes_poe_os_nomes_do_topo_em_pe(quantas, angulo, a
         assert camada["encoding"]["x"]["axis"]["labelLimit"] == 220
         assert camada["encoding"]["y"]["axis"]["labelLimit"] == 220
     assert grafico["layer"][-1]["mark"]["fontSize"] == (15 if quantas <= 10 else 10)
+
+
+def _curvas_roc(quantas: int) -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "Classe": [f"classe {i}" for i in range(quantas) for _ in range(2)],
+            "AUC": [0.9] * (2 * quantas),
+            "Falsos positivos": [0.0, 1.0] * quantas,
+            "Verdadeiros positivos": [0.0, 1.0] * quantas,
+        }
+    )
+
+
+@pytest.mark.parametrize(("quantas", "altura"), [(1, 380), (2, 400), (12, 600)])
+def test_roc_cresce_com_a_legenda_para_as_curvas_nao_sumirem(quantas, altura):
+    # A altura inclui a legenda (uma linha por classe): fixa, as curvas sumiam.
+    assert (
+        graficos.criar_grafico_roc(_curvas_roc(quantas)).to_dict()["height"] == altura
+    )
