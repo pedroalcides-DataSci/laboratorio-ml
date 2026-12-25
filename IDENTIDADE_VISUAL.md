@@ -157,7 +157,8 @@ O app só usa as fontes que **já vêm dentro do Streamlit** (funciona sem inter
 - **Cantos:** raio de **0,4 rem** nos campos e nos botões. Nada muito redondo nem quadrado.
 - **Bordas:** campos e barra lateral têm borda fina (`showWidgetBorder` e `showSidebarBorder` ligados).
 - **Layout largo** (`layout="wide"`), com a barra lateral para o menu: Exemplos, Meu CSV, Histórico, Prever, Documentação.
-- **Ícone:** 🌳. **Título da aba:** "Laboratório de ML".
+- **Logo:** um frasco de laboratório redondo, com três bolhas subindo (a de cima é verde) e três cubos de dados recortados no líquido. No claro, frasco `#9C4F0B` e bolha `#17603D`; no escuro, frasco `#E39B3B` e bolha `#3E9A66`. Sem degradê e sem outras cores. Fica no topo do menu, com 44 pixels de altura e sem fundo próprio.
+- **Ícone da aba:** a logo escura sobre um quadrado `#1E1B17` de cantos redondos, nos dois temas, porque a cor da aba não segue o tema do app. **Título da aba:** "Laboratório de ML".
 - **Troca de tema:** `toolbarMode = "viewer"` mostra o menu ⋮ (Sistema, Claro, Escuro) e esconde o botão "Deploy". Uma legenda na barra lateral diz onde clicar.
 - **Botão principal:** um por tela (por exemplo, "Treinar"), em âmbar, com texto branco.
 - **Resultado desatualizado:** quando os controles mudam, uma caixa de informação avisa.
@@ -448,7 +449,8 @@ Os mesmos valores, com nomes neutros, para levar a outra tecnologia (variáveis 
 | Tema (cores, letras, forma, menu ⋮) | `.streamlit/config.toml` |
 | Cores dos gráficos, categorias, limites de texto, marcas | `src/laboratorio_ml/tela/graficos.py` |
 | Destaque das linhas que diferem | `src/laboratorio_ml/tela/pagina_historico.py` (`COR_DESTAQUE_CLARO` e `COR_DESTAQUE_ESCURO`) |
-| Título da aba, ícone, layout, legenda do tema | `src/laboratorio_ml/tela/app.py` |
+| Logo e ícone da aba (desenho e cores) | `src/laboratorio_ml/tela/logo.py` |
+| Título da aba, layout, legenda do tema | `src/laboratorio_ml/tela/app.py` |
 | Texto explicando as cores ao usuário | `docs/05_notas_e_graficos.md` e `README.md` |
 
 **História:** a primeira identidade era roxa e agora foi trocada. Em 23/12/2026 o usuário pediu uma direção "moderna, científica e profissional, sem roxo nem azul predominantes, com amarelo, laranja, verde, vermelho, rosa, marrom e cinza, fundo do escuro que não seja preto absoluto e fundo do claro que não seja branco absoluto". Um estudo de design comparou três alternativas, e a escolhida foi esta, "Pergaminho e âmbar".
