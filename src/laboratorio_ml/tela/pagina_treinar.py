@@ -294,6 +294,11 @@ def _treinar_e_salvar(
     )
 
 
+def _treinou_o_proprio_chute(resultado: dict) -> bool:
+    """Decide pelo nome do modelo: um modelo de verdade pode empatar com o chute."""
+    return resultado["modelo"] == modelos.REFERENCIA
+
+
 def _mostrar_notas(resultado: dict) -> None:
     """Mostra cada nota no teste, a do treino e a diferença para o chute."""
     notas = resultado["notas_teste"]
@@ -313,14 +318,14 @@ def _mostrar_notas(resultado: dict) -> None:
             f"No treino: {formato.formatar_numero(resultado['notas_treino'][nome])}"
         )
     resposta = formato.descrever_resposta_do_chute(resultado["reguas"])
-    if resultado["notas_teste"] != resultado["notas_referencia"]:
+    if _treinou_o_proprio_chute(resultado):
+        st.caption(f"Este é o próprio chute: ele respondeu sempre {resposta}.")
+    else:
         st.caption(
             "O chute é um modelo bobo (a classe mais comum, ou a média). "
             "Se o seu modelo não passa dele, ainda não aprendeu nada. "
             f"Aqui, ele respondeu sempre {resposta}."
         )
-    else:
-        st.caption(f"Este é o próprio chute: ele respondeu sempre {resposta}.")
     frase = formato.descrever_chute_recente(resultado["reguas"])
     if frase:
         st.caption(frase)
@@ -328,7 +333,7 @@ def _mostrar_notas(resultado: dict) -> None:
 
 def _mostrar_as_reguas(resultado: dict) -> None:
     """Compara o modelo com as réguas. No próprio chute, a linha dele já é a resposta."""
-    eh_o_chute = resultado["notas_teste"] == resultado["notas_referencia"]
+    eh_o_chute = _treinou_o_proprio_chute(resultado)
     reguas_na_tela.mostrar_reguas(
         resultado["reguas"],
         resultado["notas_referencia"],

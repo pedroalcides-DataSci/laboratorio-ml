@@ -735,6 +735,7 @@ def treinar_modelo(
     )
 
     resultado = {
+        "modelo": modelo,
         "tipo_problema": tipo_problema,
         "notas_treino": notas_treino,
         "notas_teste": notas_teste,

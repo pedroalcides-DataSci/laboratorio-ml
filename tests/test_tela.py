@@ -1989,3 +1989,26 @@ def test_exemplo_aposentado_explica_em_vez_de_mostrar_codigo():
     assert not pagina.exception
     assert not pagina.code
     assert any("saíram dos exemplos" in i.value for i in pagina.info)
+
+
+def test_modelo_que_empata_com_o_chute_nao_e_chamado_de_chute(tela_csv):
+    # 92% de uma classe e colunas ao acaso: o modelo linear responde sempre a comum.
+    azar = np.random.default_rng(0)
+    linhas = [
+        f"{azar.integers(18, 80)};{'rara' if i % 12 == 0 else 'comum'}"
+        for i in range(400)
+    ]
+    _enviar_csv(tela_csv, "idade;classe", linhas)
+    tela_csv.selectbox(key="modelo").select(modelos.LINEAR).run()
+    tela_csv.button(key="treinar").click().run()
+    resultado = tela_csv.session_state["resultado"]
+    assert resultado["notas_teste"] == resultado["notas_referencia"]
+    assert not any("próprio chute" in c.value for c in tela_csv.caption)
+    assert "Seu modelo" in tela_csv.table[0].value.index
+
+
+def test_treinar_o_chute_diz_que_e_o_proprio_chute(tela):
+    tela.selectbox(key="modelo").select(modelos.REFERENCIA).run()
+    tela.button(key="treinar").click().run()
+    assert any("Este é o próprio chute" in c.value for c in tela.caption)
+    assert "Seu modelo" not in tela.table[0].value.index
