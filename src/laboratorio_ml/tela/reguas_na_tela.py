@@ -23,8 +23,13 @@ def montar_tabela_de_reguas(
         linhas[rotulo_do_modelo] = notas_do_modelo
     return pd.DataFrame(
         {
-            nome: [formato.formatar_numero(notas[nome]) for notas in linhas.values()]
-            for nome in notas_chute
+            nome: [
+                formato.formatar_numero(
+                    notas[nome], formato.casas_da_nota(nome, nota_do_chute)
+                )
+                for notas in linhas.values()
+            ]
+            for nome, nota_do_chute in notas_chute.items()
         },
         index=pd.Index(linhas, name="Régua (notas no teste)"),
     )

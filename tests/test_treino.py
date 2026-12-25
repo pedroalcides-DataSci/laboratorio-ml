@@ -1005,7 +1005,12 @@ def regra_da_arvore_pequena(coluna, alvo, nome="x"):
     ("abaixo", "acima", "limite"),
     [
         (202203, 202204, "202203,5"),
-        (20240214, 20240216, "20240215"),
+        (202203, 202300, "202251,5"),
+        (20240214, 20240215, "20240214"),
+        (20240216, 20240218, "20240217"),
+        (5.16, 5.2, "5,18"),
+        (23.8, 23.9, "23,85"),
+        (80.3, 80.4, "80,35"),
         (1098.81, 1098.82, "1.098,815"),
         (72.0, 72.91, "72,455"),
         (-0.5, -0.25, "-0,375"),
@@ -1075,3 +1080,19 @@ def test_numero_grande_demais_para_a_arvore_pequena_nao_impede_o_treino():
     )
     assert linear["notas_teste"]["R²"] > 0.9
     assert not any("complicação" in aviso for aviso in linear["avisos"])
+
+
+@pytest.mark.parametrize(
+    ("escala", "casas"), [(0.0001, 7), (1, 2), (1000, 0), (1000, 2), (20_000, 2)]
+)
+def test_a_pergunta_escrita_separa_as_linhas_como_a_arvore(escala, casas):
+    x = (np.random.default_rng(3).random(200) * escala + escala).round(casas)
+    corte = np.median(x)
+    regra = regra_da_arvore_pequena(x, np.where(x <= corte, 0.0, 50.0))
+    limite = regra[0].removeprefix("x até ").removesuffix("?")
+    if casas:
+        limite = limite.replace(".", "")  # ponto de milhar
+    # Só as linhas do treino (as 160 primeiras) escolheram o limite.
+    no_treino = x[:160]
+    escrito = no_treino <= float(limite.replace(",", "."))
+    assert (escrito == (no_treino <= corte)).all()

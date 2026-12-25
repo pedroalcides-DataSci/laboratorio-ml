@@ -2106,3 +2106,48 @@ def test_nome_de_classe_na_mensagem_de_erro_nao_vira_link(tela_csv):
     (erro,) = tela_csv.error
     assert "só aparece 1 vez" in erro.value
     assert r"\_baixo\_ \[ver\](x)" in erro.value
+
+
+def treinar_alvo_na_escala(tela_csv, escala):
+    azar = np.random.default_rng(2)
+    linhas = []
+    for x in range(1, 80):
+        alvo = f"{(x % 9 + azar.random() * 4) * escala:.12f}".replace(".", ",")
+        linhas.append(f"{x % 9};{alvo}")
+    _enviar_csv(tela_csv, "medida;peso", linhas)
+    tela_csv.checkbox(key="validacao").check().run()
+    tela_csv.button(key="treinar").click().run()
+    assert not tela_csv.exception
+    assert not tela_csv.error
+
+
+def test_alvo_muito_pequeno_aparece_por_extenso_em_todas_as_telas(tela_csv):
+    treinar_alvo_na_escala(tela_csv, 0.000001)
+    pagina = abrir_pagina_historico()
+    detalhes = pagina.table[0].value["Valor"]
+    escritos = [
+        *[m.value for m in tela_csv.metric if m.label.startswith(("MAE", "RMSE"))],
+        *[m.delta for m in tela_csv.metric if m.label.startswith(("MAE", "RMSE"))],
+        *tela_csv.table[0].value[["MAE", "RMSE"]].to_numpy().ravel(),
+        *pagina.dataframe[0].value[["MAE (teste)", "RMSE (chute)"]].iloc[0],
+        detalhes["Árvore pequena (notas no teste)"].split(" · ")[0],
+        detalhes["Validação cruzada (MAE)"],
+    ]
+    for texto in escritos:
+        assert "0,00000" in texto, texto
+        assert not re.fullmatch(r"\D*0,0+( contra o chute)?", texto), texto
+    frases = [c.value for c in tela_csv.caption] + [t.value for t in pagina.text]
+    assert not any(re.search(r"\de-\d", frase) for frase in frases)
+    csv = pagina_historico.montar_csv(historico.listar_experimentos()).decode("utf-8")
+    assert "0,0;0,0;0,0" not in csv
+
+
+def test_numeros_grandes_tem_o_mesmo_formato_na_frase_na_tabela_e_na_regra(tela_csv):
+    treinar_alvo_na_escala(tela_csv, 10_000_000)
+    com_milhar = r"-?\d{1,3}(\.\d{3})+,\d+"
+    for texto in tela_csv.table[0].value["MAE"]:
+        assert re.fullmatch(com_milhar, texto), texto
+    (frase,) = [c.value for c in tela_csv.caption if "respondeu sempre" in c.value]
+    assert re.search(com_milhar, frase)
+    regra = historico.listar_experimentos()[0]["reguas"]["arvore"]["regra"]
+    assert re.search(com_milhar, " ".join(regra))

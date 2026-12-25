@@ -123,11 +123,8 @@ def encontrar_dados_alterados(experimentos: list[dict]) -> list[str]:
 
 def formatar_validacao(experimento: dict) -> str:
     """Resume a validação cruzada em texto: "Acurácia 0,912 ± 0,031; F1 ..."."""
-    notas = experimento["validacao"].get("notas_modelo", {})
-    return "; ".join(
-        f"{nome} {formato.formatar_media_e_desvio(nota)}"
-        for nome, nota in notas.items()
-    )
+    notas = formato.escrever_validacao(experimento["validacao"])
+    return "; ".join(f"{nome} {nota}" for nome, nota in notas.items())
 
 
 def chave_da_tabela(experimentos: list[dict]) -> str:
@@ -197,6 +194,11 @@ def _rotular_na_comparacao(experimento: dict) -> str:
     return f"Nº {experimento['id']} · {experimento['modelo']}"
 
 
+def _casas_no_experimento(experimento: dict, nome: str) -> int:
+    chute = experimento.get("notas_referencia", {}).get(nome)
+    return formato.casas_da_nota(nome, chute)
+
+
 def _montar_tabela(experimentos: list[dict]) -> pd.DataFrame:
     """Uma linha por experimento, com as notas do teste e do treino."""
     linhas = []
@@ -216,11 +218,12 @@ def _montar_tabela(experimentos: list[dict]) -> pd.DataFrame:
             "Etiquetas": ", ".join(experimento["etiquetas"]),
         }
         for nome, nota in experimento["notas_teste"].items():
-            linha[f"{nome} (teste)"] = round(nota, 3)
-            linha[f"{nome} (treino)"] = round(experimento["notas_treino"][nome], 3)
+            casas = _casas_no_experimento(experimento, nome)
+            linha[f"{nome} (teste)"] = round(nota, casas)
+            linha[f"{nome} (treino)"] = round(experimento["notas_treino"][nome], casas)
             if nome in experimento["notas_referencia"]:
                 linha[f"{nome} (chute)"] = round(
-                    experimento["notas_referencia"][nome], 3
+                    experimento["notas_referencia"][nome], casas
                 )
         linhas.append(linha)
     return pd.DataFrame(linhas)
@@ -240,7 +243,10 @@ def _acrescentar_notas_das_reguas(
         ]
         for nome in dict.fromkeys(nome for uma in notas for nome in uma):
             tabela[f"{nome} ({rotulo})"] = [
-                round(uma[nome], 3) if nome in uma else None for uma in notas
+                round(uma[nome], _casas_no_experimento(experimento, nome))
+                if nome in uma
+                else None
+                for experimento, uma in zip(experimentos, notas, strict=True)
             ]
 
 
@@ -274,7 +280,9 @@ def montar_csv(experimentos: list[dict]) -> bytes:
     return exportacao.montar_csv_para_excel(tabela)
 
 
-def _montar_chute_recente(reguas: dict) -> dict[str, str]:
+def _montar_chute_recente(
+    reguas: dict, notas_chute: dict[str, float]
+) -> dict[str, str]:
     """As linhas do chute recente (só existe na regressão pelo tempo)."""
     recente = formato.ler_regua(reguas, "chute_recente")
     if not {"resposta", "linhas"} <= set(recente):
@@ -282,7 +290,9 @@ def _montar_chute_recente(reguas: dict) -> dict[str, str]:
     resposta = escrever_resposta(recente["resposta"])
     return {
         "Chute recente": f"{resposta} (média de {recente['linhas']} linhas)",
-        "Chute recente (notas no teste)": formato.escrever_notas(recente["notas"]),
+        "Chute recente (notas no teste)": formato.escrever_notas(
+            recente["notas"], notas_chute
+        ),
     }
 
 
@@ -313,10 +323,13 @@ def montar_configuracao(experimento: dict) -> dict[str, str]:
     configuracao["Linhas usadas"] = experimento["linhas"]
     resposta = formato.descrever_resposta_do_chute(experimento.get("reguas") or {})
     configuracao["Resposta do chute"] = resposta or NAO_GUARDADO
-    configuracao.update(_montar_chute_recente(experimento.get("reguas") or {}))
+    notas_chute = experimento.get("notas_referencia") or {}
+    configuracao.update(
+        _montar_chute_recente(experimento.get("reguas") or {}, notas_chute)
+    )
     arvore = formato.ler_regua(experimento.get("reguas") or {}, "arvore")
     configuracao["Árvore pequena (notas no teste)"] = (
-        formato.escrever_notas(arvore["notas"]) if arvore else NAO_GUARDADO
+        formato.escrever_notas(arvore["notas"], notas_chute) if arvore else NAO_GUARDADO
     )
     segundos = experimento.get("segundos_treino")
     configuracao["Tempo de treino"] = (
@@ -326,10 +339,8 @@ def montar_configuracao(experimento: dict) -> dict[str, str]:
     for nome in versoes.NOMES:
         configuracao[f"Versão: {nome}"] = guardadas.get(nome, NAO_GUARDADO)
     # Uma linha por nota: texto único e longo ficava cortado e escondia o R².
-    for nome, nota in experimento["validacao"].get("notas_modelo", {}).items():
-        configuracao[f"{ORIGEM_VALIDACAO} ({nome})"] = formato.formatar_media_e_desvio(
-            nota
-        )
+    for nome, nota in formato.escrever_validacao(experimento["validacao"]).items():
+        configuracao[f"{ORIGEM_VALIDACAO} ({nome})"] = nota
     return {
         nome: formato.formatar_valor_de_configuracao(valor)
         for nome, valor in configuracao.items()
@@ -852,7 +863,7 @@ def mostrar() -> None:
         )
     tabela_da_lista = _montar_tabela(experimentos)
     selecao = st.dataframe(
-        formato.formatar_tabela_de_notas(tabela_da_lista),
+        formato.formatar_tabela_de_notas_arredondadas(tabela_da_lista),
         column_config=_configurar_colunas_da_lista(tabela_da_lista),
         column_order=escolher_colunas_da_lista(tabela_da_lista.columns),
         hide_index=True,

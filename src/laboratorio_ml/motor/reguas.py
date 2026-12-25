@@ -14,9 +14,10 @@ PARAMETROS_DA_ARVORE_PEQUENA = {"profundidade_maxima": 2, "minimo_por_folha": 5}
 PARTES_DO_TREINO = 5
 MINIMO_DE_LINHAS_RECENTES = 2
 ALGARISMOS_DO_NUMERO_PEQUENO = 4
-# A árvore do scikit-learn guarda cada número com uns 7 algarismos (float32). Até este
-# tamanho, ler o limite assim tira a sobra da conta: 72,45499801 volta a ser 72,455.
-MAIOR_LIMITE_EM_FLOAT32 = 1_000_000
+# A árvore do scikit-learn lê cada número com uns 7 algarismos (float32), e isso deixa uma
+# sobra no limite: 5,1800003 em vez de 5,18. Daqui para cima, a sobra não aparece nas
+# casas decimais, e tirá-la estragaria a parte inteira.
+MAIOR_LIMITE_COM_SOBRA = 1_000_000
 NUMERO_BRASILEIRO = str.maketrans(",.", ".,")
 
 
@@ -110,6 +111,10 @@ def extrair_regra(
         if tipo == "ate":
             valor, sim, nao = float(arvore.threshold[no]), esquerda, direita
             milhar = _tem_casas_decimais(entradas_treino[coluna])
+            if not milhar and float(np.float32(valor)) > valor:
+                # A árvore arredonda inteiros de 8 algarismos ou mais: o próprio limite
+                # (20240215) vira 20240216 e cai no "não".
+                valor -= 1
             if _so_tem_zero_e_um(entradas_treino[coluna]):
                 tipo, valor = "igual", 0  # "é 0?" é mais claro que "até 0,5?"
         else:  # entrada 0 ou 1: o "sim" é o lado do 1
@@ -130,12 +135,26 @@ def extrair_regra(
     return montar(0)
 
 
+def _tirar_a_sobra(limite: float) -> str:
+    """O limite com menos algarismos, mas ainda o mesmo número para a árvore.
+
+    Arredondar mais do que isso mandaria linhas para o lado errado da pergunta.
+    """
+    sobra = 0.0
+    if abs(limite) < MAIOR_LIMITE_COM_SOBRA:
+        sobra = float(np.spacing(np.float32(abs(limite))))
+    for algarismos in range(1, 18):
+        texto = np.format_float_positional(
+            limite + 0.0, precision=algarismos, fractional=False, trim="-"
+        )
+        if abs(float(texto) - limite) <= sobra:
+            break
+    return texto
+
+
 def _escrever_limite(limite: float, milhar: bool) -> str:
-    """Escreve o limite sem arredondar: arredondado, ele mandaria linhas ao lado errado."""
-    if abs(limite) < MAIOR_LIMITE_EM_FLOAT32:
-        limite = np.float32(limite)
-    exato = Decimal(np.format_float_positional(limite + 0.0, trim="-"))
-    return f"{exato:{',' if milhar else ''}f}".translate(NUMERO_BRASILEIRO)
+    limite_exato = Decimal(_tirar_a_sobra(limite))
+    return f"{limite_exato:{',' if milhar else ''}f}".translate(NUMERO_BRASILEIRO)
 
 
 def _escrever_pergunta(no: dict) -> str:

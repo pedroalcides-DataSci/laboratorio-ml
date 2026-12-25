@@ -1,6 +1,8 @@
 """Como os números aparecem na tela: vírgula decimal e "—" quando falta valor."""
 
+import math
 import re
+from decimal import Decimal
 
 import pandas as pd
 import streamlit as st
@@ -12,6 +14,11 @@ SEM_VALOR = "—"
 # O que o Streamlit lê como formatação: itálico, link, fórmula ($...$), :cor[...] etc.
 SINAIS_DE_FORMATACAO = re.compile(r"[\\`*_\[\]<>$~&]|:(?=\S)")
 ALGARISMOS_TABELA_LIVRE = 10
+CASAS_DAS_NOTAS = 3
+MAXIMO_DE_CASAS = 20
+# Estas notas têm o tamanho do alvo: num alvo muito pequeno, 3 casas dariam 0,000.
+NOTAS_DO_TAMANHO_DO_ALVO = ("MAE", "RMSE")
+NUMERO_BRASILEIRO = str.maketrans(",.", ".,")
 
 
 def proteger_markdown(texto: str) -> str:
@@ -23,15 +30,29 @@ def proteger_markdown(texto: str) -> str:
     return SINAIS_DE_FORMATACAO.sub(r"\\\g<0>", numa_linha_so)
 
 
-def formatar_numero(valor: float) -> str:
-    """Escreve o número com 3 casas e vírgula: 0,953."""
+def casas_da_nota(nome: str, nota_do_chute: float | None) -> int:
+    """Quantas casas mostrar nesta nota: 3, ou mais quando o alvo é muito pequeno.
+
+    O tamanho vem da nota do chute, e não da nota mostrada: assim todas as linhas de uma
+    tabela têm as mesmas casas, e um erro quase zero não aparece com 20 casas.
+    """
+    if nome not in NOTAS_DO_TAMANHO_DO_ALVO or not eh_numero_finito(nota_do_chute):
+        return CASAS_DAS_NOTAS
+    if not 0 < nota_do_chute < 0.1:
+        return CASAS_DAS_NOTAS
+    tres_algarismos = 2 - math.floor(math.log10(nota_do_chute))
+    return min(tres_algarismos, MAXIMO_DE_CASAS)
+
+
+def formatar_numero(valor: float, casas: int = CASAS_DAS_NOTAS) -> str:
+    """Escreve o número com 3 casas, vírgula e ponto de milhar: 0,953 e 1.234,500."""
     # O "z" faz um valor como -0,00001 aparecer como 0,000, e não -0,000.
-    return f"{valor:z.3f}".replace(".", ",")
+    return f"{valor:z,.{casas}f}".translate(NUMERO_BRASILEIRO)
 
 
-def formatar_diferenca(diferenca: float) -> str:
-    """Escreve a diferença com sinal e vírgula: +0,123."""
-    return f"{diferenca:+.3f}".replace(".", ",")
+def formatar_diferenca(diferenca: float, casas: int = CASAS_DAS_NOTAS) -> str:
+    """Escreve a diferença com sinal, como os outros números: +0,123."""
+    return f"{diferenca:+z,.{casas}f}".translate(NUMERO_BRASILEIRO)
 
 
 def rotular_experimento(experimento: dict) -> str:
@@ -108,9 +129,12 @@ def descrever_resposta_do_chute(reguas: dict) -> str | None:
     return escrever_resposta(chute["resposta"])
 
 
-def escrever_notas(notas: dict[str, float]) -> str:
+def escrever_notas(notas: dict[str, float], notas_chute: dict[str, float]) -> str:
     """Escreve várias notas numa linha: "MAE 1,200 · R² 0,800"."""
-    return " · ".join(f"{nome} {formatar_numero(nota)}" for nome, nota in notas.items())
+    return " · ".join(
+        f"{nome} {formatar_numero(nota, casas_da_nota(nome, notas_chute.get(nome)))}"
+        for nome, nota in notas.items()
+    )
 
 
 def descrever_chute_recente(reguas: dict) -> str | None:
@@ -126,9 +150,21 @@ def descrever_chute_recente(reguas: dict) -> str | None:
     )
 
 
-def formatar_media_e_desvio(nota: dict) -> str:
+def formatar_media_e_desvio(nota: dict, casas: int = CASAS_DAS_NOTAS) -> str:
     """Escreve a nota da validação como 0,912 ± 0,031."""
-    return f"{formatar_numero(nota['media'])} ± {formatar_numero(nota['desvio'])}"
+    media, desvio = nota["media"], nota["desvio"]
+    return f"{formatar_numero(media, casas)} ± {formatar_numero(desvio, casas)}"
+
+
+def escrever_validacao(validacao: dict) -> dict[str, str]:
+    """Cada nota da validação cruzada já escrita: {"F1": "0,912 ± 0,031"}."""
+    chute = validacao.get("notas_referencia", {})
+    return {
+        nome: formatar_media_e_desvio(
+            nota, casas_da_nota(nome, chute.get(nome, {}).get("media"))
+        )
+        for nome, nota in validacao.get("notas_modelo", {}).items()
+    }
 
 
 def formatar_tamanho(megabytes: float) -> str:
@@ -144,7 +180,9 @@ def _formatar_valor_livre(valor: float, milhar: bool = False) -> str:
     Com `milhar`, o ponto separa os milhares: 6.135,29.
     """
     texto = format(valor, f"{',' if milhar else ''}.{ALGARISMOS_TABELA_LIVRE}g")
-    return texto.translate(str.maketrans(",.", ".,"))
+    if abs(valor) < 1:  # por extenso: 0,00003417, e não 3,417e-05
+        texto = f"{Decimal(texto):f}"
+    return texto.translate(NUMERO_BRASILEIRO)
 
 
 def _coluna_tem_casas(valores: pd.Series) -> bool:
@@ -180,6 +218,18 @@ def _converter_numeros_em_texto(tabela: pd.DataFrame, formatar) -> pd.DataFrame:
 def formatar_tabela_de_notas(tabela: pd.DataFrame) -> pd.DataFrame:
     """Para mostrar na tela: notas com 3 casas e vírgula, e "—" onde não há valor."""
     return _converter_numeros_em_texto(tabela, formatar_numero)
+
+
+def _formatar_nota_arredondada(valor: float) -> str:
+    """Escreve com 3 casas, ou com todas as que uma nota já arredondada tem."""
+    possiveis = range(CASAS_DAS_NOTAS, MAXIMO_DE_CASAS + 1)
+    casas = next((c for c in possiveis if round(valor, c) == valor), CASAS_DAS_NOTAS)
+    return formatar_numero(valor, casas)
+
+
+def formatar_tabela_de_notas_arredondadas(tabela: pd.DataFrame) -> pd.DataFrame:
+    """Como a tabela de notas, para notas que já vêm com as casas certas (Histórico)."""
+    return _converter_numeros_em_texto(tabela, _formatar_nota_arredondada)
 
 
 def formatar_tabela_livre(tabela: pd.DataFrame) -> pd.DataFrame:
@@ -219,7 +269,7 @@ def formatar_tabela_com_casas_iguais(tabela: pd.DataFrame) -> pd.DataFrame:
             pronta[coluna] = [
                 SEM_VALOR
                 if pd.isna(valor)
-                else f"{valor:{milhar}.{casas}f}".translate(str.maketrans(",.", ".,"))
+                else f"{valor:{milhar}.{casas}f}".translate(NUMERO_BRASILEIRO)
                 for valor in tabela[coluna]
             ]
     return pronta

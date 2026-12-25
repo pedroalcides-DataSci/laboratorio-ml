@@ -304,19 +304,19 @@ def _mostrar_notas(resultado: dict) -> None:
     notas = resultado["notas_teste"]
     metricas = treino.METRICAS[resultado["tipo_problema"]]
     for coluna, (nome, nota) in zip(st.columns(len(notas)), notas.items(), strict=True):
-        diferenca = nota - resultado["notas_referencia"][nome]
+        chute = resultado["notas_referencia"][nome]
+        casas = formato.casas_da_nota(nome, chute)
         maior_e_melhor = metricas[nome][2]
         coluna.metric(
             f"{nome} no teste",
-            formato.formatar_numero(nota),
-            delta=f"{formato.formatar_diferenca(diferenca)} contra o chute",
+            formato.formatar_numero(nota, casas),
+            delta=f"{formato.formatar_diferenca(nota - chute, casas)} contra o chute",
             # Em MAE e RMSE, cair é bom: a cor precisa inverter.
             delta_color="normal" if maior_e_melhor else "inverse",
             delta_arrow="off",
         )
-        coluna.caption(
-            f"No treino: {formato.formatar_numero(resultado['notas_treino'][nome])}"
-        )
+        no_treino = resultado["notas_treino"][nome]
+        coluna.caption(f"No treino: {formato.formatar_numero(no_treino, casas)}")
     resposta = formato.proteger_markdown(
         formato.descrever_resposta_do_chute(resultado["reguas"])
     )
@@ -367,12 +367,16 @@ def _mostrar_validacao(resultado: dict) -> None:
         "nota é estável, e não para escolher parâmetros. Para isso, use a busca."
     )
     notas = validado["notas_modelo"]
+    escritas = formato.escrever_validacao(validado)
     for coluna, (nome, nota) in zip(st.columns(len(notas)), notas.items(), strict=True):
-        diferenca = nota["media"] - validado["notas_referencia"][nome]["media"]
+        chute = validado["notas_referencia"][nome]["media"]
+        diferenca = formato.formatar_diferenca(
+            nota["media"] - chute, formato.casas_da_nota(nome, chute)
+        )
         coluna.metric(
             f"{nome} (média)",
-            formato.formatar_media_e_desvio(nota),
-            delta=f"{formato.formatar_diferenca(diferenca)} contra o chute",
+            escritas[nome],
+            delta=f"{diferenca} contra o chute",
             delta_color="normal" if metricas[nome][2] else "inverse",
             delta_arrow="off",
         )

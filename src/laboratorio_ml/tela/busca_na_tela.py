@@ -148,13 +148,14 @@ def montar_ranking(resultado: dict) -> pd.DataFrame:
     nota = resultado["nota_principal"]
     linhas = []
     for posicao, tentativa in enumerate(resultado["tentativas"], start=1):
-        validado = tentativa["validacao"]["notas_modelo"][nota]
+        validacao = tentativa["validacao"]
+        chute = validacao["notas_referencia"][nota]["media"]
         linha = {"Posição": posicao, "Nº": tentativa.get("numero")}
         for nome in resultado["variados"]:
             linha[regras[nome]["rotulo"]] = tentativa["parametros"][nome]
-        linha[f"{nota} (validação)"] = formato.formatar_media_e_desvio(validado)
+        linha[f"{nota} (validação)"] = formato.escrever_validacao(validacao)[nota]
         linha[f"{nota} (teste)"] = formato.formatar_numero(
-            tentativa["notas_teste"][nota]
+            tentativa["notas_teste"][nota], formato.casas_da_nota(nota, chute)
         )
         linhas.append(linha)
     return pd.DataFrame(linhas)
@@ -228,9 +229,10 @@ def mostrar_resultado(resultado: dict) -> None:
     nota = resultado["nota_principal"]
     melhor = resultado["tentativas"][0]
     escolhidos = descrever_melhor_combinacao(resultado)
+    casas = formato.casas_da_nota(nota, melhor["notas_referencia"][nota])
     st.success(
-        f"Melhor combinação pela {nota} na validação cruzada: {escolhidos}. "
-        f"No teste ela tirou {formato.formatar_numero(melhor['notas_teste'][nota])}."
+        f"Melhor combinação pela {nota} na validação cruzada: {escolhidos}. No teste "
+        f"ela tirou {formato.formatar_numero(melhor['notas_teste'][nota], casas)}."
     )
     st.caption(
         "A nota de validação da melhor combinação é um pouco otimista: ela foi a "

@@ -142,3 +142,36 @@ def test_formatar_numero_quase_zero_nao_mostra_menos_zero():
 )
 def test_proteger_markdown_escapa_so_o_que_vira_formatacao(nome, protegido):
     assert formato.proteger_markdown(nome) == protegido
+
+
+def test_notas_grandes_tem_ponto_de_milhar():
+    assert formato.formatar_numero(31068423.303) == "31.068.423,303"
+    assert formato.formatar_diferenca(-1234.5) == "-1.234,500"
+
+
+@pytest.mark.parametrize(
+    ("nome", "chute", "casas"),
+    [
+        ("MAE", 5.2, 3),
+        ("MAE", 0.0, 3),
+        ("MAE", None, 3),
+        ("RMSE", 0.0000412, 7),
+        ("MAE", 1e-300, 20),
+        ("R²", -0.00001, 3),
+        ("F1", 0.01, 3),
+    ],
+)
+def test_casas_da_nota_so_crescem_no_erro_de_um_alvo_muito_pequeno(nome, chute, casas):
+    assert formato.casas_da_nota(nome, chute) == casas
+
+
+def test_tabela_livre_escreve_numero_pequeno_por_extenso():
+    tabela = pd.DataFrame({"peso": [0.00003417, 0.5, -0.000002]})
+    pronta = formato.formatar_tabela_livre(tabela)["peso"].tolist()
+    assert pronta == ["0,00003417", "0,5", "-0,000002"]
+
+
+def test_tabela_de_notas_arredondadas_mostra_as_casas_que_cada_nota_tem():
+    tabela = pd.DataFrame({"MAE": [0.0000341, 5.2, 1234.5, None]})
+    pronta = formato.formatar_tabela_de_notas_arredondadas(tabela)["MAE"].tolist()
+    assert pronta == ["0,0000341", "5,200", "1.234,500", "—"]
