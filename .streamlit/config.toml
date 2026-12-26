@@ -1,6 +1,9 @@
 [server]
 # Só este computador consegue abrir a tela
 address = "localhost"
+# Recusa conexões que chegam com outro nome de site (protege contra um site
+# de fora que se faz passar pelo seu computador).
+allowedHosts = ["localhost", "127.0.0.1"]
 showEmailPrompt = false
 
 [browser]
