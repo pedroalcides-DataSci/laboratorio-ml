@@ -157,8 +157,8 @@ O app só usa as fontes que **já vêm dentro do Streamlit** (funciona sem inter
 - **Cantos:** raio de **0,4 rem** nos campos e nos botões. Nada muito redondo nem quadrado.
 - **Bordas:** campos e barra lateral têm borda fina (`showWidgetBorder` e `showSidebarBorder` ligados).
 - **Layout largo** (`layout="wide"`), com a barra lateral para o menu: Exemplos, Meu CSV, Histórico, Prever, Documentação.
-- **Logo:** um frasco de laboratório redondo, com três bolhas subindo (a de cima é verde) e três cubos de dados recortados no líquido. No claro, frasco `#9C4F0B` e bolha `#17603D`; no escuro, frasco `#E39B3B` e bolha `#3E9A66`. Sem degradê e sem outras cores. Fica no topo do menu, com 44 pixels de altura e sem fundo próprio.
-- **Ícone da aba:** a logo escura sobre um quadrado `#1E1B17` de cantos redondos, nos dois temas, porque a cor da aba não segue o tema do app. **Título da aba:** "Laboratório de ML".
+- **Logo:** um frasco de laboratório redondo, com três bolhas subindo (a de cima é verde) e três cubos de dados recortados no líquido. No app, é sempre a versão escura: frasco `#E39B3B` e bolha `#3E9A66` sobre um quadrado `#1E1B17` de cantos redondos. A versão clara (frasco `#9C4F0B`, bolha `#17603D`) fica para uso fora do app, sobre fundo claro. Sem degradê e sem outras cores. Fica no topo do menu, com 44 pixels de altura, e é a mesma nos dois temas.
+- **Ícone da aba:** a mesma logo do menu, porque a cor da aba não segue o tema do app. **Título da aba:** "Laboratório de ML".
 - **Troca de tema:** `toolbarMode = "viewer"` mostra o menu ⋮ (Sistema, Claro, Escuro) e esconde o botão "Deploy". Uma legenda na barra lateral diz onde clicar.
 - **Botão principal:** um por tela (por exemplo, "Treinar"), em âmbar, com texto branco.
 - **Resultado desatualizado:** quando os controles mudam, uma caixa de informação avisa.

@@ -40,16 +40,14 @@ def test_logo_e_um_svg_valido_e_so_o_icone_tem_fundo(escuro):
     assert com_fundo.get("width") == com_fundo.get("height")
 
 
-@pytest.mark.parametrize("tema", ["light", "dark", None])
-def test_logo_do_menu_segue_o_tema(monkeypatch, tema):
+def test_logo_do_menu_tem_fundo_proprio_e_nao_depende_do_tema(monkeypatch):
+    # Seguindo o tema, ela ficava com a cor antiga ao trocar o tema pelo menu.
     mostradas = []
-    st_falso = SimpleNamespace(
-        context=SimpleNamespace(theme=SimpleNamespace(type=tema)),
-        logo=lambda imagem, size: mostradas.append(imagem),
-    )
+    # Sem "context": se a função voltar a ler o tema, o teste falha.
+    st_falso = SimpleNamespace(logo=lambda imagem, size: mostradas.append(imagem))
     monkeypatch.setattr(logo, "st", st_falso)
     logo.mostrar_logo()
-    assert mostradas == [logo.desenhar_logo(escuro=tema == "dark")]
+    assert mostradas == [logo.desenhar_logo(escuro=True, com_fundo=True)]
 
 
 def test_app_mostra_a_logo_no_menu(tmp_path, monkeypatch):

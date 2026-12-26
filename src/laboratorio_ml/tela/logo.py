@@ -112,9 +112,12 @@ def salvar_imagem_do_readme() -> None:
 
 
 def mostrar_logo() -> None:
-    """Põe a logo no topo do menu, nas cores do tema em uso."""
-    escuro = st.context.theme.type == "dark"
-    st.logo(desenhar_logo(escuro), size=ALTURA_NO_MENU)
+    """Põe a logo no topo do menu: a escura, com fundo próprio, nos dois temas.
+
+    Uma logo por tema ficaria com a cor errada ao trocar o tema pelo menu ⋮, porque
+    o Streamlit não refaz a página nessa hora.
+    """
+    st.logo(desenhar_logo(escuro=True, com_fundo=True), size=ALTURA_NO_MENU)
 
 
 if __name__ == "__main__":
