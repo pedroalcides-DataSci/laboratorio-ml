@@ -4,6 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from laboratorio_ml.motor import dados
+from laboratorio_ml.tela import formato
 
 AUTOMATICO = "Automático"
 # Cada nome mostrado na caixa leva ao símbolo do arquivo (None = descobrir sozinho).
@@ -51,7 +52,7 @@ def escolher_csv(
     )
     arquivo = st.file_uploader("Arquivo CSV", type="csv", key=f"{prefixo}arquivo")
     if arquivo is None:
-        st.info(mensagem_sem_arquivo)
+        st.info(formato.proteger_markdown(mensagem_sem_arquivo))
         return None
     conteudo = arquivo.getvalue()
     separador, decimal = descobrir_formato(
@@ -67,5 +68,7 @@ def escolher_csv(
     tabela = ler_csv_guardado(conteudo, separador, decimal)
     mudancas = listar_mudancas_guardado(conteudo, separador, decimal)
     if mudancas:
-        st.info("Na leitura do CSV:\n\n" + "\n".join(f"- {m}" for m in mudancas))
+        # Item por item: as frases citam nomes do arquivo, e a lista continua lista.
+        lista = "\n".join(f"- {formato.proteger_markdown(m)}" for m in mudancas)
+        st.info("Na leitura do CSV:\n\n" + lista)
     return arquivo.file_id, arquivo.name, tabela

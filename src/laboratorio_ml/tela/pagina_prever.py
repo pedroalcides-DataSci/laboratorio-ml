@@ -51,14 +51,18 @@ def _mostrar_resumo(pacote: dict) -> None:
             "confere se há categorias novas ou números fora da faixa. Treine e salve de "
             "novo para ter essa checagem."
         )
+    alvo, nome_dados = map(formato.proteger_markdown, (pacote["alvo"], pacote["dados"]))
     st.markdown(
-        f"Prevê **{pacote['alvo']}** ({pacote['tipo_problema'].lower()}), treinado com "
-        f'os dados "{pacote["dados"]}".'
+        f"Prevê **{alvo}** ({pacote['tipo_problema'].lower()}), treinado com "
+        f'os dados "{nome_dados}".'
     )
     tipos = {"numero": "número", "texto": "texto"}
     st.caption(
         "Colunas que o arquivo novo precisa ter: "
-        + ", ".join(f"{c} ({tipos[t]})" for c, t in pacote["tipos"].items())
+        + ", ".join(
+            f"{formato.proteger_markdown(c)} ({tipos[t]})"
+            for c, t in pacote["tipos"].items()
+        )
     )
 
 
@@ -132,12 +136,13 @@ def _avisar_dados_estranhos(previsoes) -> None:
     com_aviso = previsoes[coluna] != ""
     quantas = int(com_aviso.sum())
     tem, dessas = ("tem", "dessa linha") if quantas == 1 else ("têm", "dessas linhas")
-    st.warning(
+    frase = (
         f"{quantas} de {len(previsoes)} linhas {tem} dados fora do que o "
         f'modelo viu no treino (veja a coluna "{coluna}"). A previsão {dessas} '
         "tem muito menos base: confira antes de usar. "
         f"Primeiro caso: {previsoes.loc[com_aviso, coluna].iloc[0]}."
     )
+    st.warning(formato.proteger_markdown(frase))
 
 
 def apagar_modelo_salvo(numero: int) -> None:
@@ -156,9 +161,10 @@ def _confirmar_apagar_modelo(experimento: dict) -> None:
     """Pede a confirmação e diz o que será perdido. Não dá para desfazer."""
     numero = experimento["id"]
     tamanho = formato.formatar_tamanho(modelos_salvos.tamanho_em_mb(numero))
+    origem = f"{experimento['modelo']} em {experimento['dados']}"
     st.write(
         f"Vai apagar o arquivo do modelo do experimento Nº {numero} "
-        f"({experimento['modelo']} em {experimento['dados']}, {tamanho}). Você não "
+        f"({formato.proteger_markdown(origem)}, {tamanho}). Você não "
         "poderá mais usá-lo aqui na página Prever. Não dá para desfazer."
     )
     st.caption(
@@ -223,4 +229,4 @@ def mostrar() -> None:
             _prever_e_mostrar(pacote, numero, tabela, nome_arquivo)
     except dados.ErroLaboratorio as erro:
         st.session_state.pop("previsoes", None)
-        st.error(str(erro))
+        st.error(formato.proteger_markdown(str(erro)))

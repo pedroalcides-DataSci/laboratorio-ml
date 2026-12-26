@@ -140,7 +140,7 @@ def _escolher_divisao(chave: str, colunas_do_tempo: list[str]) -> dict:
     )
     if coluna:
         st.caption(
-            f'A coluna "{coluna}" só ordena as linhas e não entra no modelo. Para '
+            f'A coluna "{formato.proteger_markdown(coluna)}" só ordena as linhas e não entra no modelo. Para '
             "usar o mês ou o dia da semana, crie essas colunas no arquivo. O teste "
             "fica com as linhas mais recentes (o fim)."
         )
@@ -406,7 +406,7 @@ def _mostrar_curva_roc(curva: pd.DataFrame, largura_total: bool) -> None:
 def _mostrar_resultado(titulo: str, resultado: dict) -> None:
     """Mostra as notas, os gráficos e as tabelas do último treino."""
     st.divider()
-    st.subheader(titulo)
+    st.subheader(formato.proteger_markdown(titulo))
     if resultado["linhas_removidas"]:
         st.warning(
             f"Linhas removidas por não terem o alvo: {resultado['linhas_removidas']}"
@@ -575,7 +575,7 @@ def _mostrar_curva_de_aprendizado(tipo_problema: str) -> None:
 
 def _mostrar_repeticao_esperando(mensagem: str) -> None:
     """Avisa que há uma repetição esperando os dados certos, com opção de cancelar."""
-    st.info(mensagem)
+    st.info(formato.proteger_markdown(mensagem))
     if st.button("Cancelar a repetição", key="cancelar_repeticao"):
         repeticao.cancelar_repeticao()
         st.rerun()
@@ -726,10 +726,12 @@ def _avisar_colunas_suspeitas(analise: dict, alvo: str, colunas: list[str]) -> N
     for achadas, aviso, motivo in suspeitas:
         usadas = [nome for nome in achadas if nome in colunas]
         if usadas:
-            st.warning(f"Cuidado: {', '.join(usadas)} {aviso.format(alvo=alvo)}")
+            frase = f"Cuidado: {', '.join(usadas)} {aviso.format(alvo=alvo)}"
+            st.warning(formato.proteger_markdown(frase))
         fora = [nome for nome in achadas if nome not in colunas]
         if fora:
-            st.caption(f"Deixadas de fora porque {motivo}: {', '.join(fora)}.")
+            frase = f"Deixadas de fora porque {motivo}: {', '.join(fora)}."
+            st.caption(formato.proteger_markdown(frase))
 
 
 def _avisar_linhas_repetidas(repetidas: int, total_de_linhas: int) -> None:

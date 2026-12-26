@@ -201,7 +201,7 @@ def descrever_melhor_combinacao(resultado: dict) -> str:
 def mostrar_resultado(resultado: dict) -> None:
     """Mostra o ranking, a melhor combinação e um gráfico por parâmetro variado."""
     st.divider()
-    st.subheader(resultado["titulo"])
+    st.subheader(formato.proteger_markdown(resultado["titulo"]))
     no_tempo = resultado["tentativas"][0]["validacao"].get("no_tempo", False)
     validacao = (
         f"{resultado['dobras']} janelas no tempo (cada uma treina com o passado e "
@@ -262,10 +262,11 @@ def mostrar_resultado(resultado: dict) -> None:
         # Esta tela está no fim da página: sem este aviso aqui, a pessoa não veria o
         # que mudou lá em cima.
         com_nome = f' (nome "{nome_aplicado}")' if nome_aplicado else ""
-        st.success(
+        frase = (
             f"Controles preenchidos com a tentativa Nº {aplicada}{com_nome}. Suba até "
             "o botão Treinar e clique nele."
         )
+        st.success(formato.proteger_markdown(frase))
     st.caption(
         "Preenche os controles lá em cima com a melhor combinação (e com o nome, se você "
         'deu um). Depois é só clicar em Treinar (e em "Salvar este modelo", se quiser '

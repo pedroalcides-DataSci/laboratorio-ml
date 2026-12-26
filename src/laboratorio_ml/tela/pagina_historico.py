@@ -471,7 +471,7 @@ def _mostrar_codigo_python(experimento: dict) -> None:
                 )
             script = codigo_python.gerar_script(experimento)
         except ErroLaboratorio as erro:
-            st.info(str(erro))
+            st.info(formato.proteger_markdown(str(erro)))
             return
         st.caption(
             "Este script repete o treino só com pandas, scikit-learn e XGBoost. Confira "
@@ -580,7 +580,8 @@ def montar_aviso_de_apagado(quantidade: int) -> str:
 def _confirmar_apagar(experimentos: list[dict]) -> None:
     """Pede a confirmação e diz o que será perdido. Não dá para desfazer."""
     st.write(montar_texto_de_apagar(len(experimentos)))
-    st.markdown("\n".join(f"- {linha}" for linha in montar_aviso_apagar(experimentos)))
+    linhas = montar_aviso_apagar(experimentos)
+    st.markdown("\n".join(f"- {formato.proteger_markdown(l)}" for l in linhas))
     if any(e.get("grupo_busca") for e in experimentos):
         st.caption("As outras tentativas dessas buscas continuam no histórico.")
     esquerda, direita = st.columns(2)
@@ -741,7 +742,7 @@ def _mostrar_comparacao(experimentos: list[dict]) -> None:
     """Gráfico das notas e tabela de escolhas lado a lado."""
     st.subheader("Comparar")
     for aviso in avisar_diferencas_de_base(experimentos):
-        st.warning(aviso)
+        st.warning(formato.proteger_markdown(aviso))
 
     notas = encontrar_notas_em_comum(experimentos)
     if not notas:
@@ -862,7 +863,7 @@ def mostrar() -> None:
         return
     for nome in encontrar_dados_alterados(experimentos):
         st.warning(
-            f'Os dados "{nome}" aparecem com conteúdos diferentes (coluna Impressão). '
+            f'Os dados "{formato.proteger_markdown(nome)}" aparecem com conteúdos diferentes (coluna Impressão). '
             "Não compare as notas desses experimentos."
         )
     tabela_da_lista = _montar_tabela(experimentos)
@@ -914,7 +915,9 @@ def mostrar() -> None:
     if len(marcados) == 1:
         experimento = marcados[0]
         rotulo = formato.rotular_experimento(experimento)
-        st.caption(f"Experimento {rotulo} (marcado na tabela).")
+        st.caption(
+            formato.proteger_markdown(f"Experimento {rotulo} (marcado na tabela).")
+        )
     else:
         por_numero = {e["id"]: e for e in experimentos}
         numero = st.selectbox("Número do experimento", list(por_numero), key="detalhe")
