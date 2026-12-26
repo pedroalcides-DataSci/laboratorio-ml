@@ -445,17 +445,25 @@ LEITORES_DE_GRAFICO = {
 }
 
 
-def _tem_inteiro_gigante(conteudo: object) -> bool:
-    """Procura, em qualquer nível, um inteiro que não cabe em conta nenhuma."""
+def _tem_valor_impossivel(conteudo: object) -> bool:
+    """Procura, em qualquer nível, um inteiro que não cabe em conta ou um texto que a
+    tela não consegue escrever."""
     if isinstance(conteudo, dict):
-        return any(map(_tem_inteiro_gigante, conteudo.values()))
+        return any(map(_tem_valor_impossivel, [*conteudo, *conteudo.values()]))
     if isinstance(conteudo, list):
-        return any(map(_tem_inteiro_gigante, conteudo))
+        return any(map(_tem_valor_impossivel, conteudo))
+    if isinstance(conteudo, str):
+        conteudo.encode()  # meio caractere ("\ud800") dá ValueError aqui
+        return False
     return type(conteudo) is int and not guardados.eh_numero_finito(conteudo)
 
 
 def _json_valido(linha: dict) -> bool:
     """Confere se uma linha do backup tem o formato certo (JSON do tipo esperado)."""
+    # O SQLite aceita bytes em coluna de texto, e a página quebraria ao ordenar.
+    textos = [v for c, v in linha.items() if c not in COLUNAS_NUMERICAS]
+    if not all(isinstance(texto, str) for texto in textos):
+        return False
     try:
         abertas = {c: json.loads(linha[c]) for c in COLUNAS_JSON if c in linha}
         for coluna in COLUNAS_JSON:
@@ -466,14 +474,14 @@ def _json_valido(linha: dict) -> bool:
                 return False
             if coluna in FORMATO_JSON and not all(isinstance(i, str) for i in conteudo):
                 return False
-            if _tem_inteiro_gigante(conteudo):
+            if _tem_valor_impossivel(conteudo):
                 return False
             ler_grafico = LEITORES_DE_GRAFICO.get(coluna)
             if ler_grafico and conteudo and ler_grafico(conteudo) is None:
                 return False
         if _colunas_com_formato_errado(abertas):
             return False
-    except TypeError, ValueError:
+    except TypeError, ValueError, RecursionError:  # este: aninhado demais
         return False
     # Um número fora do lugar também quebraria a página do histórico.
     return all(
@@ -491,7 +499,15 @@ def importar_banco(conteudo: bytes) -> dict[str, int]:
     origem = _abrir_backup(conteudo)
     conhecidas = [*COLUNAS_BASE, *COLUNAS_NOVAS]
     resultado = {"novos": 0, "repetidos": 0, "ignorados": 0}
-    with closing(origem), closing(_abrir_banco()) as destino, destino:
+    with closing(origem):
+        try:
+            linhas_do_backup = [
+                dict(linha)
+                for linha in origem.execute("SELECT * FROM experimentos ORDER BY id")
+            ]
+        except sqlite3.DatabaseError as erro:  # texto ilegível ou arquivo estragado
+            raise ErroLaboratorio(MENSAGEM_BACKUP_INVALIDO) from erro
+    with closing(_abrir_banco()) as destino, destino:
         existentes = {
             _chave_de_duplicata(dict(linha))
             for linha in destino.execute("SELECT * FROM experimentos")
@@ -501,8 +517,7 @@ def importar_banco(conteudo: bytes) -> dict[str, int]:
             or 0
         ) + 1
         novas_buscas: dict[int, int] = {}
-        for linha_bruta in origem.execute("SELECT * FROM experimentos ORDER BY id"):
-            bruta = dict(linha_bruta)
+        for bruta in linhas_do_backup:
             linha = {c: bruta[c] for c in conhecidas if c in bruta}
             if not _json_valido(linha):
                 resultado["ignorados"] += 1

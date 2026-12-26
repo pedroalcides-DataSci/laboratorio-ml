@@ -179,7 +179,7 @@ def _marcas_redondas(minimo: float, maximo: float, quantas: int = 7) -> list[flo
     # Valor ausente (NaN) não entra na conta: o eixo cobre só o que existe.
     menor = min(0.0, minimo) if math.isfinite(minimo) else 0.0
     maior = max(0.0, maximo) if math.isfinite(maximo) else 0.0
-    if maior - menor <= 0:
+    if maior - menor <= 1e-12:  # quase zero não tem passo redondo
         return [0.0]
     bruto = (maior - menor) / quantas
     potencia = 10 ** math.floor(math.log10(bruto))

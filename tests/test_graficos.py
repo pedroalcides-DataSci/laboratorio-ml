@@ -866,3 +866,8 @@ def test_nomes_do_topo_da_matriz_ficam_em_pe_quando_nao_cabem_deitados(classes, 
     matriz.index.name, matriz.columns.name = "Real", "Previsto"
     eixo = graficos.criar_grafico_confusao(matriz).to_dict()["layer"][0]["encoding"]
     assert eixo["x"]["axis"]["labelAngle"] == angulo
+
+
+def test_eixo_com_diferenca_quase_zero_nao_quebra():
+    # Um backup adulterado pode trazer uma importância menor que qualquer conta.
+    assert graficos._marcas_redondas(0.0, 5e-324) == [0.0]

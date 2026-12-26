@@ -809,3 +809,56 @@ def test_o_backup_sai_limpo_do_que_foi_apagado_antes_desta_protecao():
 
     assert segredo.encode() not in backup
     assert backup.startswith(historico.CABECALHO_SQLITE)
+
+
+def montar_backup(*linhas: dict) -> bytes:
+    """Monta um backup como alguém mal-intencionado montaria, linha por linha."""
+    base = {
+        **EXPERIMENTO,
+        "data_hora": "2026-01-01 10:00:00",
+        "colunas": '["a"]',
+        "parametros": "{}",
+        "notas_treino": "{}",
+        "notas_teste": "{}",
+    }
+    with closing(sqlite3.connect(":memory:")) as conexao:
+        conexao.row_factory = sqlite3.Row
+        conexao.execute(historico.CRIAR_TABELA)
+        historico._atualizar_tabela(conexao)
+        for numero, extra in enumerate(linhas):
+            linha = base | {"semente": numero} | extra
+            conexao.execute(historico._montar_insercao(list(linha)), linha)
+        conexao.commit()
+        return conexao.serialize()
+
+
+MUITO_ANINHADO = '{"arvore": ' + "[" * 100_000 + "]" * 100_000 + "}"
+
+
+@pytest.mark.parametrize(
+    "estrago",
+    [
+        {"dados": b"\xff\x00"},
+        {"modelo": b"\xff"},
+        {"tipo_problema": b"\xff"},
+        {"nome": b"\xff"},
+        {"parametros": b"{}"},
+        # Meio caractere: o JSON aceita, mas a tela não consegue escrever.
+        {"notas_teste": '{"\\ud800": 1.0}', "notas_treino": '{"\\ud800": 1.0}'},
+        {"etiquetas": '["\\ud800"]'},
+        {"versoes": '{"python": "\\ud800"}'},
+        {"reguas": MUITO_ANINHADO},
+    ],
+    ids=lambda estrago: next(iter(estrago)),
+)
+def test_backup_com_conteudo_que_quebraria_a_pagina_e_ignorado(estrago):
+    resultado = historico.importar_banco(montar_backup(estrago, {}))
+    assert resultado == {"novos": 1, "repetidos": 0, "ignorados": 1}
+
+
+def test_backup_com_texto_ilegivel_gera_mensagem_clara():
+    conteudo = montar_backup({"dados": "TROCAR_AQUI"})
+    conteudo = conteudo.replace(b"TROCAR_AQUI", b"TROCAR_\xff\xfe\xfdI")
+    with pytest.raises(ErroLaboratorio, match="não parece um backup"):
+        historico.importar_banco(conteudo)
+    assert historico.listar_experimentos() == []
