@@ -402,10 +402,16 @@ def _abrir_backup(conteudo: bytes) -> sqlite3.Connection:
         colunas = {
             linha["name"] for linha in origem.execute("PRAGMA table_info(experimentos)")
         }
+        # Só uma tabela de verdade: consulta salva (VIEW) e tabela virtual não
+        # ocupam páginas no arquivo (rootpage 0) e podem inventar linhas sem fim.
+        tabela = origem.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+            "AND name = 'experimentos' AND rootpage > 0"
+        ).fetchone()
     except sqlite3.DatabaseError as erro:
         origem.close()
         raise ErroLaboratorio(MENSAGEM_BACKUP_INVALIDO) from erro
-    if not set(COLUNAS_BASE) <= colunas:
+    if tabela is None or not set(COLUNAS_BASE) <= colunas:
         origem.close()
         raise ErroLaboratorio(MENSAGEM_BACKUP_INVALIDO)
     return origem

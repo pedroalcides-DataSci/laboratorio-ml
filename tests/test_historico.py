@@ -862,3 +862,18 @@ def test_backup_com_texto_ilegivel_gera_mensagem_clara():
     with pytest.raises(ErroLaboratorio, match="não parece um backup"):
         historico.importar_banco(conteudo)
     assert historico.listar_experimentos() == []
+
+
+def test_backup_com_consulta_no_lugar_da_tabela_e_recusado():
+    # Uma consulta (VIEW) inventa linhas sem parar, e a importação nunca terminaria.
+    # Aqui ela para na terceira, para o teste não travar se a proteção falhar.
+    with closing(sqlite3.connect(":memory:")) as conexao:
+        campos = ", ".join(f"'{{}}' AS {coluna}" for coluna in historico.COLUNAS_BASE)
+        conexao.execute(
+            "CREATE VIEW experimentos AS WITH RECURSIVE g(id) AS "
+            f"(SELECT 1 UNION ALL SELECT id + 1 FROM g LIMIT 3) SELECT id, {campos} "
+            "FROM g"
+        )
+        conteudo = conexao.serialize()
+    with pytest.raises(ErroLaboratorio, match="não parece um backup"):
+        historico.importar_banco(conteudo)
