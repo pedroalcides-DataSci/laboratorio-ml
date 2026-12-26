@@ -1,5 +1,7 @@
 # Laboratório de Machine Learning
 
+![Logo do laboratório: um frasco com três cubos de dados](docs/imagens/logo.svg)
+
 Um lugar para estudar, treinar e comparar modelos de aprendizado de máquina (Random Forest, XGBoost, árvore de decisão, linear, KNN) no seu computador.
 
 ## Como instalar (Windows), passo a passo

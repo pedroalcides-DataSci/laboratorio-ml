@@ -59,3 +59,12 @@ def test_app_mostra_a_logo_no_menu(tmp_path, monkeypatch):
     app = AppTest.from_file(str(config.CAMINHO_TELA), default_timeout=60).run()
     assert not app.exception
     assert mostradas
+
+
+def test_imagem_do_readme_e_a_logo_de_hoje():
+    # Se o desenho mudar e a imagem não for refeita, o README mostra a logo antiga.
+    imagem = config.CAMINHO_LOGO_DO_README
+    assert imagem.read_text(encoding="utf-8") == logo.criar_imagem_do_readme()
+    assert ET.fromstring(imagem.read_text(encoding="utf-8")).get("width") == "120"
+    readme = (RAIZ / "README.md").read_text(encoding="utf-8")
+    assert f"]({imagem.relative_to(RAIZ).as_posix()})" in readme

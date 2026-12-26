@@ -9,6 +9,8 @@ NOME_PASTA_MODELOS = "modelos"
 CAMINHO_TELA = Path(__file__).resolve().parent / "tela" / "app.py"
 # Os textos da página Documentação (um arquivo .md por aba).
 CAMINHO_DOCS = RAIZ_PROJETO / "docs"
+# A logo no topo do README (gerada por tela/logo.py).
+CAMINHO_LOGO_DO_README = CAMINHO_DOCS / "imagens" / "logo.svg"
 
 SEMENTE_PADRAO = 42
 TAMANHO_TESTE_PADRAO = 0.2

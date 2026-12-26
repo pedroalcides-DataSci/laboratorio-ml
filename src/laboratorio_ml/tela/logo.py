@@ -2,9 +2,14 @@
 
 O desenho é um SVG (imagem descrita por formas, nítida em qualquer tamanho). As
 posições são pixels de uma folha de 840 × 840, com o frasco no meio.
+
+Se mudar o desenho, refaça a imagem do README:
+    uv run python -m laboratorio_ml.tela.logo
 """
 
 import streamlit as st
+
+from laboratorio_ml import config
 
 CORES_CLARO = {"frasco": "#9C4F0B", "bolha": "#17603D", "fundo": "#F6F1E7"}
 CORES_ESCURO = {"frasco": "#E39B3B", "bolha": "#3E9A66", "fundo": "#1E1B17"}
@@ -15,6 +20,7 @@ RECORTE_QUADRADO = (110, 110, 620, 620)  # com uma margem, para o ícone da aba
 CURVA_DOS_CANTOS_DO_ICONE = 120
 
 ALTURA_NO_MENU = 44  # pixels
+LADO_NO_README = 120  # pixels
 
 # Um traço só: borda, gargalo, bojo redondo, gargalo e borda.
 CONTORNO_DO_FRASCO = "M330 230H365V339.1A170 170 0 1 0 475 339.1V230H510"
@@ -43,10 +49,13 @@ def _desenhar_bolha(bolha: tuple[float, float, float], cor: str) -> str:
     return f'<circle cx="{x}" cy="{y}" r="{raio}" fill="{cor}"/>'
 
 
-def desenhar_logo(escuro: bool, com_fundo: bool = False) -> str:
+def desenhar_logo(
+    escuro: bool, com_fundo: bool = False, altura_na_tela: int | None = None
+) -> str:
     """Devolve a logo em SVG, nas cores do tema claro ou do escuro.
 
     Com fundo, sai quadrada e com margem (ícone); sem fundo, só o frasco.
+    `altura_na_tela` muda o tamanho em pixels sem mudar o desenho.
     """
     cores = CORES_ESCURO if escuro else CORES_CLARO
     x, y, largura, altura = RECORTE_QUADRADO if com_fundo else RECORTE_JUSTO
@@ -71,8 +80,11 @@ def desenhar_logo(escuro: bool, com_fundo: bool = False) -> str:
             f'<rect x="{x}" y="{y}" width="{largura}" height="{altura}" '
             f'rx="{CURVA_DOS_CANTOS_DO_ICONE}" fill="{cores["fundo"]}"/>',
         )
+    altura_final = altura_na_tela or altura
+    largura_final = round(largura * altura_final / altura)
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{largura}" height="{altura}" '
+        '<svg xmlns="http://www.w3.org/2000/svg" '
+        f'width="{largura_final}" height="{altura_final}" '
         f'viewBox="{x} {y} {largura} {altura}">{"".join(formas)}</svg>'
     )
 
@@ -85,7 +97,25 @@ def criar_icone_da_aba() -> str:
     return desenhar_logo(escuro=True, com_fundo=True)
 
 
+def criar_imagem_do_readme() -> str:
+    """A imagem do topo do README: a versão escura com fundo.
+
+    O fundo próprio faz ela aparecer bem no GitHub claro e no escuro.
+    """
+    return desenhar_logo(escuro=True, com_fundo=True, altura_na_tela=LADO_NO_README)
+
+
+def salvar_imagem_do_readme() -> None:
+    caminho = config.CAMINHO_LOGO_DO_README
+    caminho.parent.mkdir(exist_ok=True)
+    caminho.write_text(criar_imagem_do_readme(), encoding="utf-8")
+
+
 def mostrar_logo() -> None:
     """Põe a logo no topo do menu, nas cores do tema em uso."""
     escuro = st.context.theme.type == "dark"
     st.logo(desenhar_logo(escuro), size=ALTURA_NO_MENU)
+
+
+if __name__ == "__main__":
+    salvar_imagem_do_readme()
