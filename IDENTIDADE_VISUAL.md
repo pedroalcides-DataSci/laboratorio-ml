@@ -8,7 +8,7 @@ Termos usados:
 - **Daltonismo:** dificuldade de separar certas cores (a mais comum confunde vermelho com verde). A "diferença de cor" citada aqui é medida num modelo que se parece com o olho humano (OKLab, de 0 a 100). A meta é 15 ou mais para quem enxerga normal, e 8 ou mais simulando daltonismo.
 - **Token:** um nome para uma cor ("fundo", "acerto") que vale em todo o app. Mudar o token muda o app inteiro.
 
-Todos os valores abaixo são os do código de hoje (versão 0.6.57). Um teste (`tests/test_identidade_visual.py`) avisa se este documento ficar diferente do código.
+Todos os valores abaixo são os do código de hoje. Um teste (`tests/test_identidade_visual.py`) avisa se este documento ficar diferente do código.
 
 ---
 
