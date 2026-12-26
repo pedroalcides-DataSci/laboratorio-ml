@@ -50,7 +50,7 @@ A árvore pequena usa as mesmas colunas e o mesmo treino do seu modelo, mas a pr
 O app mostra a nota do treino e a do teste.
 
 - **Parecidas:** o modelo generaliza bem.
-- **Treino muito maior que o teste:** sobreajuste, ou *overfitting* (o modelo decorou). Veja **Modelos e parâmetros**.
+- **Treino muito maior que o teste:** sobreajuste, ou *overfitting* (o modelo decorou). Veja a aba **Modelos**.
 - **As duas baixas:** subajuste, ou *underfitting* (o modelo é simples demais).
 
 Só a nota do **teste** diz como o modelo vai se sair em dados novos.

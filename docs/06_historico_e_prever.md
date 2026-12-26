@@ -1,4 +1,4 @@
-# Histórico, backup e Prever
+# Histórico e Prever
 
 O **Histórico** guarda todo treino. **Prever** usa um modelo salvo em dados novos.
 

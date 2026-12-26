@@ -19,7 +19,20 @@ from laboratorio_ml.tela import pagina_documentacao
 
 @pytest.fixture(scope="module")
 def texto_dos_docs() -> str:
-    return "\n".join(texto for _, texto in pagina_documentacao.listar_secoes())
+    return "\n".join(texto for _, texto in textos_de_todas_as_telas())
+
+
+def textos_de_todas_as_telas() -> list[tuple[str, str]]:
+    return pagina_documentacao.listar_secoes() + pagina_documentacao.listar_fichas()
+
+
+def pagina_de_documentacao() -> AppTest:
+    def pagina():
+        from laboratorio_ml.tela import pagina_documentacao
+
+        pagina_documentacao.mostrar()
+
+    return AppTest.from_function(pagina, default_timeout=30).run()
 
 
 def test_ha_nove_secoes_em_ordem_e_cada_uma_tem_titulo():
@@ -104,7 +117,7 @@ def test_numeros_citados_na_documentacao_batem_com_o_codigo(texto_dos_docs):
 
 
 def test_os_arquivos_nao_deixam_marcas_de_trabalho_pendente():
-    for _, texto in pagina_documentacao.listar_secoes():
+    for _, texto in textos_de_todas_as_telas():
         assert not re.search(r"\b(TODO|FIXME|XXX)\b", texto)
 
 
@@ -174,24 +187,63 @@ def test_documentacao_avisa_que_o_historico_guarda_valores_do_csv():
         assert "bairro é Jardins?" in (raiz / arquivo).read_text(encoding="utf-8")
 
 
-def test_o_padrao_de_cada_parametro_na_documentacao_e_o_do_codigo():
-    # Mudar um padrão no código e esquecer a tabela ensinaria o valor errado.
-    texto = (config.CAMINHO_DOCS / "03_modelos_e_parametros.md").read_text("utf-8")
-    secoes = dict(
-        re.findall(r"^## (.+?)\n(.*?)(?=^## |\Z)", texto, re.MULTILINE | re.DOTALL)
-    )
+def ficha_do_modelo(modelo: str) -> str:
+    fichas = [
+        texto
+        for titulo, texto in pagina_documentacao.listar_fichas()
+        if modelo.startswith(titulo)
+    ]
+    assert len(fichas) == 1, modelo
+    return fichas[0]
+
+
+def test_cada_modelo_menos_o_chute_tem_a_sua_ficha_com_artigos():
+    com_ficha = [m for m in modelos.PARAMETROS if m != modelos.REFERENCIA]
+    assert len(pagina_documentacao.listar_fichas()) == len(com_ficha)
+    for modelo in com_ficha:
+        ficha = ficha_do_modelo(modelo)
+        assert "## Para estudar" in ficha and "https://" in ficha, modelo
+        for regra in modelos.PARAMETROS[modelo].values():
+            assert f"**{regra['rotulo'].split(' (')[0]}**" in ficha, modelo
+
+
+def numero(texto: str) -> float:
+    return float(texto.replace(",", "."))
+
+
+def test_os_numeros_das_tabelas_das_fichas_sao_os_do_codigo():
+    # Mudar um padrão ou uma faixa no código e esquecer a tabela ensinaria errado.
     for modelo, parametros in modelos.PARAMETROS.items():
         for regra in parametros.values():
             if "minimo" not in regra:
                 continue
             rotulo = regra["rotulo"].removesuffix(" (0 = sem limite)")
             linha = re.search(
-                rf"^\| \*\*{rotulo}\*\* \|.*\(([\d,]+)\) \|$",
-                secoes[modelo],
+                rf"^\| \*\*{rotulo}\*\* \|.*\| ([\d,]+) a ([\d,]+) "
+                rf"\| ([\d,]+) a ([\d,]+) \(([\d,]+)\) \|$",
+                ficha_do_modelo(modelo),
                 re.MULTILINE,
             )
             assert linha, (modelo, rotulo)
-            assert float(linha[1].replace(",", ".")) == regra["padrao"], (
-                modelo,
-                rotulo,
-            )
+            assert [numero(t) for t in linha.groups()] == [
+                *regra["faixa_da_busca"],
+                regra["minimo"],
+                regra["maximo"],
+                regra["padrao"],
+            ], (modelo, rotulo)
+
+
+def test_o_botao_do_modelo_mostra_a_ficha_dele():
+    app = pagina_de_documentacao()
+    assert app.session_state["ficha_do_modelo"] == pagina_documentacao.VISAO_GERAL
+    for titulo, _ in pagina_documentacao.listar_fichas():
+        app.session_state["ficha_do_modelo"] = titulo
+        app.run()
+        assert not app.exception
+        assert titulo in [s.value for s in app.subheader]
+        assert any("Para estudar" in m.value for m in app.markdown)
+
+
+def test_a_aba_dos_modelos_existe_com_o_titulo_que_a_tela_procura():
+    titulos = [titulo for titulo, _ in pagina_documentacao.listar_secoes()]
+    assert pagina_documentacao.ABA_DOS_MODELOS in titulos

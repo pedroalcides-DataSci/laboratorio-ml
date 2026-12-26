@@ -48,6 +48,6 @@ Siga o roteiro **Primeiro treino, em 5 minutos**, na aba **Exemplos e roteiros**
 
 - Roteiros para praticar com os exemplos: aba **Exemplos e roteiros**.
 - Cada controle das páginas Exemplos e Meu CSV: aba **Treinar**.
-- O que cada parâmetro faz: aba **Modelos e parâmetros**.
+- O que cada parâmetro faz: aba **Modelos**.
 - Como preparar o CSV: aba **Formato dos dados**.
 - Erros comuns: aba **Boas práticas**.
