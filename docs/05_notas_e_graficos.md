@@ -81,6 +81,14 @@ Mostra, para cada classe **real** (linhas), o que o modelo **previu** (colunas),
 - **A cor forte vale a fração da linha**, e não o número bruto: cada linha (classe real) soma 100%. Assim a classe rara não fica sempre apagada. Um quadro verde forte numa linha quer dizer que o modelo acertou a maior parte daquela classe.
 - Para saber **quanto o modelo acerta de uma classe**, divida o número verde da linha pela soma dos números da linha. Em classes desiguais, olhe a linha da classe rara: é onde o modelo costuma errar mais, mesmo com a acurácia alta.
 
+## Real × previsto (regressão)
+
+Cada ponto é uma linha do teste: o valor **real** na horizontal e o que o modelo **previu** na vertical.
+
+- **Linha tracejada:** a previsão perfeita. Quanto mais perto dela os pontos, melhor.
+- **Acima da linha:** o modelo previu mais que o real. **Abaixo:** previu menos.
+- **Cor:** verde = erro pequeno, laranja = erro grande. A cor compara os erros **entre si**: o maior erro fica laranja mesmo que seja pequeno. Para saber o tamanho do erro, olhe o **MAE** ou passe o mouse no ponto.
+
 ## Colunas mais importantes
 
 Mede quanto a nota cai quando os valores de uma coluna são embaralhados nos dados de teste. Se a nota cai muito, o modelo dependia da coluna.

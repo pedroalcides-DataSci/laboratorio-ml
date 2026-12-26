@@ -20,7 +20,7 @@ Se uma coluna de números está **toda vazia**, ela fica com valor constante e n
 
 ## Escala dos números
 
-Colunas com unidades diferentes (ex.: `proline` na casa das centenas e `hue` perto de 1) têm escalas diferentes.
+Colunas com unidades diferentes têm escalas diferentes. No exemplo de imóveis, `distancia_metro_m` chega a 8000, enquanto `quartos` vai de 1 a 6.
 
 | Opção | O que faz |
 |---|---|

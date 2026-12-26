@@ -109,9 +109,10 @@ Se você mudar qualquer controle depois de treinar (modelo, parâmetro, colunas,
 
 - **Notas:** a nota no teste, a nota no treino e a diferença para o chute. Logo abaixo, o app diz **o que o chute respondeu** (por exemplo, sempre `"pagou"`) e quanto tempo o treino levou neste computador. Veja **Notas e gráficos**.
 - **Réguas:** uma tabela compara o seu modelo com o chute e com uma árvore de no máximo 3 perguntas. Em **Pelo tempo** com regressão, aparece também o **chute recente**.
+- **Matriz de confusão** (classificação): para cada classe real, o que o modelo respondeu.
+- **Real × previsto** (regressão): cada valor real contra o que o modelo previu.
 - **Colunas mais importantes:** quais colunas mais ajudam.
 - **Curva ROC** (classificação): qualidade da separação entre as classes.
-- **Previsões:** valores reais contra previstos.
 - **Calcular curva de aprendizado:** mede a nota com 20%, 40%, 60%, 80% e 100% das linhas (a tabela inteira, como a validação cruzada). É lenta, por isso só roda quando você clica. Mostra se mais dados ajudariam.
 - **Salvar este modelo:** guarda o modelo para a página **Prever**.
 
