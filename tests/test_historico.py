@@ -783,3 +783,29 @@ def test_csv_do_historico_diz_de_qual_regua_e_cada_nota():
     lido = dict(zip(titulos.split(";"), valores.split(";"), strict=True))
     assert lido["MAE (árvore pequena)"] == "2,0"
     assert lido["MAE (chute recente)"] == "3,0"
+
+
+def test_o_que_foi_apagado_nao_fica_no_arquivo_nem_no_backup():
+    segredo = "SEGREDO_NA_ANOTACAO_123"
+    historico.salvar_experimento(EXPERIMENTO)
+    numero = historico.salvar_experimento(EXPERIMENTO | {"anotacao": segredo})
+    historico.apagar_experimento(numero)
+
+    assert segredo.encode() not in config.CAMINHO_HISTORICO.read_bytes()
+    assert segredo.encode() not in historico.exportar_banco()
+
+
+def test_o_backup_sai_limpo_do_que_foi_apagado_antes_desta_protecao():
+    segredo = "SEGREDO_APAGADO_HA_TEMPOS"
+    historico.salvar_experimento(EXPERIMENTO)
+    historico.salvar_experimento(EXPERIMENTO | {"anotacao": segredo})
+    # Como as versões antigas apagavam: sem zerar o espaço liberado.
+    with closing(sqlite3.connect(config.CAMINHO_HISTORICO)) as conexao, conexao:
+        conexao.execute("PRAGMA secure_delete = OFF")
+        conexao.execute("DELETE FROM experimentos WHERE anotacao = ?", (segredo,))
+    assert segredo.encode() in config.CAMINHO_HISTORICO.read_bytes()
+
+    backup = historico.exportar_banco()
+
+    assert segredo.encode() not in backup
+    assert backup.startswith(historico.CABECALHO_SQLITE)

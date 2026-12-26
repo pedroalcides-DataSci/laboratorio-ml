@@ -164,6 +164,8 @@ def _abrir_banco() -> sqlite3.Connection:
     conexao = sqlite3.connect(config.CAMINHO_HISTORICO)
     try:
         conexao.row_factory = sqlite3.Row
+        # Zera o que for apagado: sem isto o texto continuaria dentro do arquivo.
+        conexao.execute("PRAGMA secure_delete = ON")
         if not _tabela_existe(conexao):
             _apagar_modelos_orfaos()
         conexao.execute(CRIAR_TABELA)
@@ -377,9 +379,16 @@ MENSAGEM_BACKUP_INVALIDO = (
 
 
 def exportar_banco() -> bytes:
-    """Devolve o arquivo inteiro do histórico, para guardar como backup."""
-    with closing(_abrir_banco()) as conexao:
-        return conexao.serialize()
+    """Devolve o arquivo inteiro do histórico, para guardar como backup.
+
+    A cópia é refeita (VACUUM) antes de sair: sem isto ela levaria os restos do que foi
+    apagado antes. O arquivo original não é mexido.
+    """
+    copia_na_memoria = closing(sqlite3.connect(":memory:"))
+    with closing(_abrir_banco()) as conexao, copia_na_memoria as copia:
+        conexao.backup(copia)
+        copia.execute("VACUUM")
+        return copia.serialize()
 
 
 def _abrir_backup(conteudo: bytes) -> sqlite3.Connection:
