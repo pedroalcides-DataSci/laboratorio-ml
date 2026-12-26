@@ -357,7 +357,7 @@ DESCRICOES = {
     "Preço de imóveis (anúncios de venda)": (
         "1200 anúncios. Prever o preço em mil reais. O bairro e a área mandam, os "
         "números têm escalas bem diferentes (área, metrô, preço) e casas não têm "
-        "andar. Bom para ver o efeito de padronizar."
+        "andar. Bom para ver o efeito de padronizar no KNN."
     ),
     "Demanda de sorvete (vendas por dia)": (
         "730 dias de uma sorveteria. Prever as vendas do dia. Calor, fim de semana e "

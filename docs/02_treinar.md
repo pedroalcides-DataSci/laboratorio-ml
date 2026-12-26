@@ -14,7 +14,7 @@ As páginas **Exemplos** e **Meu CSV** são iguais: três passos (Dados, O que p
 | Demanda alta ou baixa (dias de uma loja) | Classificação | Um bom primeiro treino: tem uma coluna de texto e números vazios, para treinar a preparação dos dados. |
 | Falha de máquinas (sensores de uma fábrica) | Classificação | 3 classes (normal, superaquecimento, desgaste), com as falhas raras. Alguns sensores não respondem, e `rpm` e `umidade_pct` não influenciam nada. Bom para ver o ranking de importância. |
 | Calote no crédito (pedidos de empréstimo) | Classificação | Só 10% dão calote: a acurácia engana, então olhe o Recall e o F1. Tem textos e campos em branco. |
-| Preço de imóveis (anúncios de venda) | Regressão | O bairro e a área mandam. Números em escalas muito diferentes (área, metrô, preço) e casas sem andar. Bom para ver o efeito de padronizar. |
+| Preço de imóveis (anúncios de venda) | Regressão | O bairro e a área mandam. Números em escalas muito diferentes (área, metrô, preço) e casas sem andar. Bom para ver o efeito de padronizar no KNN. |
 | Demanda de sorvete (vendas por dia) | Regressão | Dias fortes variam mais que dias fracos. |
 
 ### Explorar os dados
@@ -113,7 +113,7 @@ Se você mudar qualquer controle depois de treinar (modelo, parâmetro, colunas,
 - **Real × previsto** (regressão): cada valor real contra o que o modelo previu.
 - **Colunas mais importantes:** quais colunas mais ajudam.
 - **Curva ROC** (classificação): qualidade da separação entre as classes.
-- **Calcular curva de aprendizado:** mede a nota com 20%, 40%, 60%, 80% e 100% das linhas (a tabela inteira, como a validação cruzada). É lenta, por isso só roda quando você clica. Mostra se mais dados ajudariam.
+- **Calcular curva de aprendizado:** mede a nota com 20%, 40%, 60%, 80% e 100% das linhas de treino de cada rodada (usa a tabela inteira, como a validação cruzada). É lenta, por isso só roda quando você clica. Mostra se mais dados ajudariam.
 - **Salvar este modelo:** guarda o modelo para a página **Prever**.
 
 ## Linhas removidas

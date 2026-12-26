@@ -452,8 +452,9 @@ def _mostrar_resultado(titulo: str, resultado: dict) -> None:
         st.markdown("**Colunas mais importantes para o modelo**")
         st.caption(
             f"Quanto a nota ({resultado['medida_importancia']}) cai no teste quando a "
-            "coluna é embaralhada. Valor negativo: a coluna só atrapalha. O traço mostra "
-            "o quanto o valor varia: se ele cruza o zero, a coluna pode não ajudar."
+            "coluna é embaralhada. Valor negativo: costuma ser acaso, a coluna não está "
+            "ajudando. O traço mostra o quanto o valor varia: se ele cruza o zero, "
+            "a coluna pode não ajudar."
         )
         if resultado["importancia"].empty:
             st.info("Este modelo não tem ranking de colunas.")

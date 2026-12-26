@@ -13,7 +13,6 @@ Depois olhe a tabela **Réguas**: um modelo grande que quase não passa da árvo
 Se você testa 20 combinações e fica com a de melhor nota **no teste**, o teste deixa de ser independente e a nota final fica otimista. Faça assim:
 
 - Use a **Busca de parâmetros**: ela escolhe pela validação cruzada, só no treino.
-- Ou use a **validação cruzada** para comparar configurações.
 - Olhe o teste só no fim, para confirmar.
 
 ## 3. Não confie em uma nota só
@@ -22,7 +21,7 @@ Uma nota depende do sorteio. Para saber se um modelo é melhor que outro:
 
 1. Marque **Validação cruzada** e repita o sorteio 3 a 5 vezes.
 2. Compare a média ± desvio.
-3. Se a diferença é menor que o desvio, os modelos são equivalentes.
+3. Se a diferença é menor que o desvio, não dá para afirmar qual é melhor.
 
 ## 4. Fixe a semente para comparar, varie para confiar
 
@@ -72,8 +71,8 @@ Esses modelos dependem da escala. Mantenha **Padronizar** (o padrão). Para as �
 
 Ordem sugerida:
 
-1. Treine o **Random Forest** com os padrões. É um bom ponto de partida.
-2. Compare com o chute e com um modelo **Linear**.
+1. Treine o **Linear** com os padrões e compare com o chute. É o mais simples.
+2. Treine o **Random Forest** e veja quanto ele ganha do Linear.
 3. Faça uma **busca de parâmetros** pequena (2 parâmetros, 3 a 5 valores).
 4. Só então tente o XGBoost.
 

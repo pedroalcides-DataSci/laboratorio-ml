@@ -64,14 +64,16 @@ Depois de treinar, o app escreve um aviso quando:
 - **Talvez não valha a complicação:** a nota principal no teste é igual, até 0,01 acima, ou pior que a da árvore pequena. Não aparece quando o seu modelo já é uma árvore desse tamanho.
 - **O treino está muito acima do teste:** a nota de treino passa da do teste por mais de 0,15. O modelo pode ter decorado os exemplos. Na Random Forest isso é comum, e o aviso lembra que só vale a nota do teste.
 
+- **O modelo não terminou de se ajustar (não convergiu):** ele parou antes de achar os melhores pesos, e as notas podem não ser confiáveis. Costuma aparecer no modelo **Linear**: use **Padronizar** ou aumente a **Força da regularização**.
+
 Na **Busca de parâmetros**, a nota de validação da melhor combinação é um pouco otimista, porque foi a melhor entre várias. A nota justa é a do teste.
 
 ## Validação cruzada: média ± desvio
 
 Aparece como `0,91 ± 0,03`. É a média das notas em várias divisões e o quanto elas variam.
 
-- Desvio pequeno em relação à diferença entre modelos: a diferença é real.
-- Desvio do tamanho da diferença: não dá para dizer qual modelo é melhor.
+- Diferença entre modelos bem maior que o desvio: é um bom sinal de que um é melhor, mas não é uma prova.
+- Diferença do tamanho do desvio, ou menor: não dá para afirmar qual é melhor.
 
 ## Matriz de confusão (classificação)
 
@@ -96,7 +98,7 @@ Mede quanto a nota cai quando os valores de uma coluna são embaralhados nos dad
 - A medida é o **F1** (classificação) ou o **R²** (regressão). Não é a acurácia, porque com classes desiguais ela quase não se mexe: uma coluna que acha a classe rara parecia inútil.
 - O **traço** em cada barra é o quanto o valor varia entre os 5 embaralhamentos. Se o traço cruza o zero, a coluna pode não ajudar de verdade.
 - **Valor perto de 0:** a coluna não ajuda.
-- **Valor negativo:** a coluna só atrapalha. Tente tirá-la.
+- **Valor negativo:** costuma ser acaso, e quer dizer que a coluna não está ajudando. Não tire colunas só por este número: ele é medido no teste.
 - Cada coluna é embaralhada 5 vezes. Com mais de 2.000 linhas no teste, usa uma amostra de 2.000 para não demorar.
 - Colunas **correlacionadas** dividem a importância entre si. Uma delas pode parecer pouco importante por causa da outra.
 - Uma coluna com importância enorme e suspeita pode ser vazamento.
@@ -114,7 +116,7 @@ Mostra o quanto o modelo separa as classes, em todos os limites de decisão.
 
 ## Curva de aprendizado
 
-Treina o modelo com 20%, 40%, 60%, 80% e 100% das linhas e mede a nota de **treino** e de **validação** (validação cruzada). A nota é o **F1** (classificação) ou o **R²** (regressão). A linha **tracejada** é o chute, medido nas mesmas dobras. Ela usa **todas as linhas** do arquivo (treino e teste juntos), e não só o treino: em cada rodada, uma parte fica de fora para a validação.
+Treina o modelo com 20%, 40%, 60%, 80% e 100% das linhas de treino e mede a nota de **treino** e de **validação** (validação cruzada). A nota é o **F1** (classificação) ou o **R²** (regressão). A linha **tracejada** é o chute, medido nas mesmas dobras. Ela usa **todas as linhas** do arquivo (treino e teste juntos), e não só o treino: em cada rodada, uma parte fica de fora para a validação. Por isso 100% quer dizer toda a parte de treino da rodada (cerca de 80% do arquivo, com 5 rodadas).
 
 **Pelo tempo** é diferente: há uma divisão só (as últimas 20% das linhas testam, e o passado treina), cada tamanho usa as linhas mais recentes do passado e não há faixa de variação.
 
@@ -133,7 +135,7 @@ O app escreve essas frases sozinho abaixo do gráfico. As regras: "colada no chu
 ## Gráficos da busca de parâmetros
 
 - **Ranking:** as combinações em ordem. A coluna principal é a média da validação cruzada (3 dobras, ou 3 janelas quando a separação é pelo tempo). A coluna do teste é só para conferir.
-- **Nota em cada valor testado:** cada ponto é uma combinação, a linha liga a melhor nota de cada valor e o traço tracejado é o chute. Procure um "morro" (valor ideal) ou uma linha que só sobe (tente valores ainda maiores).
+- **Nota em cada valor testado:** cada ponto é uma combinação, a linha liga a melhor nota de cada valor e o traço tracejado é o chute. Procure um "morro" (valor ideal) ou uma linha que só sobe (tente valores ainda maiores). Na **Profundidade máxima**, o 0 quer dizer sem limite, mas aparece como o menor valor do eixo: leia esse ponto como a maior profundidade.
 - **Poucas diferenças:** se todas as combinações têm notas parecidas, os parâmetros importam pouco para estes dados.
 
 ## Comparar experimentos

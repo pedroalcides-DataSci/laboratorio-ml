@@ -33,7 +33,7 @@ Cria muitas árvores de decisão em sorteios diferentes dos dados e tira a médi
 | **Número de árvores** | Quantas árvores formam a floresta. | A nota fica mais estável. Passa de um ponto e para de melhorar, só fica mais lento. | Mais rápido, porém mais instável. | 10 a 500 (100) |
 | **Profundidade máxima** | Quantas perguntas em sequência cada árvore pode fazer. 0 = sem limite. | O modelo capta detalhes e pode decorar o treino. | O modelo fica mais simples e pode não aprender o suficiente. | 0 a 30 (10) |
 | **Mínimo de exemplos por folha** | Quantas linhas, no mínimo, cada ponta final da árvore precisa ter. | O modelo fica mais suave e decora menos. | O modelo pode ajustar até casos isolados e decorar. | 1 a 50 (1) |
-| **Colunas por divisão** | Quantas colunas cada pergunta da árvore considera: raiz quadrada, log2 ou todas. | "todas" deixa as árvores mais parecidas entre si e a floresta perde variedade. | "raiz quadrada" e "log2" dão mais variedade e costumam generalizar melhor. | raiz quadrada |
+| **Colunas por divisão** | Quantas colunas cada pergunta da árvore considera: raiz quadrada, log2 ou todas. | "todas" deixa cada árvore mais forte, mas as árvores ficam mais parecidas entre si. | "raiz quadrada" e "log2" dão mais variedade. Qual é melhor depende dos dados: na regressão, experimente "todas". | raiz quadrada |
 | **Peso das classes** | Só na classificação. Quanto cada exemplo pesa no aprendizado. Veja **Peso das classes** acima. | — | — | Igual para todas (padrão) ou Mais peso para a classe rara |
 
 **Treino perto de 100% é esperado.** A floresta começa com profundidade 10, e mesmo assim cada árvore quase decora o treino: a nota de treino fica muito alta mesmo quando o modelo é bom. Com 0 (sem limite) ela costuma chegar a 100%. Só a nota do **teste** diz como ele vai se sair. Olhe a distância entre as duas: ela só preocupa quando o teste também cai muito.
@@ -107,7 +107,7 @@ Todo treino também treina o chute na mesma divisão e mostra a diferença. **Se
 | Sintoma | Provável causa | O que tentar |
 |---|---|---|
 | Nota de treino muito maior que a do teste | **Sobreajuste** (overfitting): o modelo decorou. | Diminua a profundidade máxima. Aumente o mínimo por folha. Aumente a regularização. Use menos árvores no XGBoost. Junte mais dados. |
-| Notas baixas no treino e no teste | **Underfitting**: o modelo é simples demais. | Aumente a profundidade. Diminua a regularização. Troque por um modelo mais forte. Adicione colunas úteis. |
+| Notas baixas no treino e no teste | **Subajuste** (underfitting): o modelo é simples demais. | Aumente a profundidade. Diminua a regularização. Troque por um modelo mais forte. Adicione colunas úteis. |
 | A nota muda muito entre sorteios | Poucos dados ou modelo instável. | Use a validação cruzada. Aumente o número de árvores. Prefira um modelo mais simples. |
 | Nota quase igual à do chute | As colunas não explicam o alvo. | Revise as colunas. Explore a correlação. |
 | Nota perfeita demais (99% a 100%) | Possível **vazamento**. | Procure colunas que entregam a resposta. |
