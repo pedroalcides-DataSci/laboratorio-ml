@@ -31,12 +31,12 @@ Cria muitas árvores de decisão em sorteios diferentes dos dados e tira a médi
 | Parâmetro | O que faz | Se aumentar | Se diminuir | Faixa (padrão) |
 |---|---|---|---|---|
 | **Número de árvores** | Quantas árvores formam a floresta. | A nota fica mais estável. Passa de um ponto e para de melhorar, só fica mais lento. | Mais rápido, porém mais instável. | 10 a 500 (100) |
-| **Profundidade máxima** | Quantas perguntas em sequência cada árvore pode fazer. 0 = sem limite. | O modelo capta detalhes e pode decorar o treino. | O modelo fica mais simples e pode não aprender o suficiente. | 0 a 30 (0) |
+| **Profundidade máxima** | Quantas perguntas em sequência cada árvore pode fazer. 0 = sem limite. | O modelo capta detalhes e pode decorar o treino. | O modelo fica mais simples e pode não aprender o suficiente. | 0 a 30 (10) |
 | **Mínimo de exemplos por folha** | Quantas linhas, no mínimo, cada ponta final da árvore precisa ter. | O modelo fica mais suave e decora menos. | O modelo pode ajustar até casos isolados e decorar. | 1 a 50 (1) |
 | **Colunas por divisão** | Quantas colunas cada pergunta da árvore considera: raiz quadrada, log2 ou todas. | "todas" deixa as árvores mais parecidas entre si e a floresta perde variedade. | "raiz quadrada" e "log2" dão mais variedade e costumam generalizar melhor. | raiz quadrada |
 | **Peso das classes** | Só na classificação. Quanto cada exemplo pesa no aprendizado. Veja **Peso das classes** acima. | — | — | Igual para todas (padrão) ou Mais peso para a classe rara |
 
-**Treino perto de 100% é esperado.** Sem limite de profundidade, cada árvore da floresta quase decora o treino, e a nota de treino fica altíssima mesmo quando o modelo é bom. Só a nota do **teste** diz como ele vai se sair. Olhe a distância entre as duas: ela só preocupa quando o teste também cai muito.
+**Treino perto de 100% é esperado.** A floresta começa com profundidade 10, e mesmo assim cada árvore quase decora o treino: a nota de treino fica muito alta mesmo quando o modelo é bom. Com 0 (sem limite) ela costuma chegar a 100%. Só a nota do **teste** diz como ele vai se sair. Olhe a distância entre as duas: ela só preocupa quando o teste também cai muito.
 
 ## XGBoost
 
@@ -46,7 +46,7 @@ Cria árvores uma depois da outra. Cada árvore nova corrige os erros das anteri
 |---|---|---|---|---|
 | **Número de árvores** | Quantas rodadas de correção. | Aprende mais, até decorar o treino. | Aprende menos. | 10 a 500 (100) |
 | **Profundidade máxima** | Tamanho de cada árvore. | Capta combinações complexas e decora mais. | Árvores simples, menos risco de decorar. | 1 a 15 (6) |
-| **Taxa de aprendizado** | O tamanho de cada correção. | Aprende rápido, mas pode errar o ponto ideal e ficar instável. | Aprende devagar e com mais cuidado. Precisa de mais árvores. | 0,01 a 1,00 (0,30) |
+| **Taxa de aprendizado** | O tamanho de cada correção. | Aprende rápido, mas pode errar o ponto ideal e ficar instável. | Aprende devagar e com mais cuidado. Precisa de mais árvores. | 0,01 a 1,00 (0,10) |
 | **Fração de linhas por árvore** | A parte das linhas que cada árvore vê. 1,0 = todas. | Todas as árvores veem quase tudo, e o modelo pode decorar. | Cada árvore vê menos. Reduz a decoreba, mas tira informação. | 0,10 a 1,00 (1,00) |
 | **Regularização L2** | Uma penalidade para respostas extremas. | O modelo fica mais cauteloso e mais simples. | O modelo segue mais os dados e pode decorar. | 0 a 20 (1,0) |
 | **Peso das classes** | Só na classificação. Quanto cada exemplo pesa no aprendizado. Veja **Peso das classes** acima. | — | — | Igual para todas (padrão) ou Mais peso para a classe rara |

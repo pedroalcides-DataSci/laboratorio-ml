@@ -61,7 +61,7 @@ PARAMETROS = {
             "rotulo": "Profundidade máxima (0 = sem limite)",
             "minimo": 0,
             "maximo": 30,
-            "padrao": 0,
+            "padrao": 10,
             "passo": 1,
         },
         "minimo_por_folha": {
@@ -97,7 +97,7 @@ PARAMETROS = {
             "rotulo": "Taxa de aprendizado",
             "minimo": 0.01,
             "maximo": 1.0,
-            "padrao": 0.3,
+            "padrao": 0.1,
             "passo": 0.01,
         },
         "fracao_linhas": {

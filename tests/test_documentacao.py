@@ -168,3 +168,26 @@ def test_documentacao_avisa_que_o_historico_guarda_valores_do_csv():
     raiz = Path(__file__).parent.parent
     for arquivo in ("README.md", "docs/06_historico_e_prever.md"):
         assert "bairro é Jardins?" in (raiz / arquivo).read_text(encoding="utf-8")
+
+
+def test_o_padrao_de_cada_parametro_na_documentacao_e_o_do_codigo():
+    # Mudar um padrão no código e esquecer a tabela ensinaria o valor errado.
+    texto = (config.CAMINHO_DOCS / "03_modelos_e_parametros.md").read_text("utf-8")
+    secoes = dict(
+        re.findall(r"^## (.+?)\n(.*?)(?=^## |\Z)", texto, re.MULTILINE | re.DOTALL)
+    )
+    for modelo, parametros in modelos.PARAMETROS.items():
+        for regra in parametros.values():
+            if "minimo" not in regra:
+                continue
+            rotulo = regra["rotulo"].removesuffix(" (0 = sem limite)")
+            linha = re.search(
+                rf"^\| \*\*{rotulo}\*\* \|.*\(([\d,]+)\) \|$",
+                secoes[modelo],
+                re.MULTILINE,
+            )
+            assert linha, (modelo, rotulo)
+            assert float(linha[1].replace(",", ".")) == regra["padrao"], (
+                modelo,
+                rotulo,
+            )
