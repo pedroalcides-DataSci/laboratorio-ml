@@ -3,8 +3,8 @@
 import pandas as pd
 
 # Textos que começam assim o Excel pode ler como fórmula (tabulação e retorno de linha
-# também: ele os ignora no começo e lê o resto como fórmula).
-INICIOS_DE_FORMULA = ("=", "+", "-", "@", "\t", "\r")
+# e o byte nulo também: ele os ignora no começo e lê o resto como fórmula).
+INICIOS_DE_FORMULA = ("=", "+", "-", "@", "\t", "\r", "\0")
 
 
 def _proteger_nome(nome):

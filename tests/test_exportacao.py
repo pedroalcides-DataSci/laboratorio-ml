@@ -60,3 +60,11 @@ def test_csv_para_excel_sai_protegido_no_cabecalho_e_nos_valores():
     assert linhas[0] == "'=cabecalho;n"
     assert linhas[1] == "'=1+1;1,5"
     assert linhas[2] == "normal;2,0"
+
+
+def test_byte_nulo_antes_da_formula_tambem_e_protegido():
+    # O Excel ignora o byte nulo (não aparece na tela) e calculava o que vinha depois.
+    tabela = pd.DataFrame({"\0=coluna": ["\0=1+1", "\0\0+2", "ok"]})
+    protegida = exportacao.neutralizar_formulas(tabela)
+    assert list(protegida.columns) == ["'\0=coluna"]
+    assert protegida.iloc[:, 0].tolist() == ["'\0=1+1", "'\0\0+2", "ok"]
