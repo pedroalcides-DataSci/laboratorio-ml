@@ -22,6 +22,39 @@ def escolhas_do_iris(modelo=modelos.ARVORE_DECISAO):
     }
 
 
+@pytest.mark.parametrize(
+    "modelo, parametro, esperado",
+    [
+        (modelos.RANDOM_FOREST, "numero_arvores", [100, 200, 300]),
+        (modelos.RANDOM_FOREST, "profundidade_maxima", [5, 10, 15]),
+        (modelos.RANDOM_FOREST, "minimo_por_folha", [1, 6, 11]),
+        (modelos.XGBOOST, "numero_arvores", [100, 200, 300]),
+        (modelos.XGBOOST, "profundidade_maxima", [3, 4, 6]),
+        (modelos.XGBOOST, "taxa_aprendizado", [0.05, 0.1, 0.15]),
+        (modelos.XGBOOST, "fracao_linhas", [0.6, 0.8, 1.0]),
+        (modelos.XGBOOST, "regularizacao_l2", [1.0, 3.0, 5.0]),
+        (modelos.ARVORE_DECISAO, "profundidade_maxima", [3, 7, 11]),
+        (modelos.ARVORE_DECISAO, "minimo_por_folha", [1, 5, 9]),
+        (modelos.KNN, "vizinhos", [3, 9, 15]),
+    ],
+)
+def test_faixa_inicial_da_busca_testa_valores_comuns(modelo, parametro, esperado):
+    regra = modelos.PARAMETROS[modelo][parametro]
+    assert busca.valores_da_faixa(regra, *regra["faixa_da_busca"], 3) == esperado
+
+
+def test_todo_parametro_de_numero_tem_faixa_inicial_com_o_padrao_dentro():
+    for regras in modelos.PARAMETROS.values():
+        for regra in regras.values():
+            if "opcoes" in regra:
+                continue
+            inicio, fim = regra["faixa_da_busca"]
+            assert regra["minimo"] <= inicio < fim <= regra["maximo"]
+            assert inicio <= regra["padrao"] <= fim
+            # O controle da tela exige o mesmo tipo de número nas pontas e no passo.
+            assert type(inicio) is type(fim) is type(regra["passo"])
+
+
 def test_faixa_de_inteiros_continua_inteira_e_sem_repetidos():
     regra = modelos.PARAMETROS[modelos.ARVORE_DECISAO]["profundidade_maxima"]
     assert busca.valores_da_faixa(regra, 1, 9, 5) == [1, 3, 5, 7, 9]

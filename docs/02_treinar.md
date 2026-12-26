@@ -88,7 +88,7 @@ Uma barra mostra em qual treino a validação está (por exemplo, "treino 3 de 1
 ### Busca de parâmetros
 
 1. Marque **Variar: ...** nos parâmetros que quer testar.
-2. Para cada um, escolha a faixa e **Quantos valores testar nessa faixa**.
+2. Para cada um, escolha a faixa e **Quantos valores testar nessa faixa**. A faixa já começa num intervalo comum (na Random Forest, profundidade de 5 a 15); arraste as pontas para testar mais longe.
 3. Escolha **a melhor combinação pela nota** (por exemplo, F1 ou R²).
 4. Clique em **Buscar os melhores parâmetros**.
 

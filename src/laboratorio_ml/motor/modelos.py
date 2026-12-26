@@ -47,7 +47,8 @@ class XGBClassifierBalanceado(XGBClassifier):
 
 
 # A tela monta os controles a partir daqui. Parâmetro com "opcoes" vira uma lista;
-# os outros viram um controle deslizante entre "minimo" e "maximo".
+# os outros viram um controle deslizante entre "minimo" e "maximo". "faixa_da_busca" é
+# o intervalo em que o controle da busca de parâmetros começa.
 PARAMETROS = {
     RANDOM_FOREST: {
         "numero_arvores": {
@@ -56,6 +57,7 @@ PARAMETROS = {
             "maximo": 500,
             "padrao": 100,
             "passo": 10,
+            "faixa_da_busca": (100, 300),
         },
         "profundidade_maxima": {
             "rotulo": "Profundidade máxima (0 = sem limite)",
@@ -63,6 +65,7 @@ PARAMETROS = {
             "maximo": 30,
             "padrao": 10,
             "passo": 1,
+            "faixa_da_busca": (5, 15),
         },
         "minimo_por_folha": {
             "rotulo": "Mínimo de exemplos por folha",
@@ -70,6 +73,7 @@ PARAMETROS = {
             "maximo": 50,
             "padrao": 1,
             "passo": 1,
+            "faixa_da_busca": (1, 11),
         },
         "colunas_por_divisao": {
             "rotulo": "Colunas por divisão",
@@ -85,6 +89,7 @@ PARAMETROS = {
             "maximo": 500,
             "padrao": 100,
             "passo": 10,
+            "faixa_da_busca": (100, 300),
         },
         "profundidade_maxima": {
             "rotulo": "Profundidade máxima",
@@ -92,6 +97,7 @@ PARAMETROS = {
             "maximo": 15,
             "padrao": 6,
             "passo": 1,
+            "faixa_da_busca": (3, 6),
         },
         "taxa_aprendizado": {
             "rotulo": "Taxa de aprendizado",
@@ -99,6 +105,7 @@ PARAMETROS = {
             "maximo": 1.0,
             "padrao": 0.1,
             "passo": 0.01,
+            "faixa_da_busca": (0.05, 0.15),
         },
         "fracao_linhas": {
             "rotulo": "Fração de linhas por árvore",
@@ -106,6 +113,7 @@ PARAMETROS = {
             "maximo": 1.0,
             "padrao": 1.0,
             "passo": 0.05,
+            "faixa_da_busca": (0.6, 1.0),
         },
         "regularizacao_l2": {
             "rotulo": "Regularização L2",
@@ -113,6 +121,7 @@ PARAMETROS = {
             "maximo": 20.0,
             "padrao": 1.0,
             "passo": 0.5,
+            "faixa_da_busca": (1.0, 5.0),
         },
         "peso_das_classes": REGRA_PESO_DAS_CLASSES,
     },
@@ -123,6 +132,7 @@ PARAMETROS = {
             "maximo": 30,
             "padrao": 5,
             "passo": 1,
+            "faixa_da_busca": (3, 11),
         },
         "minimo_por_folha": {
             "rotulo": "Mínimo de exemplos por folha",
@@ -130,6 +140,7 @@ PARAMETROS = {
             "maximo": 50,
             "padrao": 5,
             "passo": 1,
+            "faixa_da_busca": (1, 9),
         },
         "peso_das_classes": REGRA_PESO_DAS_CLASSES,
     },
@@ -148,6 +159,7 @@ PARAMETROS = {
             "maximo": 50,
             "padrao": 5,
             "passo": 1,
+            "faixa_da_busca": (3, 15),
         },
         "peso": {
             "rotulo": "Peso dos vizinhos",

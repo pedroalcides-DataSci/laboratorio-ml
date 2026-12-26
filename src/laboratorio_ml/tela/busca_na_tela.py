@@ -27,7 +27,7 @@ def _escolher_faixa(regra: dict, chave: str) -> list:
         f"{regra['rotulo']}: de quanto a quanto",
         regra["minimo"],
         regra["maximo"],
-        (regra["minimo"], regra["maximo"]),
+        regra["faixa_da_busca"],
         regra["passo"],
         key=f"{chave}_faixa",
     )
