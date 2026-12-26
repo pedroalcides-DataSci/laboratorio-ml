@@ -22,13 +22,17 @@ def texto_dos_docs() -> str:
     return "\n".join(texto for _, texto in pagina_documentacao.listar_secoes())
 
 
-def test_ha_oito_secoes_em_ordem_e_cada_uma_tem_titulo():
+def test_ha_nove_secoes_em_ordem_e_cada_uma_tem_titulo():
     secoes = pagina_documentacao.listar_secoes()
     arquivos = sorted(p.name for p in config.CAMINHO_DOCS.glob("*.md"))
-    assert len(secoes) == 8
+    assert len(secoes) == 9
     assert arquivos == sorted(arquivos) and arquivos[0].startswith("01_")
     assert all(texto.startswith("# ") for _, texto in secoes)
-    assert [titulo for titulo, _ in secoes][:2] == ["Comece aqui", "Treinar"]
+    assert [titulo for titulo, _ in secoes][:3] == [
+        "Comece aqui",
+        "Exemplos e roteiros",
+        "Treinar",
+    ]
 
 
 def test_pagina_abre_sem_erro_e_mostra_uma_aba_por_secao():
@@ -39,7 +43,7 @@ def test_pagina_abre_sem_erro_e_mostra_uma_aba_por_secao():
 
     app = AppTest.from_function(pagina, default_timeout=30).run()
     assert not app.exception
-    assert len(app.tabs) == 8
+    assert len(app.tabs) == 9
 
 
 def test_documentacao_e_a_ultima_pagina_do_menu():

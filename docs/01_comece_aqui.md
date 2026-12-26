@@ -22,14 +22,9 @@ O laboratório ensina um modelo a prever algo a partir de uma tabela e mostra se
 
 **Tema claro ou escuro:** clique no menu **⋮** (três pontinhos, no canto de cima à direita), e escolha **Light** (claro), **Dark** (escuro) ou **System** (segue o tema do seu Windows).
 
-## Roteiro de 5 minutos
+## Seu primeiro treino
 
-1. Abra **Exemplos**.
-2. Escolha **Demanda de sorvete (vendas por dia)**. O alvo já vem como `vendas`.
-3. Escolha o modelo **Random Forest** e clique em **Treinar**.
-4. Olhe o **R²** e a diferença contra o chute. Se o R² está bem acima do chute, o modelo aprendeu.
-5. Clique em **Salvar este modelo**.
-6. Abra **Histórico**: seu experimento está lá. Escreva uma anotação e marque como favorito.
+Siga o roteiro **Primeiro treino, em 5 minutos**, na aba **Exemplos e roteiros**.
 
 ## Glossário
 
@@ -51,6 +46,7 @@ O laboratório ensina um modelo a prever algo a partir de uma tabela e mostra se
 
 ## Onde ler mais
 
+- Roteiros para praticar com os exemplos: aba **Exemplos e roteiros**.
 - Cada controle das páginas Exemplos e Meu CSV: aba **Treinar**.
 - O que cada parâmetro faz: aba **Modelos e parâmetros**.
 - Como preparar o CSV: aba **Formato dos dados**.

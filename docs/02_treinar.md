@@ -7,15 +7,7 @@ As páginas **Exemplos** e **Meu CSV** são iguais: três passos (Dados, O que p
 - **Exemplos:** bases inventadas e sempre iguais, prontas para experimentar. Cada uma tem uma descrição abaixo do seletor.
 - **Meu CSV:** seu arquivo. O **Separador** (`;`, `,` ou tabulação) e o **Símbolo decimal** (vírgula ou ponto) começam em **Automático**: o app olha as primeiras linhas do arquivo e descobre sozinho, e uma legenda diz o que ele usou. Se a tabela sair errada (uma coluna só, ou números como texto), escolha o formato certo nas caixas. Veja o formato em **Formato dos dados**.
 
-### Exemplos disponíveis
-
-| Exemplo | Tipo | Para que serve |
-|---|---|---|
-| Demanda alta ou baixa (dias de uma loja) | Classificação | Um bom primeiro treino: tem uma coluna de texto e números vazios, para treinar a preparação dos dados. |
-| Falha de máquinas (sensores de uma fábrica) | Classificação | 3 classes (normal, superaquecimento, desgaste), com as falhas raras. Alguns sensores não respondem, e `rpm` e `umidade_pct` não influenciam nada. Bom para ver o ranking de importância. |
-| Calote no crédito (pedidos de empréstimo) | Classificação | Só 10% dão calote: a acurácia engana, então olhe o Recall e o F1. Tem textos e campos em branco. |
-| Preço de imóveis (anúncios de venda) | Regressão | O bairro e a área mandam. Números em escalas muito diferentes (área, metrô, preço) e casas sem andar. Bom para ver o efeito de padronizar no KNN. |
-| Demanda de sorvete (vendas por dia) | Regressão | Dias fortes variam mais que dias fracos. |
+Os cinco exemplos, com um roteiro para cada um, estão na aba **Exemplos e roteiros**.
 
 ### Explorar os dados
 
