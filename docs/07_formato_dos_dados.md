@@ -75,7 +75,7 @@ Prevê um número.
 A seção **Explorar os dados** aceita qualquer tabela.
 
 - **Resumo das colunas:** todas.
-- **Histograma:** a coluna que você escolher.
+- **Distribuição:** a coluna que você escolher. Textos e números inteiros com até 15 valores diferentes mostram uma barra por valor; os outros números, um histograma.
 - **Correlação:** só colunas de números, no mínimo 2. Mostra até 25.
 
 ## Para a busca de parâmetros

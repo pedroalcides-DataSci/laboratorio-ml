@@ -14,7 +14,7 @@ Os cinco exemplos, com um roteiro para cada um, estão na aba **Exemplos e rotei
 Abra **Explorar os dados** antes de treinar.
 
 - **Resumo das colunas:** tipo, % de vazios, valores diferentes, mínimo, média e máximo.
-- **Distribuição:** histograma da coluna que você escolher.
+- **Distribuição:** quantos exemplos há de cada valor na coluna que você escolher. Textos e números inteiros com até 15 valores diferentes (como 0 e 1) mostram uma barra por valor. Os outros números mostram um histograma, que conta os exemplos por faixa.
 - **Correlação:** mostra quais colunas de números sobem juntas (perto de 1) ou em sentidos opostos (perto de -1). Precisa de pelo menos 2 colunas de números e mostra até 25.
 
 ## 2. O que prever

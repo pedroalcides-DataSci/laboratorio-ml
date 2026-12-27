@@ -682,7 +682,7 @@ def _eixo_x_da_distribuicao(numeros: list[float]) -> dict:
 
 def test_histograma_de_numeros_inteiros_nao_mostra_casas_no_eixo():
     # Sem isto, a idade aparecia como "18,0  20,0  22,0" com os rótulos colados.
-    eixo = _eixo_x_da_distribuicao([18, 25, 40, 76, 33])
+    eixo = _eixo_x_da_distribuicao(list(range(18, 77)))
     assert eixo["axis"]["format"] == ".0f"
     assert eixo["bin"]["minstep"] == 1
     assert eixo["axis"]["tickCount"] <= 10
@@ -692,6 +692,76 @@ def test_histograma_de_numeros_com_casas_mantem_o_formato_padrao():
     eixo = _eixo_x_da_distribuicao([18.5, 25.25, 40.0])
     assert "format" not in eixo["axis"]
     assert "minstep" not in eixo["bin"]
+
+
+def _contagem_da_distribuicao(numeros: list) -> dict[str, int]:
+    """Quantos exemplos o gráfico mostra em cada barra, na ordem da tela."""
+    grafico = graficos.criar_grafico_distribuicao(
+        pd.Series(numeros, name="coluna"), eh_numero=True
+    ).to_dict()
+    assert "bin" not in grafico["encoding"]["x"], "deveria ter uma barra por valor"
+    dados = next(iter(grafico["datasets"].values()))
+    return {linha["Valor"]: linha["Exemplos"] for linha in dados}
+
+
+def test_distribuicao_de_0_e_1_mostra_uma_barra_para_cada():
+    # Antes o 0 e o 1 caíam na mesma faixa: uma barra só, de 900, enchia o gráfico.
+    assert _contagem_da_distribuicao([0] * 683 + [1] * 217) == {"0": 683, "1": 217}
+
+
+def test_distribuicao_de_0_e_1_com_vazios_nao_conta_os_vazios():
+    # Com vazios, o pandas guarda a coluna como 0,0 e 1,0.
+    numeros = [0.0, 1.0, float("nan"), 0.0, float("inf")]
+    assert _contagem_da_distribuicao(numeros) == {"0": 2, "1": 1}
+
+
+def test_distribuicao_de_poucos_inteiros_nao_junta_os_dois_ultimos():
+    # Antes 5 e 6 quartos viravam uma barra só.
+    contagem = _contagem_da_distribuicao([1] * 4 + [5] * 2 + [6] * 3)
+    assert contagem == {"1": 4, "5": 2, "6": 3}
+
+
+def test_distribuicao_de_poucos_inteiros_segue_a_ordem_dos_numeros():
+    contagem = _contagem_da_distribuicao([10, 10, 10, 2, 2, -1])
+    assert list(contagem) == ["-1", "2", "10"]
+
+
+def test_distribuicao_de_anos_nao_tem_ponto_de_milhar():
+    assert list(_contagem_da_distribuicao([2024, 2023, 2024])) == ["2023", "2024"]
+
+
+def test_distribuicao_de_coluna_com_um_valor_so():
+    assert _contagem_da_distribuicao([7, 7, 7]) == {"7": 3}
+
+
+def test_distribuicao_so_com_infinitos_fica_vazia_e_nao_quebra():
+    grafico = graficos.criar_grafico_distribuicao(
+        pd.Series([float("inf"), float("-inf")], name="coluna"), eh_numero=True
+    )
+    assert "encoding" in grafico.to_dict()
+
+
+def test_distribuicao_troca_barras_por_histograma_acima_do_limite():
+    limite = graficos.MAXIMO_COLUNAS_NO_GRAFICO
+    assert len(_contagem_da_distribuicao(list(range(limite)))) == limite
+    assert "bin" in _eixo_x_da_distribuicao(list(range(limite + 1)))
+
+
+@pytest.mark.parametrize(
+    ("numeros", "eixo"), [([0, 1, 1], "x"), ([0.5, 1.25, 3.0], "y")]
+)
+def test_distribuicao_com_poucos_exemplos_nao_marca_meio_exemplo(numeros, eixo):
+    # Com 10 exemplos por barra, o eixo da contagem marcava 0,5, 1,5, 2,5...
+    grafico = graficos.criar_grafico_distribuicao(
+        pd.Series(numeros, name="coluna"), eh_numero=True
+    ).to_dict()
+    assert grafico["encoding"][eixo]["axis"]["tickMinStep"] == 1
+
+
+def test_histograma_de_inteiros_deixa_lugar_para_o_ultimo_valor():
+    # As faixas iam só até o máximo, e a biblioteca somava o 20 à barra do 19.
+    eixo = _eixo_x_da_distribuicao(list(range(1, 21)))
+    assert eixo["bin"]["extent"] == [1, 21]
 
 
 @pytest.mark.parametrize("tema", ["light", "dark"])

@@ -757,48 +757,67 @@ def ordenar_dias_da_semana(contagem: pd.Series) -> pd.Series:
     return contagem.iloc[ordem]
 
 
-@_no_formato_brasileiro
-def criar_grafico_distribuicao(valores: pd.Series, eh_numero: bool) -> alt.Chart:
-    """Histograma para números, ou barras com os valores mais comuns para textos."""
-    cores = _escolher_cores()
-    # O campo se chama "Valor" porque nomes com ponto ou parênteses confundem o Altair.
-    if eh_numero:
-        limpos = valores.replace([float("inf"), float("-inf")], pd.NA).dropna()
-        base = alt.Chart(pd.DataFrame({"Valor": limpos.astype(float)}))
-        inteiros = bool((limpos.astype(float) % 1 == 0).all())
-        # Coluna de números inteiros: o eixo não mostra casas (18, e não 18,0) e os
-        # cestos não ficam mais estreitos que 1.
-        eixo_x = alt.Axis(tickCount=8, format=".0f" if inteiros else alt.Undefined)
-        cestos = alt.Bin(maxbins=30, minstep=1 if inteiros else alt.Undefined)
-        return (
-            base.mark_bar(color=cores["forte"], opacity=0.85, cornerRadiusEnd=2)
-            .encode(
-                x=alt.X("Valor:Q", bin=cestos, title=str(valores.name), axis=eixo_x),
-                y=alt.Y("count()", title="Exemplos"),
-            )
-            .properties(height=260)
-        )
-    mais_comuns = ordenar_dias_da_semana(
-        valores.dropna().astype(str).value_counts().head(MAXIMO_COLUNAS_NO_GRAFICO)
-    )
-    tabela = pd.DataFrame(
-        {"Valor": mais_comuns.index, "Exemplos": mais_comuns.to_numpy()}
-    )
+# Nos dois gráficos abaixo o campo se chama "Valor" porque nomes de coluna com ponto ou
+# parênteses confundem o Altair.
+def _criar_barras_por_valor(contagem: pd.Series, nome: str) -> alt.Chart:
+    """Uma barra deitada para cada valor, na ordem em que a contagem vier."""
+    tabela = pd.DataFrame({"Valor": contagem.index, "Exemplos": contagem.to_numpy()})
     return (
         alt.Chart(tabela)
-        .mark_bar(color=cores["forte"], opacity=0.85, cornerRadiusEnd=4)
+        .mark_bar(color=_escolher_cores()["forte"], opacity=0.85, cornerRadiusEnd=4)
         .encode(
-            x=alt.X("Exemplos:Q"),
+            x=alt.X("Exemplos:Q", axis=alt.Axis(tickMinStep=1)),  # sem "0,5 exemplo"
             y=alt.Y(
                 "Valor:N",
                 sort=None,
-                title=str(valores.name),
+                title=nome,
                 axis=_eixo_com_todos_os_nomes(labelLimit=220),
             ),
             tooltip=["Valor:N", "Exemplos:Q"],
         )
         .properties(height=alt.Step(26))
     )
+
+
+def _criar_histograma(numeros: pd.Series, nome: str, inteiros: bool) -> alt.Chart:
+    """Divide os números em até 30 faixas e conta os exemplos de cada uma."""
+    eixo_x = alt.Axis(tickCount=8)
+    cestos = alt.Bin(maxbins=30)
+    if inteiros:
+        # O eixo não mostra casas (18, e não 18,0) e as faixas não ficam mais
+        # estreitas que 1. Elas vão até o máximo + 1 porque a biblioteca soma o valor
+        # do fim à última faixa: sem isso, 19 e 20 cairiam na mesma barra.
+        eixo_x = alt.Axis(tickCount=8, format=".0f")
+        limites = [float(numeros.min()), float(numeros.max()) + 1]
+        cestos = alt.Bin(maxbins=30, minstep=1, extent=limites)
+    return (
+        alt.Chart(pd.DataFrame({"Valor": numeros}))
+        .mark_bar(color=_escolher_cores()["forte"], opacity=0.85, cornerRadiusEnd=2)
+        .encode(
+            x=alt.X("Valor:Q", bin=cestos, title=nome, axis=eixo_x),
+            y=alt.Y("count()", title="Exemplos", axis=alt.Axis(tickMinStep=1)),
+        )
+        .properties(height=260)
+    )
+
+
+@_no_formato_brasileiro
+def criar_grafico_distribuicao(valores: pd.Series, eh_numero: bool) -> alt.Chart:
+    """Uma barra por valor (textos e poucos números inteiros) ou histograma (o resto)."""
+    nome = str(valores.name)
+    if not eh_numero:
+        mais_comuns = valores.dropna().astype(str).value_counts()
+        mais_comuns = mais_comuns.head(MAXIMO_COLUNAS_NO_GRAFICO)
+        return _criar_barras_por_valor(ordenar_dias_da_semana(mais_comuns), nome)
+
+    limpos = valores.replace([float("inf"), float("-inf")], pd.NA).dropna()
+    numeros = limpos.astype(float)
+    inteiros = bool((numeros % 1 == 0).all())
+    if inteiros and numeros.nunique() <= MAXIMO_COLUNAS_NO_GRAFICO:
+        contagem = numeros.value_counts().sort_index()
+        contagem.index = [f"{valor:z.0f}" for valor in contagem.index]
+        return _criar_barras_por_valor(contagem, nome)
+    return _criar_histograma(numeros, nome, inteiros)
 
 
 @_no_formato_brasileiro
