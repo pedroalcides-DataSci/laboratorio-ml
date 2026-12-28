@@ -112,3 +112,54 @@ def test_repetir_avisa_quando_a_coluna_do_tempo_sumiu(monkeypatch):
     avisos = repeticao.preencher_alvo_e_colunas(experimento, "c", tabela)
     assert any('"data", que dava a ordem do tempo, não existe' in a for a in avisos)
     assert not any(chave.startswith("divisao_coluna") for chave in estado)
+
+
+def _classes_em_ordem(partes: list[tuple[str, int]]) -> pd.DataFrame:
+    """Linhas em ordem de tempo: ("ab", 40) são 40 linhas alternando "a" e "b"."""
+    alvo = [letras[i % len(letras)] for letras, linhas in partes for i in range(linhas)]
+    return pd.DataFrame({"x": range(len(alvo)), "alvo": alvo})
+
+
+def _treinar_na_ordem(tabela: pd.DataFrame, teste: float = 0.2) -> None:
+    treino.treinar_modelo(
+        tabela, "alvo", ["x"], CLASSIFICACAO, ARVORE,
+        modelos.parametros_padrao(ARVORE), teste, 42,
+        divisao=PELAS_LINHAS,
+    )  # fmt: skip
+
+
+def _validar_na_ordem(tabela: pd.DataFrame) -> None:
+    validacao.validar_cruzado(
+        tabela, "alvo", ["x"], CLASSIFICACAO, ARVORE,
+        modelos.parametros_padrao(ARVORE), 42, 1,
+        divisao=PELAS_LINHAS,
+    )  # fmt: skip
+
+
+# Cada mensagem dá conselhos: aqui eles são seguidos ao pé da letra e têm que resolver.
+def test_conselho_da_validacao_sem_a_classe_no_comeco_resolve():
+    tabela = _classes_em_ordem([("ab", 40), ("abc", 60)])
+    with pytest.raises(ErroLaboratorio, match="Comece os dados perto") as erro:
+        _validar_na_ordem(tabela)
+    assert "sorteio" not in str(erro.value)  # com datas, sortear mistura o futuro
+    assert "desmarcar a validação cruzada" in str(erro.value)
+    _validar_na_ordem(tabela.iloc[40:])
+    _treinar_na_ordem(tabela)
+
+
+def test_conselhos_do_treino_sem_a_classe_mais_nova_resolvem():
+    tabela = _classes_em_ordem([("ab", 85), ("abc", 15)])
+    with pytest.raises(ErroLaboratorio, match="Diminua a parte usada no teste") as erro:
+        _treinar_na_ordem(tabela)
+    assert "sorteio" not in str(erro.value)
+    _treinar_na_ordem(tabela, teste=0.1)
+    _treinar_na_ordem(tabela.iloc[80:])
+
+
+def test_conselhos_do_teste_sem_a_classe_que_parou_de_aparecer_resolvem():
+    tabela = _classes_em_ordem([("abc", 70), ("ab", 30)])
+    with pytest.raises(ErroLaboratorio, match="Aumente a parte usada no teste") as erro:
+        _treinar_na_ordem(tabela)
+    assert "sorteio" not in str(erro.value)
+    _treinar_na_ordem(tabela, teste=0.4)
+    _treinar_na_ordem(tabela[tabela["alvo"] != "c"])

@@ -209,13 +209,15 @@ def conferir_classes_no_passado(
             f'A classe "{classe}" ainda não aparece na janela {numero} de {total} da '
             "validação: cada janela treina só com o começo dos dados (esta tem "
             f"{len(real_treino)} linhas), e o modelo não consegue aprender uma classe "
-            "que ele não viu. Use o sorteio, ou deixe cada classe aparecer mais cedo "
-            "nos dados."
+            "que ele não viu. Comece os dados perto de quando essa classe passou a "
+            "existir. Fora da busca de parâmetros, você também pode desmarcar a "
+            "validação cruzada. Veja as saídas em Documentação, na aba Limitações."
         )
     raise ErroLaboratorio(
         f'A classe "{classe}" só aparece nas linhas mais recentes, e no passado '
-        "(o treino) ela não existe: o modelo não consegue aprendê-la. Use o "
-        "sorteio, ou mais dados antigos."
+        "(o treino) ela não existe: o modelo não consegue aprendê-la. Diminua a "
+        "parte usada no teste, ou comece os dados perto de quando essa classe passou "
+        "a existir."
     )
 
 
@@ -456,8 +458,9 @@ def conferir_teste(
             if no_tempo:  # não é rara: só parou de aparecer
                 raise ErroLaboratorio(
                     f'A classe "{classes[posicao]}" não aparece nas linhas mais '
-                    "recentes (o teste), então não dá para medir o modelo nela. Use o "
-                    "sorteio, ou aumente a parte usada no teste."
+                    "recentes (o teste), então não dá para medir o modelo nela. "
+                    "Aumente a parte usada no teste. Se essa classe deixou de existir, "
+                    "tire as linhas dela dos dados."
                 )
             no_total = int(np.bincount(saidas, minlength=len(classes))[posicao])
             raise ErroLaboratorio(
