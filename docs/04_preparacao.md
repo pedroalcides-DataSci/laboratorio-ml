@@ -32,7 +32,7 @@ Quais modelos dependem da escala:
 
 | Modelo | Escala importa? |
 |---|---|
-| Random Forest, XGBoost, Árvore de decisão | **Não.** Elas só comparam "maior ou menor". O resultado é o mesmo. |
+| Random Forest, XGBoost, Árvore de decisão | **Não.** Elas só comparam "maior ou menor". O resultado é praticamente o mesmo: as notas podem mudar um pouco, por arredondamento. |
 | **KNN** | **Muito.** Uma coluna com números grandes domina as distâncias. |
 | **Linear** | **Sim.** A regularização trata todos os pesos igual, o que só é justo com colunas na mesma escala. |
 
@@ -45,7 +45,7 @@ Colunas de texto (ex.: `dia_da_semana`) precisam virar números.
 | Opção | O que faz | Use quando |
 |---|---|---|
 | **Uma coluna de 0 e 1 por categoria** (padrão) | Cria uma coluna para cada valor (`segunda`, `terça`...) com 1 onde vale. | Quase sempre. Não inventa ordem entre as categorias. |
-| **Um número por categoria** | Troca cada categoria por um número (1, 2, 3...), em ordem alfabética. | Com árvores e muitas categorias. |
+| **Um número por categoria** | Troca cada categoria por um número (0, 1, 2...), em ordem alfabética. | Com árvores e muitas categorias. |
 
 Cuidados:
 
