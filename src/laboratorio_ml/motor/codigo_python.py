@@ -101,6 +101,7 @@ def _importacoes(experimento: dict) -> list[str]:
         else "mean_absolute_error, r2_score, root_mean_squared_error"
     )
     linhas = [
+        "import csv",
         "from io import StringIO",
         "from pathlib import Path",
         "",
@@ -202,13 +203,30 @@ def tem_milhar(valores):
     return textos.str.fullmatch(PROVA_DE_MILHAR).any()
 
 
+def ler_tabela(texto):
+    opcoes = {{"sep": SEPARADOR, "decimal": DECIMAL, "low_memory": False}}
+    linhas = filter(None, csv.reader(StringIO(texto), delimiter=SEPARADOR))
+    nomes = next(linhas)
+    sobra = len(next(linhas)) - len(nomes)
+    tabela = pd.read_csv(StringIO(texto), **opcoes)
+    if sobra <= 0:
+        return tabela
+    # Linhas com mais valores do que nomes: o pandas desloca os nomes das colunas.
+    if tabela.reset_index(allow_duplicates=True).iloc[:, -sobra:].isna().all(axis=None):
+        so_com_nome = range(len(nomes))  # sobravam só separadores no fim das linhas
+        return pd.read_csv(
+            StringIO(texto), index_col=False, usecols=so_com_nome, **opcoes
+        )
+    return tabela.reset_index(drop=True)  # a primeira coluna era o nome da linha
+
+
 def ler_dados():
     conteudo = Path(CAMINHO_DADOS).read_bytes()
     try:
         texto = conteudo.decode("utf-8-sig")
     except UnicodeDecodeError:  # o padrão do Excel no Windows em português
         texto = conteudo.decode("cp1252", errors="replace")
-    tabela = pd.read_csv(StringIO(texto), sep=SEPARADOR, decimal=DECIMAL)
+    tabela = ler_tabela(texto)
     tabela.columns = tirar_espacos([str(nome) for nome in tabela.columns])
     for coluna in tabela.columns:
         if DECIMAL == "," and tem_milhar(tabela[coluna]):

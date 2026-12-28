@@ -160,6 +160,49 @@ def _nomes_sem_espacos_nas_pontas(nomes: list[str]) -> list[str]:
     ]
 
 
+def _ler_nomes_e_sobra(texto: str, separador: str) -> tuple[list[str], int]:
+    """Os nomes do cabeçalho e quantos valores a primeira linha de dados tem a mais."""
+    linhas = (linha for linha in csv.reader(StringIO(texto), delimiter=separador))
+    linhas = filter(None, linhas)  # pula as linhas em branco
+    nomes = next(linhas, [])
+    primeira = next(linhas, nomes)
+    return nomes, len(primeira) - len(nomes)
+
+
+def _ler_tabela(texto: str, separador: str, **opcoes) -> tuple[pd.DataFrame, list[str]]:
+    """Lê a tabela e conserta as linhas com mais valores do que nomes de colunas.
+
+    Sem o conserto, o pandas usa a primeira coluna como número da linha e todos os nomes
+    ficam trocados, sem avisar. Devolve a tabela e as frases sobre o que mudou.
+    """
+    # low_memory=False: em pedaços, uma coluna de um arquivo grande podia ficar metade
+    # número e metade texto, e a conversão do ponto de milhar perdia a metade número.
+    opcoes = {"sep": separador, "low_memory": False} | opcoes
+    nomes, sobra = _ler_nomes_e_sobra(texto, separador)
+    tabela = pd.read_csv(StringIO(texto), **opcoes)
+    if sobra <= 0:
+        return tabela, []
+    a_mais = tabela.reset_index(allow_duplicates=True).iloc[:, -sobra:]
+    if (a_mais.isna() | (a_mais == "")).all(axis=None):
+        tabela = pd.read_csv(
+            StringIO(texto), index_col=False, usecols=range(len(nomes)), **opcoes
+        )
+        return tabela, ["Ignorei os separadores que sobravam no fim das linhas."]
+    if sobra == 1 and tabela.index.is_unique and tabela.index.notna().all():
+        # O programa R grava assim: a primeira coluna é o nome da linha, sem título.
+        mudanca = (
+            "A primeira coluna do arquivo não tem nome no cabeçalho: entendi que ela é "
+            "o nome de cada linha, e ela ficou de fora. Se não for isso, corrija o "
+            "cabeçalho."
+        )
+        return tabela.reset_index(drop=True), [mudanca]
+    raise ErroLaboratorio(
+        f"A primeira linha do arquivo tem {len(nomes)} nomes de colunas, mas a linha "
+        f"seguinte tem {len(nomes) + sobra} valores. Confira se o arquivo começa com os "
+        "nomes das colunas (sem um título antes) e se não falta nenhum nome."
+    )
+
+
 def ler_csv(conteudo: bytes, separador: str, decimal: str) -> pd.DataFrame:
     """Transforma o conteúdo de um CSV em tabela. Gera ErroLaboratorio se não der."""
     if separador == decimal:
@@ -167,8 +210,8 @@ def ler_csv(conteudo: bytes, separador: str, decimal: str) -> pd.DataFrame:
             "O separador e o símbolo decimal precisam ser diferentes."
         )
     try:
-        tabela = pd.read_csv(
-            StringIO(_decodificar_texto(conteudo)), sep=separador, decimal=decimal
+        tabela, _ = _ler_tabela(
+            _decodificar_texto(conteudo), separador, decimal=decimal
         )
     except (pd.errors.EmptyDataError, pd.errors.ParserError) as erro:
         raise ErroLaboratorio(
@@ -192,14 +235,10 @@ def listar_mudancas_da_leitura(
 ) -> list[str]:
     """Frases sobre o que a leitura mudou no arquivo, para a pessoa não ser surpreendida."""
     texto = _decodificar_texto(conteudo)
-    nomes = next(
-        (linha for linha in csv.reader(StringIO(texto), delimiter=separador) if linha),
-        [],
+    nomes, _ = _ler_nomes_e_sobra(texto, separador)
+    como_texto, mudancas = _ler_tabela(
+        texto, separador, dtype=str, keep_default_na=False
     )
-    como_texto = pd.read_csv(
-        StringIO(texto), sep=separador, dtype=str, keep_default_na=False
-    )
-    mudancas = []
 
     vazios = como_texto.isin(TEXTOS_QUE_VIRAM_VAZIO).sum()
     vazios = vazios[vazios > 0]

@@ -304,3 +304,45 @@ def test_listar_mudancas_da_leitura_conta_o_que_mudou():
 def test_csv_comum_nao_tem_mudancas_para_listar():
     conteudo = b"cidade;preco\nA;1,5\n;2"
     assert dados.listar_mudancas_da_leitura(conteudo, ";", ",") == []
+
+
+@pytest.mark.parametrize(
+    "linhas",
+    ["1;2;x;\n3;4;y;\n", "1;2;x;;\n3;4;y;;\n", "1;2;x;\n3;4;y\n"],
+    ids=["um_a_mais", "dois_a_mais", "so_na_primeira_linha"],
+)
+def test_separador_sobrando_no_fim_das_linhas_nao_troca_os_nomes(linhas):
+    conteudo = ("idade;renda;comprou\n" + linhas).encode()
+    tabela = dados.ler_csv(conteudo, ";", ",")
+    assert tabela.to_dict("list") == {
+        "idade": [1, 3],
+        "renda": [2, 4],
+        "comprou": ["x", "y"],
+    }
+    assert "sobravam" in " ".join(dados.listar_mudancas_da_leitura(conteudo, ";", ","))
+
+
+def test_primeira_coluna_sem_nome_no_cabecalho_e_o_nome_da_linha():
+    conteudo = b"idade;renda\nana;1;2\nbia;3;4\n"  # o programa R grava assim
+    tabela = dados.ler_csv(conteudo, ";", ",")
+    assert tabela.to_dict("list") == {"idade": [1, 3], "renda": [2, 4]}
+    assert tabela.index.tolist() == [0, 1]
+    mudancas = dados.listar_mudancas_da_leitura(conteudo, ";", ",")
+    assert "nome de cada linha" in " ".join(mudancas)
+
+
+def test_linhas_com_mais_valores_do_que_nomes_geram_erro_claro():
+    conteudo = b"Relatorio;2026\nidade;renda;gasto;comprou\n1;2;3;x\n"
+    with pytest.raises(dados.ErroLaboratorio, match="2 nomes.*4 valores"):
+        dados.ler_csv(conteudo, ";", ",")
+
+
+def test_arquivo_grande_com_milhar_so_no_fim_nao_perde_numeros():
+    # O pandas lia em pedaços: o começo virava número e o fim, texto.
+    valores = [i % 1000 for i in range(90_000)] + [1000 + i for i in range(10_000)]
+    resto = ";7,5" * 10
+    escritos = [f"{valor:,}".replace(",", ".") for valor in valores]
+    linhas = "\n".join(escrito + resto for escrito in escritos)
+    nomes = ";".join(["vendas", *(f"c{i}" for i in range(10))])
+    tabela = dados.ler_csv(f"{nomes}\n{linhas}\n".encode(), ";", ",")
+    assert tabela["vendas"].tolist() == valores

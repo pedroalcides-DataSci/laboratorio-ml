@@ -17,6 +17,8 @@ O que enviar em cada tela. Em todos os casos os dados são uma **tabela**: uma l
 | **Números** | Sem unidade e sem símbolo: `12,5`, e não `R$ 12,50` nem `12,5 kg`. De preferência sem separador de milhar. `1.234,5` (com vírgula decimal) é entendido e avisado; `1.234` sozinho é ambíguo (milhar ou decimal?) e não é convertido. |
 | **Uma informação por célula** | Não junte duas coisas na mesma célula (como `SP-12`). |
 
+Separadores sobrando no fim das linhas (`1;2;`) são ignorados, com aviso. Se as linhas têm mais valores do que há nomes na primeira linha, o app não lê e explica.
+
 Quando a leitura muda alguma coisa (textos virando vazio, nomes repetidos ou com espaços, números com milhar), o app mostra a lista do que mudou.
 
 O app olha só as primeiras linhas para descobrir o formato. Se mesmo assim ele mostrar uma coluna só, o separador está errado. Se números aparecerem como texto, o símbolo decimal está errado. Nos dois casos, escolha o certo nas caixas.
