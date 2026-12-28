@@ -612,7 +612,8 @@ def traduzir_avisos(avisos: list) -> list[str]:
 
 
 def _numero_em_texto(valor: float) -> str:
-    return f"{valor:.2f}".replace(".", ",")
+    # O "z" faz -0,001 aparecer como 0,00, e não -0,00.
+    return f"{valor:z.2f}".replace(".", ",")
 
 
 def avisos_do_resultado(

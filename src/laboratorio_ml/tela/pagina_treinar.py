@@ -804,6 +804,7 @@ def _mostrar_escolhas(fonte: str) -> dict | None:
         "Colunas que o modelo pode usar",
         [nome for nome in nomes if nome != alvo],
         default=analise["sugeridas"],
+        placeholder="Escolha as colunas",  # sem isto o Streamlit fala inglês
         key=f"colunas_{chave}",
     )
     _avisar_colunas_suspeitas(analise, alvo, colunas)

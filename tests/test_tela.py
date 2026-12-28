@@ -2323,3 +2323,9 @@ def test_tela_explica_por_que_a_coluna_de_texto_ficou_de_fora(tela_csv):
     assert "preco (por exemplo" in legendas()
     colunas.set_value(["preco"]).run()
     assert "idade" in legendas() and "preco" not in legendas()
+
+
+def test_caixa_das_colunas_vazia_fala_portugues(tela):
+    # Sem placeholder o Streamlit escreve "Choose options".
+    (campo,) = [m for m in tela.multiselect if m.label.startswith("Colunas que o")]
+    assert campo.proto.placeholder == "Escolha as colunas"

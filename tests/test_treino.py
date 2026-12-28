@@ -1145,3 +1145,10 @@ def test_erro_sem_numero_gigante_nas_colunas_usadas_nao_e_trocado(monkeypatch):
     monkeypatch.setattr(treino, "medir_o_treino", falhar)
     with pytest.raises(ValueError, match="outro motivo"):
         treinar(tabela_com_numero_gigante(), REGRESSAO, colunas=["n"])
+
+
+def test_aviso_nao_escreve_menos_zero():
+    notas = {"R²": -0.001}
+    avisos = treino.avisos_do_resultado(modelos.LINEAR, REGRESSAO, notas, notas, notas)
+    assert "(0,00)" in avisos[0]
+    assert "-0,00" not in avisos[0]
