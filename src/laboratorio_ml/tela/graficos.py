@@ -125,6 +125,10 @@ def _eixo_com_todos_os_nomes(**opcoes) -> alt.Axis:
     return alt.Axis(labelOverlap=False, **opcoes)
 
 
+# Os números encolhem com o quadro (até 12) e somem se ele tem menos de 24 pixels: numa
+# janela estreita, eles ficavam grudados uns nos outros.
+LETRA_DA_CORRELACAO = "bandwidth('x') < 24 ? 0 : min(12, bandwidth('x') / 3)"
+
 # O título do eixo fica deitado, acima das barras. De pé, à esquerda, ele aparecia por cima
 # dos nomes compridos.
 TITULO_ACIMA_DOS_NOMES = {
@@ -873,7 +877,7 @@ def criar_grafico_correlacao(correlacao: pd.DataFrame) -> alt.LayerChart:
             "escuro" if _tema_escuro() else "claro"
         ]
         camadas.append(
-            base.mark_text(fontSize=12).encode(
+            base.mark_text(fontSize=alt.ExprRef(LETRA_DA_CORRELACAO)).encode(
                 text=alt.Text("Correlação:Q", format=".2f"),
                 color=alt.condition(
                     f"datum['Correlação'] > {limite_positivo} "

@@ -36,6 +36,8 @@ MAXIMO_CLASSES_PLAUSIVEL = 30
 CHAVE_CONTADOR_DE_NOMES = "contador_de_nomes"
 # Quantas tabelas analisadas ficam guardadas na memória (cada uma ocupa pouco).
 ANALISES_GUARDADAS = 4
+# Em pixels, dividida entre as notas: com 4, cabe "0,912 ± 0,031" em cada uma.
+LARGURA_DAS_NOTAS = 920
 # Os controles do treino que gerou o resultado da tela (ver montar_assinatura).
 CHAVE_ASSINATURA = "assinatura_resultado"
 # De qual página (exemplo ou CSV) veio o resultado que está na tela.
@@ -309,11 +311,20 @@ def _cor_da_diferenca(diferenca: float, casas: int, maior_e_melhor: bool) -> str
     return "normal" if maior_e_melhor else "inverse"
 
 
+def _criar_areas_das_notas(quantas: int) -> list:
+    """Uma área por nota, lado a lado. Se a janela é estreita, as que sobram descem."""
+    linha = st.container(horizontal=True)
+    largura = LARGURA_DAS_NOTAS // quantas
+    return [linha.container(width=largura) for _ in range(quantas)]
+
+
 def _mostrar_notas(resultado: dict) -> None:
     """Mostra cada nota no teste, a do treino e a diferença para o chute."""
     notas = resultado["notas_teste"]
     metricas = treino.METRICAS[resultado["tipo_problema"]]
-    for coluna, (nome, nota) in zip(st.columns(len(notas)), notas.items(), strict=True):
+    for coluna, (nome, nota) in zip(
+        _criar_areas_das_notas(len(notas)), notas.items(), strict=True
+    ):
         chute = resultado["notas_referencia"][nome]
         casas = formato.casas_da_nota(nome, chute)
         maior_e_melhor = metricas[nome][2]
@@ -377,7 +388,9 @@ def _mostrar_validacao(resultado: dict) -> None:
     )
     notas = validado["notas_modelo"]
     escritas = formato.escrever_validacao(validado)
-    for coluna, (nome, nota) in zip(st.columns(len(notas)), notas.items(), strict=True):
+    for coluna, (nome, nota) in zip(
+        _criar_areas_das_notas(len(notas)), notas.items(), strict=True
+    ):
         chute = validado["notas_referencia"][nome]["media"]
         casas = formato.casas_da_nota(nome, chute)
         diferenca = nota["media"] - chute

@@ -594,6 +594,14 @@ def test_comparacao_tem_um_so_titulo_no_eixo_das_notas():
     assert titulos == {"Acurácia"}
 
 
+def test_numeros_da_correlacao_encolhem_com_o_quadro():
+    # Numa janela estreita, os números ficavam grudados uns nos outros.
+    correlacao = pd.DataFrame([[1.0, 0.5], [0.5, 1.0]], index=["a", "b"])
+    correlacao.columns = ["a", "b"]
+    textos = graficos.criar_grafico_correlacao(correlacao).to_dict()["layer"][1]
+    assert "bandwidth('x')" in textos["mark"]["fontSize"]["expr"]
+
+
 def test_correlacao_vai_do_verde_petroleo_ao_ambar_passando_pelo_neutro():
     nomes = ["a", "b"]
     correlacao = pd.DataFrame([[1.0, -0.5], [-0.5, 1.0]], index=nomes, columns=nomes)

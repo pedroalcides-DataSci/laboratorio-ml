@@ -126,14 +126,6 @@ def descrever_resposta_do_chute(reguas: dict) -> str | None:
     return escrever_resposta(chute["resposta"])
 
 
-def escrever_notas(notas: dict[str, float], notas_chute: dict[str, float]) -> str:
-    """Escreve várias notas numa linha: "MAE 1,200 · R² 0,800"."""
-    return " · ".join(
-        f"{nome} {formatar_numero(nota, casas_da_nota(nome, notas_chute.get(nome)))}"
-        for nome, nota in notas.items()
-    )
-
-
 def descrever_chute_recente(reguas: dict) -> str | None:
     """Frase sobre o chute recente, ou None se este treino não tem um."""
     recente = reguas.get("chute_recente")

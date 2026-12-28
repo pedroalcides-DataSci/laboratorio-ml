@@ -36,6 +36,7 @@ COR_DESTAQUE_ESCURO = "rgba(227, 155, 59, 0.24)"
 ORIGEM_TESTE = "Teste"
 NAO_GUARDADO = "não guardado"
 ORIGEM_VALIDACAO = "Validação cruzada"
+ARVORE_NO_TESTE = "Árvore pequena no teste"
 # Sem dizer a cor das marcas: no tema escuro a linha de variação é clara.
 LEGENDA_DA_COMPARACAO = (
     "Marca cinza = chute (modelo de referência). Linha fina = o quanto a nota "
@@ -280,6 +281,18 @@ def montar_csv(experimentos: list[dict]) -> bytes:
     return exportacao.montar_csv_para_excel(tabela)
 
 
+def _uma_linha_por_nota(
+    rotulo: str, notas: dict[str, float], notas_chute: dict[str, float]
+) -> dict[str, str]:
+    """Cada nota na sua linha: juntas num texto só, a última saía cortada na tabela."""
+    return {
+        f"{rotulo} ({nome})": formato.formatar_numero(
+            nota, formato.casas_da_nota(nome, notas_chute.get(nome))
+        )
+        for nome, nota in notas.items()
+    }
+
+
 def _montar_chute_recente(
     reguas: dict, notas_chute: dict[str, float]
 ) -> dict[str, str]:
@@ -290,9 +303,7 @@ def _montar_chute_recente(
     resposta = escrever_resposta(recente["resposta"])
     return {
         "Chute recente": f"{resposta} (média de {recente['linhas']} linhas)",
-        "Chute recente (notas no teste)": formato.escrever_notas(
-            recente["notas"], notas_chute
-        ),
+        **_uma_linha_por_nota("Chute recente no teste", recente["notas"], notas_chute),
     }
 
 
@@ -328,8 +339,10 @@ def montar_configuracao(experimento: dict) -> dict[str, str]:
         _montar_chute_recente(experimento.get("reguas") or {}, notas_chute)
     )
     arvore = formato.ler_regua(experimento.get("reguas") or {}, "arvore")
-    configuracao["Árvore pequena (notas no teste)"] = (
-        formato.escrever_notas(arvore["notas"], notas_chute) if arvore else NAO_GUARDADO
+    configuracao.update(
+        _uma_linha_por_nota(ARVORE_NO_TESTE, arvore["notas"], notas_chute)
+        if arvore
+        else {ARVORE_NO_TESTE: NAO_GUARDADO}
     )
     segundos = experimento.get("segundos_treino")
     configuracao["Tempo de treino"] = (
@@ -535,12 +548,13 @@ def _mostrar_anotacoes(experimento: dict, etiquetas_existentes: list[str]) -> No
     favorito = st.toggle(
         "Favorito ★", value=bool(experimento["favorito"]), key=f"favorito_{numero}"
     )
-    esquerda, direita, _ = st.columns([1, 1, 3])
-    if esquerda.button("Salvar anotações", key="salvar_anotacoes"):
+    # Lado a lado, sem colunas: numa janela estreita, elas cortavam os textos dos botões.
+    botoes = st.container(horizontal=True)
+    if botoes.button("Salvar anotações", key="salvar_anotacoes"):
         historico.atualizar_nome(numero, nome)
         historico.atualizar_anotacoes(numero, anotacao, etiquetas, favorito)
         st.rerun()
-    if direita.button("Apagar", key="apagar", icon=":material/delete:"):
+    if botoes.button("Apagar", key="apagar", icon=":material/delete:"):
         _confirmar_apagar([experimento])
 
 
@@ -889,8 +903,8 @@ def mostrar() -> None:
         "canto dela, mostra também as do treino e do chute."
     )
     # "Apagar" fica longe de "Baixar", para um clique distraído não apagar nada.
-    baixar, _, apagar_varios = st.columns([1, 2, 1])
-    baixar.download_button(
+    botoes = st.container(horizontal=True, horizontal_alignment="distribute")
+    botoes.download_button(
         "Baixar tabela (CSV)",
         data=lambda: montar_csv(experimentos),  # só é montado quando clicar
         file_name="historico_experimentos.csv",
@@ -898,15 +912,12 @@ def mostrar() -> None:
         icon=":material/download:",
         key="baixar_historico",
     )
-    if marcados:
-        # Encostado na borda direita da tabela, longe do "Baixar".
-        with apagar_varios.container(horizontal=True, horizontal_alignment="right"):
-            if st.button(
-                f"Apagar marcados ({len(marcados)})",
-                key="apagar_marcados",
-                icon=":material/delete:",
-            ):
-                _confirmar_apagar(marcados)
+    if marcados and botoes.button(
+        f"Apagar marcados ({len(marcados)})",
+        key="apagar_marcados",
+        icon=":material/delete:",
+    ):
+        _confirmar_apagar(marcados)
 
     if len(marcados) >= 2:
         _mostrar_comparacao(marcados)

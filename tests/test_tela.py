@@ -2054,7 +2054,13 @@ def test_pelo_tempo_a_tela_e_o_historico_mostram_o_chute_recente(tela_csv):
     assert not tela_csv.exception
     assert any("há também o chute recente" in c.value for c in tela_csv.caption)
     (salvo,) = historico.listar_experimentos()
-    assert "Chute recente" in pagina_historico.montar_configuracao(salvo)
+    configuracao = pagina_historico.montar_configuracao(salvo)
+    assert "Chute recente" in configuracao
+    # Uma linha por nota: juntas numa célula, a última saía cortada.
+    for regua in ("Chute recente", "Árvore pequena"):
+        for nota in ("MAE", "RMSE", "R²"):
+            escrita = configuracao[f"{regua} no teste ({nota})"]
+            assert re.fullmatch(r"-?[\d.]+,\d{3}", escrita), escrita
 
 
 def test_treino_mostra_a_tabela_de_reguas_e_as_perguntas(tela):
@@ -2262,7 +2268,7 @@ def test_alvo_muito_pequeno_aparece_por_extenso_em_todas_as_telas(tela_csv):
         *[m.delta for m in tela_csv.metric if m.label.startswith(("MAE", "RMSE"))],
         *tela_csv.table[0].value[["MAE", "RMSE"]].to_numpy().ravel(),
         *pagina.dataframe[0].value[["MAE (teste)", "RMSE (chute)"]].iloc[0],
-        detalhes["Árvore pequena (notas no teste)"].split(" · ")[0],
+        detalhes["Árvore pequena no teste (MAE)"],
         detalhes["Validação cruzada (MAE)"],
     ]
     for texto in escritos:

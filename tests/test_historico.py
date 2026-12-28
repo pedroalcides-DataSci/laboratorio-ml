@@ -687,7 +687,7 @@ def test_reguas_quebradas_de_um_backup_nao_derrubam_o_historico(reguas):
     historico.salvar_experimento(EXPERIMENTO | {"reguas": reguas})
     (salvo,) = historico.listar_experimentos()
     configuracao = pagina_historico.montar_configuracao(salvo)
-    assert configuracao["Árvore pequena (notas no teste)"] == "não guardado"
+    assert configuracao["Árvore pequena no teste"] == "não guardado"
     assert "Chute recente" not in configuracao
     assert pagina_historico.montar_csv([salvo])
 
