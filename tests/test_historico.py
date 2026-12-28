@@ -877,3 +877,35 @@ def test_backup_com_consulta_no_lugar_da_tabela_e_recusado():
         conteudo = conexao.serialize()
     with pytest.raises(ErroLaboratorio, match="não parece um backup"):
         historico.importar_banco(conteudo)
+
+
+@pytest.mark.parametrize(
+    "coluna",
+    [
+        "anotacao TEXT AS (printf('%.*c', 1000, 'x')) VIRTUAL",
+        "anotacao TEXT AS (printf('%.*c', 1000, 'x')) STORED",
+        f"anotacao TEXT NOT NULL DEFAULT '{'x' * 1000}'",
+    ],
+    ids=["calculada", "calculada e guardada", "padrao enorme"],
+)
+def test_backup_com_coluna_que_incha_o_historico_e_recusado(coluna):
+    # A fórmula e o valor padrão ocupam pouco no backup, mas iriam inteiros para o
+    # histórico, repetidos em cada linha.
+    criar_tabela = historico.CRIAR_TABELA.replace(
+        "semente INTEGER NOT NULL,",
+        f"semente INTEGER NOT NULL, {coluna},",
+    )
+    valores = {coluna: "{}" for coluna in historico.COLUNAS_BASE} | {
+        "colunas": '["idade"]',
+        "linhas": 10,
+        "tamanho_teste": 0.2,
+        "semente": 42,
+    }
+    with closing(sqlite3.connect(":memory:")) as conexao:
+        conexao.execute(criar_tabela)
+        conexao.execute(historico._montar_insercao(list(valores)), valores)
+        conexao.commit()
+        conteudo = conexao.serialize()
+    with pytest.raises(ErroLaboratorio, match="não parece um backup"):
+        historico.importar_banco(conteudo)
+    assert historico.listar_experimentos() == []

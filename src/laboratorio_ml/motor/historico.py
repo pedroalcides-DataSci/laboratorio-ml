@@ -372,6 +372,8 @@ def apagar_experimento(numero: int) -> bool:
 
 
 CABECALHO_SQLITE = b"SQLite format 3\x00"
+# Letras do valor padrão de uma coluna. Os do app têm no máximo 4.
+TAMANHO_MAXIMO_DO_PADRAO = 20
 MENSAGEM_BACKUP_INVALIDO = (
     "Este arquivo não parece um backup do histórico do laboratório (.db com a tabela "
     "de experimentos)."
@@ -391,6 +393,17 @@ def exportar_banco() -> bytes:
         return copia.serialize()
 
 
+def _coluna_incha_o_historico(coluna: sqlite3.Row) -> bool:
+    """Diz se a coluna ocupa pouco no backup e muito depois de juntada.
+
+    Uma coluna calculada guarda só a fórmula, e um valor padrão é guardado uma vez só:
+    os dois são repetidos por inteiro em cada linha lida. O app nunca cria a primeira, e
+    os padrões dele são curtos ('{}').
+    """
+    padrao = str(coluna["dflt_value"] or "")
+    return coluna["hidden"] != 0 or len(padrao) > TAMANHO_MAXIMO_DO_PADRAO
+
+
 def _abrir_backup(conteudo: bytes) -> sqlite3.Connection:
     """Abre um backup na memória (sem gravar nada em disco) e confere a tabela."""
     if not conteudo.startswith(CABECALHO_SQLITE):
@@ -399,9 +412,8 @@ def _abrir_backup(conteudo: bytes) -> sqlite3.Connection:
     origem.row_factory = sqlite3.Row
     try:
         origem.deserialize(conteudo)
-        colunas = {
-            linha["name"] for linha in origem.execute("PRAGMA table_info(experimentos)")
-        }
+        # O table_xinfo mostra também as colunas calculadas, que o table_info esconde.
+        colunas = origem.execute("PRAGMA table_xinfo(experimentos)").fetchall()
         # Só uma tabela de verdade: consulta salva (VIEW) e tabela virtual não
         # ocupam páginas no arquivo (rootpage 0) e podem inventar linhas sem fim.
         tabela = origem.execute(
@@ -411,7 +423,12 @@ def _abrir_backup(conteudo: bytes) -> sqlite3.Connection:
     except sqlite3.DatabaseError as erro:
         origem.close()
         raise ErroLaboratorio(MENSAGEM_BACKUP_INVALIDO) from erro
-    if tabela is None or not set(COLUNAS_BASE) <= colunas:
+    nomes = {coluna["name"] for coluna in colunas}
+    if (
+        tabela is None
+        or not set(COLUNAS_BASE) <= nomes
+        or any(map(_coluna_incha_o_historico, colunas))
+    ):
         origem.close()
         raise ErroLaboratorio(MENSAGEM_BACKUP_INVALIDO)
     return origem
