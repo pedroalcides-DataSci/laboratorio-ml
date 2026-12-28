@@ -297,12 +297,12 @@ def test_atualizar_anotacoes_guarda_texto_etiquetas_sem_repetir_e_favorito():
     assert historico.listar_experimentos()[1]["favorito"] == 0
 
 
-def test_apagar_experimento_remove_so_ele_e_avisa_se_nao_existe():
+def test_apagar_experimentos_remove_so_ele_e_avisa_se_nao_existe():
     primeiro = historico.salvar_experimento(EXPERIMENTO)
     segundo = historico.salvar_experimento(EXPERIMENTO)
-    assert historico.apagar_experimento(primeiro) is True
+    assert historico.apagar_experimentos([primeiro]) == 1
     assert [e["id"] for e in historico.listar_experimentos()] == [segundo]
-    assert historico.apagar_experimento(primeiro) is False
+    assert historico.apagar_experimentos([primeiro]) == 0
     # O número de um experimento apagado não é reaproveitado.
     assert historico.salvar_experimento(EXPERIMENTO) == segundo + 1
 
@@ -313,7 +313,7 @@ def test_buscar_experimento_devolve_so_o_pedido_e_none_se_nao_existe():
     achado = historico.buscar_experimento(primeiro)
     assert achado["dados"] == "a"
     assert achado["colunas"] == EXPERIMENTO["colunas"]  # o JSON já vem aberto
-    historico.apagar_experimento(segundo)
+    historico.apagar_experimentos([segundo])
     assert historico.buscar_experimento(segundo) is None
     assert historico.buscar_experimento(999) is None
 
@@ -553,7 +553,7 @@ def test_backup_leva_o_nome_junto():
     historico.salvar_experimento(EXPERIMENTO | {"nome": "Meu teste"})
     copia = historico.exportar_banco()
     for numero in [e["id"] for e in historico.listar_experimentos()]:
-        historico.apagar_experimento(numero)
+        historico.apagar_experimentos([numero])
     assert historico.importar_banco(copia)["novos"] == 1
     (volta,) = historico.listar_experimentos()
     assert volta["nome"] == "Meu teste"
@@ -786,7 +786,7 @@ def test_o_que_foi_apagado_nao_fica_no_arquivo_nem_no_backup():
     segredo = "SEGREDO_NA_ANOTACAO_123"
     historico.salvar_experimento(EXPERIMENTO)
     numero = historico.salvar_experimento(EXPERIMENTO | {"anotacao": segredo})
-    historico.apagar_experimento(numero)
+    historico.apagar_experimentos([numero])
 
     assert segredo.encode() not in config.CAMINHO_HISTORICO.read_bytes()
     assert segredo.encode() not in historico.exportar_banco()

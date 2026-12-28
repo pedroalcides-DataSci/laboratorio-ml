@@ -91,7 +91,7 @@ def test_sugerir_tipo_problema(valores, esperado):
     assert dados.sugerir_tipo_problema(pd.Series(valores)) == esperado
 
 
-def test_sugerir_colunas_ignora_alvo_e_textos_quase_unicos():
+def test_colunas_sugeridas_ignora_alvo_e_textos_quase_unicos():
     tabela = pd.DataFrame(
         {
             "nome": [f"pessoa {i}" for i in range(50)],
@@ -100,7 +100,7 @@ def test_sugerir_colunas_ignora_alvo_e_textos_quase_unicos():
             "alvo": [0, 1] * 25,
         }
     )
-    assert dados.sugerir_colunas(tabela, "alvo") == ["cidade", "idade"]
+    assert dados.analisar_colunas(tabela, "alvo")["sugeridas"] == ["cidade", "idade"]
 
 
 def test_impressao_digital_nao_depende_do_separador_do_csv():
@@ -134,9 +134,10 @@ def _tabela_com_copia_do_alvo():
     )
 
 
-def test_sugerir_colunas_deixa_de_fora_a_copia_do_alvo_em_outra_forma():
+def test_colunas_sugeridas_deixa_de_fora_a_copia_do_alvo_em_outra_forma():
     tabela = _tabela_com_copia_do_alvo()
-    assert dados.sugerir_colunas(tabela, "alvo") == ["util"]  # "linha" é um contador
+    # "linha" é um contador.
+    assert dados.analisar_colunas(tabela, "alvo")["sugeridas"] == ["util"]
 
 
 def test_copia_numerica_do_alvo_e_achada_mas_coluna_independente_nao():
@@ -175,7 +176,9 @@ def test_coluna_so_preenchida_para_uma_classe_e_vazamento_pelo_vazio():
     assert dados.achar_colunas_com_vazio_suspeito(tabela, "cancelamento", colunas) == [
         "motivo"
     ]
-    assert dados.sugerir_colunas(tabela, "cancelamento") == ["tempo_de_casa"]
+    assert dados.analisar_colunas(tabela, "cancelamento")["sugeridas"] == [
+        "tempo_de_casa"
+    ]
 
 
 def test_vazios_ao_acaso_nao_sao_vazamento_nem_com_classe_muito_rara():
@@ -231,7 +234,7 @@ def test_identificador_numerico_em_sequencia_ou_com_nome_de_id_e_achado():
         "embaralhado",
         "id_cliente",
     ]
-    assert dados.sugerir_colunas(tabela, "alvo") == ["idade", "preco"]
+    assert dados.analisar_colunas(tabela, "alvo")["sugeridas"] == ["idade", "preco"]
 
 
 def test_identificador_ignora_acento_e_pequenas_tabelas():

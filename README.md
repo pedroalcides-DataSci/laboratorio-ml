@@ -193,7 +193,9 @@ uv run ruff format .
 uv run pytest
 ```
 
-A suíte inteira leva cerca de 5 minutos. No dia a dia, dá para rodar só os testes rápidos (cerca de 1,5 minuto), que pulam as telas:
+O `ruff check` também reclama de função com mais de 50 comandos (regra `PLR0915`): divida em funções menores, no mesmo arquivo.
+
+A suíte inteira leva cerca de 6 minutos. No dia a dia, dá para rodar só os testes rápidos (cerca de 2 minutos), que pulam as telas:
 
 ```powershell
 uv run pytest --ignore=tests/test_tela.py

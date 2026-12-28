@@ -599,11 +599,6 @@ def _exemplo_de_texto(valores: pd.Series) -> str:
     return exemplo[:MAIOR_EXEMPLO_DE_TEXTO] + "…"
 
 
-def sugerir_colunas(tabela: pd.DataFrame, alvo: str) -> list[str]:
-    """Devolve as colunas úteis, sem o alvo, sem cópias dele e sem identificadores."""
-    return analisar_colunas(tabela, alvo)["sugeridas"]
-
-
 def analisar_colunas(tabela: pd.DataFrame, alvo: str) -> dict:
     """Roda os detectores uma vez só e junta o que a tela de treino precisa saber.
 

@@ -1,6 +1,6 @@
 [project]
 name = "laboratorio-ml"
-version = "0.8.8"
+version = "0.8.9"
 description = "Laboratório para treinar, comparar e guardar experimentos de machine learning"
 readme = "README.md"
 license = "MIT"
@@ -31,6 +31,10 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
+
+[tool.ruff.lint]
+# PLR0915: reclama de função com mais de 50 comandos, para elas não voltarem a crescer.
+extend-select = ["PLR0915"]
 
 [tool.pytest.ini_options]
 # Sem isto, o pytest também roda as cópias de testes que ficam em tmp/.

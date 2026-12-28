@@ -40,7 +40,7 @@ def test_exemplo_ensina_algo_modelos_ganham_do_chute(nome):
     tipo = dados.sugerir_tipo_problema(tabela[alvo])
     # Com classes desiguais a acurácia do chute já é alta: o F1 mostra o que aprendeu.
     nota = "F1" if tipo == dados.CLASSIFICACAO else "R²"
-    colunas = dados.sugerir_colunas(tabela, alvo)
+    colunas = dados.analisar_colunas(tabela, alvo)["sugeridas"]
     for modelo in (modelos.XGBOOST, modelos.KNN):
         resultado = treino.treinar_modelo(
             tabela,
@@ -68,7 +68,7 @@ def test_nenhum_exemplo_tem_coluna_que_pareca_copia_do_alvo(nome):
 def test_nenhum_exemplo_dispara_aviso_de_vazamento_identificador_ou_repeticao(nome):
     tabela = exemplos.carregar_exemplo(nome)
     alvo = tabela.columns[-1]
-    colunas = dados.sugerir_colunas(tabela, alvo)
+    colunas = dados.analisar_colunas(tabela, alvo)["sugeridas"]
     todas = [c for c in tabela.columns if c != alvo]
     assert colunas == todas  # nada de fora por engano
     assert dados.achar_colunas_com_vazio_suspeito(tabela, alvo, todas) == []
@@ -154,7 +154,7 @@ def test_ranking_de_importancia_do_imovel_acha_bairro_e_area():
     resultado = treino.treinar_modelo(
         tabela,
         "preco_mil",
-        dados.sugerir_colunas(tabela, "preco_mil"),
+        dados.analisar_colunas(tabela, "preco_mil")["sugeridas"],
         dados.REGRESSAO,
         modelos.RANDOM_FOREST,
         modelos.parametros_padrao(modelos.RANDOM_FOREST),
@@ -175,7 +175,7 @@ def test_padronizar_melhora_o_knn_nos_exemplos_de_escalas_diferentes(nome):
         resultado = treino.treinar_modelo(
             tabela,
             alvo,
-            dados.sugerir_colunas(tabela, alvo),
+            dados.analisar_colunas(tabela, alvo)["sugeridas"],
             tipo,
             modelos.KNN,
             modelos.parametros_padrao(modelos.KNN),

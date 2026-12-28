@@ -147,7 +147,7 @@ def test_analisar_colunas_junta_os_detectores_e_a_sugestao():
     analise = dados.analisar_colunas(tabela, "alvo")
     assert analise["identificador"] == ["linha"]
     assert analise["copia"] == ["repetida"]
-    assert analise["sugeridas"] == dados.sugerir_colunas(tabela, "alvo") == ["util"]
+    assert analise["sugeridas"] == ["util"]
     assert analise["repetidas"] == 0
 
 
@@ -1458,7 +1458,7 @@ def test_apagar_experimento_apaga_o_modelo_salvo_dele(tela):
     tela.button(key="treinar").click().run()
     tela.button(key="salvar_modelo").click().run()
     (experimento,) = historico.listar_experimentos()
-    historico.apagar_experimento(experimento["id"])
+    historico.apagar_experimentos([experimento["id"]])
     modelos_salvos.apagar_modelo(experimento["id"])
     assert modelos_salvos.numeros_salvos() == set()
 
@@ -1568,7 +1568,7 @@ def test_melhor_da_busca_sem_nome_continua_sem_nome(tela):
 def test_usar_a_melhor_combinacao_avisa_se_a_tentativa_foi_apagada(tela):
     fazer_busca_de_numero_de_arvores(tela)
     melhor = tela.session_state["busca"]["tentativas"][0]
-    historico.apagar_experimento(melhor["numero"])
+    historico.apagar_experimentos([melhor["numero"]])
     tela.button(key="usar_melhor").click().run()
     assert not tela.exception
     assert any("foi apagada do histórico" in e.value for e in tela.error)
@@ -1587,7 +1587,7 @@ def test_assinatura_nao_muda_se_os_controles_mudarem_depois():
 def test_nao_deixa_salvar_modelo_de_um_experimento_ja_apagado(tela):
     tela.button(key="treinar").click().run()
     (experimento,) = historico.listar_experimentos()
-    historico.apagar_experimento(experimento["id"])
+    historico.apagar_experimentos([experimento["id"]])
     tela.run()
     assert not tela.exception
     assert "salvar_modelo" not in [b.key for b in tela.button]

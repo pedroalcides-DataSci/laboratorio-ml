@@ -389,11 +389,6 @@ def apagar_experimentos(numeros: list[int]) -> int:
     return apagados
 
 
-def apagar_experimento(numero: int) -> bool:
-    """Apaga um experimento do histórico. Devolve False se o número não existe."""
-    return apagar_experimentos([numero]) > 0
-
-
 CABECALHO_SQLITE = b"SQLite format 3\x00"
 # Letras do valor padrão de uma coluna. Os do app têm no máximo 4.
 TAMANHO_MAXIMO_DO_PADRAO = 20
