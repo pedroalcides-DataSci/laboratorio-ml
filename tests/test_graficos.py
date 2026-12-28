@@ -650,11 +650,13 @@ def _de_lab(lab: list[float]) -> list[float]:
     ]
 
 
-def test_numeros_da_correlacao_no_tema_claro_tem_contraste_de_pelo_menos_4():
-    # Com a tinta do texto mais escura, o ponto certo de trocar para texto claro
-    # subiu (0,77 -> 0,84). Aqui medimos o pior caso de todas as células possíveis.
+@pytest.mark.parametrize("tema", ["claro", "escuro"])
+def test_numeros_da_correlacao_tem_contraste_de_pelo_menos_4_e_meio(tema, monkeypatch):
+    # Aqui medimos o pior caso de todas as células possíveis.
+    monkeypatch.setattr(graficos, "_tema_escuro", lambda: tema == "escuro")
     cores = graficos._escolher_cores()
-    limites = graficos.LIMITE_TEXTO_CORRELACAO["claro"]
+    limites = graficos.LIMITE_TEXTO_CORRELACAO[tema]
+    texto_fraco, texto_forte = graficos.TEXTOS_DA_CORRELACAO[tema]
     neutro = _para_lab(_rgb(cores["neutro"]))
     pior = 99.0
     for extremo, limite in (
@@ -667,19 +669,19 @@ def test_numeros_da_correlacao_no_tema_claro_tem_contraste_de_pelo_menos_4():
             fundo = _de_lab(
                 [n + (p - n) * forca for n, p in zip(neutro, ponta, strict=True)]
             )
-            texto = cores["sobre_forte"] if forca > limite else cores["texto"]
+            texto = texto_forte if forca > limite else texto_fraco
             pior = min(pior, _contraste(_rgb(texto), fundo))
-    assert pior >= 4.0, f"pior contraste: {pior:.2f}"
+    assert pior >= 4.5, f"pior contraste: {pior:.2f}"
 
 
 def test_numeros_das_celulas_fortes_trocam_para_a_cor_que_contrasta():
-    cores = graficos._escolher_cores()
+    texto_fraco, texto_forte = graficos.TEXTOS_DA_CORRELACAO["claro"]
     nomes = ["a", "b"]
     correlacao = pd.DataFrame([[1.0, 0.1], [0.1, 1.0]], index=nomes, columns=nomes)
     camadas = graficos.criar_grafico_correlacao(correlacao).to_dict()["layer"]
     condicao = camadas[1]["encoding"]["color"]
-    assert condicao["value"] == cores["texto"]
-    assert condicao["condition"]["value"] == cores["sobre_forte"]
+    assert condicao["value"] == texto_fraco
+    assert condicao["condition"]["value"] == texto_forte
 
 
 def _eixo_x_da_distribuicao(numeros: list[float]) -> dict:

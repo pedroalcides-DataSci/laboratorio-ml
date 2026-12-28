@@ -61,10 +61,15 @@ CATEGORIAS_ESCURO = [
     "#E39B3B", "#DB6397", "#2A824A", "#92AA50", "#AE4564", "#8D7A11",
 ]  # fmt: skip
 
-# Acima destes valores, o número dentro da célula troca para o texto "sobre_forte"
-# (positivo, negativo). Os valores são o ponto em que os dois textos têm o mesmo
-# contraste, medido em cada tema.
-LIMITE_TEXTO_CORRELACAO = {"claro": (0.84, 0.84), "escuro": (0.58, 0.60)}
+# Cor do número nas células fracas e nas fortes da correlação. Preto e branco puros: com
+# os textos do tema, as células de força média ficavam difíceis de ler.
+TEXTOS_DA_CORRELACAO = {
+    "claro": ("#000000", "#FFFFFF"),
+    "escuro": ("#FFFFFF", "#000000"),
+}
+# Acima destes valores (positivo, negativo), a célula é forte. São o ponto em que os dois
+# textos têm o mesmo contraste, medido em cada tema.
+LIMITE_TEXTO_CORRELACAO = {"claro": (0.85, 0.85), "escuro": (0.59, 0.60)}
 # Matriz de confusão: acima desta fração da linha (classe real), o número troca para
 # "numero_forte". Um limite por resultado, pois o verde e o laranja têm brilhos
 # diferentes. Acima de 1 = nunca troca (no tema claro o texto escuro vence em todo
@@ -883,17 +888,17 @@ def criar_grafico_correlacao(correlacao: pd.DataFrame) -> alt.LayerChart:
     )
     camadas = [quadros]
     if len(nomes) <= 10:  # com mais colunas os números não cabem
-        limite_positivo, limite_negativo = LIMITE_TEXTO_CORRELACAO[
-            "escuro" if _tema_escuro() else "claro"
-        ]
+        tema = "escuro" if _tema_escuro() else "claro"
+        limite_positivo, limite_negativo = LIMITE_TEXTO_CORRELACAO[tema]
+        texto_fraco, texto_forte = TEXTOS_DA_CORRELACAO[tema]
         camadas.append(
             base.mark_text(fontSize=alt.ExprRef(LETRA_DA_CORRELACAO)).encode(
                 text=alt.Text("Correlação:Q", format=".2f"),
                 color=alt.condition(
                     f"datum['Correlação'] > {limite_positivo} "
                     f"|| datum['Correlação'] < -{limite_negativo}",
-                    alt.value(cores["sobre_forte"]),
-                    alt.value(cores["texto"]),
+                    alt.value(texto_forte),
+                    alt.value(texto_fraco),
                 ),
             )
         )

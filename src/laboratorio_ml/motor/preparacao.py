@@ -42,7 +42,7 @@ OPCOES = {
 }
 
 # Padrão dos treinos novos. Padronizar ajuda os modelos sensíveis à escala (KNN, linear)
-# e não muda nada para as árvores.
+# e quase não muda nada para as árvores.
 PADRAO_NOVO = {
     "numeros_vazios": "mediana",
     "escala": "padronizar",

@@ -14,7 +14,7 @@ O que enviar em cada tela. Em todos os casos os dados são uma **tabela**: uma l
 | **Tamanho mínimo** | 2 colunas e 10 linhas com o alvo preenchido. |
 | **Nomes das colunas** | Curtos e sem repetição. Evite acentos se puder. Espaços no começo e no fim são tirados; nomes repetidos ganham `.1`, `.2`; um nome só com espaços vira `coluna_2` (a posição dela). |
 | **Valores vazios** | Deixe a célula vazia. Textos como `NA`, `N/A`, `None` e `null` também são lidos como vazio (o app avisa). Já `-` ou `sem dados` fazem a coluna virar texto. |
-| **Números** | Sem unidade e sem símbolo: `12,5`, e não `R$ 12,50` nem `12,5 kg`. De preferência sem separador de milhar. `1.234,5` (com vírgula decimal) é entendido e avisado; `1.234` sozinho é ambíguo (milhar ou decimal?) e não é convertido. |
+| **Números** | Sem unidade e sem símbolo: `12,5`, e não `R$ 12,50` nem `12,5 kg`. De preferência sem separador de milhar. Com o símbolo decimal **vírgula**, `1.234,5` e `1.234` são lidos como 1234,5 e 1234, e o app avisa. Com o símbolo decimal **ponto**, `1.234` é um número com casas (um vírgula 234). |
 | **Uma informação por célula** | Não junte duas coisas na mesma célula (como `SP-12`). |
 
 Uma primeira linha `sep=;`, que alguns programas gravam para o Excel, é ignorada.
@@ -100,7 +100,7 @@ O arquivo precisa ter **as mesmas colunas usadas no treino**, com o **mesmo tipo
 - Os nomes precisam ser **idênticos** (`clientes_mil` ≠ `Clientes_Mil`).
 - A ordem das colunas não importa.
 - Colunas a mais são ignoradas.
-- Use o mesmo separador e o mesmo símbolo decimal do treino, ou o app dirá que o número chegou como texto.
+- O separador e o símbolo decimal podem ser outros: o app descobre sozinho. Se ele disser que uma coluna de números chegou com texto, escolha o símbolo decimal certo na caixa.
 
 A página Prever lista as colunas exigidas pelo modelo escolhido.
 

@@ -118,6 +118,8 @@ Vai do verde-petróleo (negativa) ao âmbar (positiva), passando pelo bege neutr
 | 0 (neutro) | `#E8E1D3` | `#34302A` |
 | +1 (positiva) | `#9C4F0B` | `#E39B3B` |
 
+O número dentro da célula é preto ou branco puro, o que tiver mais contraste com ela: no pior caso, 4,58:1 no claro e 4,60:1 no escuro.
+
 Diferença entre negativa e positiva no daltonismo (normal / protan / deutan / tritan): claro 19,2 / 12,7 / 14,2 / 23,0; escuro 19,9 / 14,6 / 16,3 / 25,1.
 
 ### 4.4 Matriz de confusão
@@ -348,10 +350,15 @@ CATEGORIAS_ESCURO = [
     "#E39B3B", "#DB6397", "#2A824A", "#92AA50", "#AE4564", "#8D7A11",
 ]  # fmt: skip
 
-# Acima destes valores, o número dentro da célula troca para o texto "sobre_forte"
-# (positivo, negativo). Os valores são o ponto em que os dois textos têm o mesmo
-# contraste, medido em cada tema.
-LIMITE_TEXTO_CORRELACAO = {"claro": (0.84, 0.84), "escuro": (0.58, 0.60)}
+# Cor do número nas células fracas e nas fortes da correlação. Preto e branco puros: com
+# os textos do tema, as células de força média ficavam difíceis de ler.
+TEXTOS_DA_CORRELACAO = {
+    "claro": ("#000000", "#FFFFFF"),
+    "escuro": ("#FFFFFF", "#000000"),
+}
+# Acima destes valores (positivo, negativo), a célula é forte. São o ponto em que os dois
+# textos têm o mesmo contraste, medido em cada tema.
+LIMITE_TEXTO_CORRELACAO = {"claro": (0.85, 0.85), "escuro": (0.59, 0.60)}
 # Matriz de confusão: acima desta fração da linha (classe real), o número troca para
 # "numero_forte". Um limite por resultado, pois o verde e o laranja têm brilhos
 # diferentes. Acima de 1 = nunca troca (no tema claro o texto escuro vence em todo
