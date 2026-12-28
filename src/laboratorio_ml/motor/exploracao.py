@@ -1,5 +1,7 @@
 """Resumos dos dados para olhar antes de treinar: colunas, correlação e classes."""
 
+import math
+
 import pandas as pd
 from pandas.api.types import is_bool_dtype
 
@@ -8,6 +10,8 @@ from laboratorio_ml.motor.preparacao import eh_numerica
 MAXIMO_COLUNAS_CORRELACAO = 25
 # A classe mais comum com 3 vezes (ou mais) os exemplos da mais rara já engana a acurácia.
 LIMITE_DESBALANCEAMENTO = 3
+CASAS_COMUNS = 3
+MAXIMO_DE_CASAS = 20
 
 
 def _descrever_tipo(valores: pd.Series) -> str:
@@ -38,11 +42,22 @@ def resumir_colunas(tabela: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(linhas)
 
 
-def _escrever_numero(valor: float | None) -> str:
-    """Número no jeito brasileiro, sem zeros sobrando: 179.100 e 4.502,13."""
+def casas_para_o_tamanho(tamanho: float) -> int:
+    """Quantas casas mostrar: 3, ou mais se o número é tão pequeno que daria 0,000."""
+    if not 0 < abs(tamanho) < 0.1:
+        return CASAS_COMUNS
+    tres_algarismos = 2 - math.floor(math.log10(abs(tamanho)))
+    return min(tres_algarismos, MAXIMO_DE_CASAS)
+
+
+def _escrever_numero(valor: float | None, maior_da_coluna: float) -> str:
+    """Número no jeito brasileiro, sem zeros sobrando: 179.100, 4.502,13 e 0,000062."""
     if valor is None or pd.isna(valor):
         return "—"
-    texto = f"{valor:,.3f}".rstrip("0").rstrip(".")
+    if math.isfinite(maior_da_coluna) and abs(valor) < maior_da_coluna * 1e-9:
+        valor = 0.0  # sobra de arredondamento: a média de -5 e 5 pode dar 1e-17
+    # O "z" evita o "-0".
+    texto = f"{valor:z,.{casas_para_o_tamanho(valor)}f}".rstrip("0").rstrip(".")
     # O formato do Python usa "1,234.5": troca as duas marcas de lugar.
     return texto.translate(str.maketrans(",.", ".,"))
 
@@ -53,8 +68,12 @@ def formatar_resumo(resumo: pd.DataFrame) -> pd.DataFrame:
     pronto["% vazios"] = [
         f"{valor:.1f}".replace(".", ",") for valor in resumo["% vazios"]
     ]
+    maiores = resumo[["Mínimo", "Máximo"]].astype(float).abs().max(axis=1)
     for coluna in ("Mínimo", "Média", "Máximo"):
-        pronto[coluna] = [_escrever_numero(valor) for valor in resumo[coluna]]
+        pronto[coluna] = [
+            _escrever_numero(valor, maior)
+            for valor, maior in zip(resumo[coluna], maiores, strict=True)
+        ]
     return pronto
 
 

@@ -1,12 +1,12 @@
 """Como os números aparecem na tela: vírgula decimal e "—" quando falta valor."""
 
-import math
 import re
 from decimal import Decimal
 
 import pandas as pd
 import streamlit as st
 
+from laboratorio_ml.motor.exploracao import casas_para_o_tamanho
 from laboratorio_ml.motor.guardados import eh_numero_finito
 from laboratorio_ml.motor.reguas import escrever_resposta
 
@@ -38,10 +38,7 @@ def casas_da_nota(nome: str, nota_do_chute: float | None) -> int:
     """
     if nome not in NOTAS_DO_TAMANHO_DO_ALVO or not eh_numero_finito(nota_do_chute):
         return CASAS_DAS_NOTAS
-    if not 0 < nota_do_chute < 0.1:
-        return CASAS_DAS_NOTAS
-    tres_algarismos = 2 - math.floor(math.log10(nota_do_chute))
-    return min(tres_algarismos, MAXIMO_DE_CASAS)
+    return casas_para_o_tamanho(nota_do_chute)
 
 
 def formatar_numero(valor: float, casas: int = CASAS_DAS_NOTAS) -> str:

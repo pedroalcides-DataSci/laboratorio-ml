@@ -253,6 +253,24 @@ def ler_csv(
     return tabela
 
 
+def _contar_linhas_engolidas(como_texto: pd.DataFrame, separador: str) -> int:
+    """Quantas linhas do arquivo foram parar dentro de uma célula só.
+
+    Acontece com aspas que abrem e não fecham: o leitor junta tudo até a próxima aspa.
+    A célula fica com quebras de linha e, para cada uma, os separadores de uma linha
+    inteira. Um texto comum de várias linhas não costuma ter tantos.
+    """
+    por_linha = como_texto.shape[1] - 1
+    engolidas = 0
+    for coluna in como_texto.columns:
+        celulas = como_texto[coluna]
+        celulas = celulas[celulas.str.contains("\n", regex=False)]
+        quebras = celulas.str.count("\n")
+        separadores = celulas.str.count(re.escape(separador))
+        engolidas += int(quebras[separadores >= quebras * por_linha].sum())
+    return engolidas
+
+
 def listar_mudancas_da_leitura(
     conteudo: bytes,
     separador: str,
@@ -265,6 +283,14 @@ def listar_mudancas_da_leitura(
     como_texto, mudancas = _ler_tabela(
         texto, separador, dtype=str, keep_default_na=False
     )
+
+    engolidas = _contar_linhas_engolidas(como_texto, separador)
+    if engolidas:
+        mudancas.append(
+            f"Cuidado: {engolidas} linha(s) do arquivo parecem ter ido parar dentro de "
+            "uma célula só, e não contam como linhas da tabela. Isso acontece quando "
+            'uma aspa (") abre e não fecha: procure por ela no arquivo.'
+        )
 
     vazios = como_texto.isin(TEXTOS_QUE_VIRAM_VAZIO).sum()
     vazios = vazios[vazios > 0]

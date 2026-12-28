@@ -107,3 +107,24 @@ def test_aviso_de_classes_desiguais_so_quando_ha_desigualdade(valores, desbalanc
 def test_uma_classe_so_nao_e_desbalanceada():
     contagem = exploracao.contar_classes(pd.Series(["a"] * 5))
     assert exploracao.medir_desbalanceamento(contagem) == 1.0
+
+
+def test_resumo_para_a_tela_mostra_numeros_pequenos_e_nunca_menos_zero():
+    tabela = pd.DataFrame(
+        {
+            "residuo": [0.0000628, -0.0000312, 0.00001],
+            "simetrica": [-0.1, 0.3, -0.2],  # a média é só sobra de arredondamento
+            "misturada": [0.0004, 2.0, 5.0],
+        }
+    )
+    pronto = exploracao.formatar_resumo(exploracao.resumir_colunas(tabela))
+    pronto = pronto.set_index("Coluna")[["Mínimo", "Média", "Máximo"]]
+    assert pronto.loc["residuo"].tolist() == ["-0,0000312", "0,0000139", "0,0000628"]
+    assert pronto.loc["simetrica", "Média"] == "0"
+    assert pronto.loc["misturada", "Mínimo"] == "0,0004"
+
+
+def test_infinito_na_coluna_nao_zera_os_outros_numeros_do_resumo():
+    tabela = pd.DataFrame({"a": [5.0, 7.0, np.inf]})
+    pronto = exploracao.formatar_resumo(exploracao.resumir_colunas(tabela))
+    assert pronto.loc[0, "Mínimo"] == "5"

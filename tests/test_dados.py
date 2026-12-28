@@ -355,3 +355,25 @@ def test_colunas_de_texto_ficam_como_estao_no_arquivo():
     assert tabela["valor"].tolist() == [1500, 2000]
     como_texto = dados.ler_csv(conteudo, ";", ",", colunas_de_texto=("valor",))
     assert como_texto["valor"].tolist() == ["1.500", "2.000"]
+
+
+def _linhas_numeradas(quantas: int) -> list[str]:
+    return [f"{i};{i * 2};t{i % 3};{'s' if i % 2 else 'n'}" for i in range(quantas)]
+
+
+@pytest.mark.parametrize(("segunda", "engolidas"), [(60, 50), (11, 1)])
+def test_aspas_abertas_que_engolem_linhas_geram_aviso(segunda, engolidas):
+    linhas = _linhas_numeradas(80)
+    for posicao in (10, segunda):
+        linhas[posicao] = f'{posicao};0;"abc;s'
+    conteudo = "\n".join(["a;b;c;d", *linhas]).encode()
+    assert len(dados.ler_csv(conteudo, ";", ",")) == 80 - engolidas
+    (aviso,) = dados.listar_mudancas_da_leitura(conteudo, ";", ",")
+    assert f"{engolidas} linha(s)" in aviso and "aspa" in aviso
+
+
+def test_texto_de_varias_linhas_entre_aspas_nao_gera_aviso():
+    linhas = _linhas_numeradas(20)
+    linhas[3] = '3;6;"bom dia\ntudo; certo\nate logo";s'
+    conteudo = "\n".join(["a;b;c;d", *linhas]).encode()
+    assert dados.listar_mudancas_da_leitura(conteudo, ";", ",") == []
