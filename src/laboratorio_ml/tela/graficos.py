@@ -9,7 +9,8 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from laboratorio_ml.tela.formato import formatar_numero
+from laboratorio_ml.motor.exploracao import casas_para_o_tamanho
+from laboratorio_ml.tela.formato import casas_da_nota, formatar_numero
 
 MAXIMO_COLUNAS_NO_GRAFICO = 15
 # Com mais classes que isto, a matriz de confusão encolhe as linhas e os números.
@@ -399,6 +400,12 @@ def calcular_limites_previsoes(previsoes: pd.DataFrame) -> list[float]:
     return [float(valores.min().min()), float(valores.max().max())]
 
 
+def _formato_da_nota(nome: str, chutes: list[float]) -> str:
+    """Formato com as casas da nota nas tabelas: num alvo minúsculo, 3 dariam 0,000."""
+    casas = max((casas_da_nota(nome, chute) for chute in chutes), default=3)
+    return f",.{casas}f"
+
+
 @_no_formato_brasileiro
 def criar_grafico_previsoes(
     previsoes: pd.DataFrame, nome_alvo: str | None = None
@@ -412,6 +419,7 @@ def criar_grafico_previsoes(
     limites = calcular_limites_previsoes(previsoes)
     previsoes = previsoes.assign(Erro=(previsoes["Real"] - previsoes["Previsto"]).abs())
     escala = alt.Scale(domain=limites, nice=True, zero=False)
+    formato_dos_numeros = f",.{casas_para_o_tamanho(max(map(abs, limites)))}f"
     # As duas camadas precisam do mesmo título, senão o eixo junta os dois.
     sufixo = f" ({nome_alvo})" if nome_alvo else ""
     titulo_x, titulo_y = f"Real{sufixo}", f"Previsto{sufixo}"
@@ -438,9 +446,9 @@ def criar_grafico_previsoes(
                 legend=alt.Legend(title="Tamanho do erro", orient="bottom"),
             ),
             tooltip=[
-                alt.Tooltip("Real:Q", format=".2f"),
-                alt.Tooltip("Previsto:Q", format=".2f"),
-                alt.Tooltip("Erro:Q", format=".2f"),
+                alt.Tooltip("Real:Q", format=formato_dos_numeros),
+                alt.Tooltip("Previsto:Q", format=formato_dos_numeros),
+                alt.Tooltip("Erro:Q", format=formato_dos_numeros),
             ],
         )
     )
@@ -457,6 +465,7 @@ def criar_grafico_comparacao(
     ao passar o mouse).
     """
     cores = _escolher_cores()
+    formato_da_nota = _formato_da_nota(nome_nota, comparacao["Chute"].tolist())
     y = alt.Y(
         "Experimento:N",
         sort=None,
@@ -470,9 +479,9 @@ def criar_grafico_comparacao(
         x=x,
         tooltip=[
             "Experimento:N",
-            alt.Tooltip("Nota:Q", format=".3f"),
-            alt.Tooltip("Desvio:Q", format=".3f"),
-            alt.Tooltip("Chute:Q", format=".3f"),
+            alt.Tooltip("Nota:Q", format=formato_da_nota),
+            alt.Tooltip("Desvio:Q", format=formato_da_nota),
+            alt.Tooltip("Chute:Q", format=formato_da_nota),
         ],
     )
     # Cada marca por cima da barra ganha um contorno claro por baixo, para não sumir.
@@ -503,14 +512,14 @@ def criar_grafico_comparacao(
         .encode(x=eixo_chute, color=legenda_do_chute)
     )
     camadas = [barras, contorno_da_variacao, variacao, contorno_do_chute, chute]
-    valores = _valores_dentro_das_barras(comparacao, y, nome_nota)
+    valores = _valores_dentro_das_barras(comparacao, y, nome_nota, formato_da_nota)
     if valores is not None:
         camadas.append(valores)
     return alt.layer(*camadas).properties(height=alt.Step(36))
 
 
 def _valores_dentro_das_barras(
-    comparacao: pd.DataFrame, y: alt.Y, nome_nota: str
+    comparacao: pd.DataFrame, y: alt.Y, nome_nota: str, formato_da_nota: str
 ) -> alt.Chart | None:
     """Camada com a nota escrita no começo de cada barra larga o bastante."""
     cores = _escolher_cores()
@@ -534,7 +543,7 @@ def _valores_dentro_das_barras(
         .encode(
             x=alt.X("Zero:Q", title=nome_nota),
             y=y,
-            text=alt.Text("Nota:Q", format=".3f"),
+            text=alt.Text("Nota:Q", format=formato_da_nota),
         )
     )
 
@@ -592,10 +601,11 @@ def criar_grafico_busca(
         scale=escala_x,
     )
     y = alt.Y("Nota:Q", title=nome_nota, scale=alt.Scale(zero=False, nice=True))
+    dica_da_nota = alt.Tooltip("Nota:Q", format=_formato_da_nota(nome_nota, [chute]))
     pontos = (
         alt.Chart(tentativas)
         .mark_circle(size=80, opacity=0.7, color=cores["forte"])
-        .encode(x=x, y=y, tooltip=["Valor", alt.Tooltip("Nota:Q", format=".3f")])
+        .encode(x=x, y=y, tooltip=["Valor", dica_da_nota])
     )
     linha = (
         alt.Chart(melhores)

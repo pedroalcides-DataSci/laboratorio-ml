@@ -28,7 +28,12 @@ from sklearn.metrics import (
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 
-from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
+from laboratorio_ml.motor.dados import (
+    CLASSIFICACAO,
+    REGRESSAO,
+    ErroLaboratorio,
+    tirar_casas_de_inteiros,
+)
 from laboratorio_ml.motor.modelos import (
     ARVORE_DECISAO,
     RANDOM_FOREST,
@@ -255,6 +260,7 @@ def _preparar_alvo(valores: pd.Series, tipo_problema: str):
         # O XGBoost só aceita classes numeradas a partir do zero.
         if not eh_numerica(valores):
             valores = valores.astype(str)
+        valores = tirar_casas_de_inteiros(valores)
         codigos, classes = pd.factorize(valores, sort=True)
         return codigos, [str(classe) for classe in classes]
     if not eh_numerica(valores):

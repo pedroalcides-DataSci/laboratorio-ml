@@ -5,6 +5,7 @@ import math
 import pandas as pd
 from pandas.api.types import is_bool_dtype
 
+from laboratorio_ml.motor.dados import tirar_casas_de_inteiros
 from laboratorio_ml.motor.preparacao import eh_numerica
 
 MAXIMO_COLUNAS_CORRELACAO = 25
@@ -108,7 +109,7 @@ def calcular_correlacao(tabela: pd.DataFrame) -> pd.DataFrame:
 
 def contar_classes(valores: pd.Series) -> pd.DataFrame:
     """Quantos exemplos há de cada classe, da mais comum para a mais rara."""
-    contagem = valores.dropna().astype(str).value_counts()
+    contagem = tirar_casas_de_inteiros(valores.dropna()).astype(str).value_counts()
     return pd.DataFrame(
         {
             "Classe": contagem.index,

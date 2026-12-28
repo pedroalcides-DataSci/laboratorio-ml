@@ -1152,3 +1152,16 @@ def test_aviso_nao_escreve_menos_zero():
     avisos = treino.avisos_do_resultado(modelos.LINEAR, REGRESSAO, notas, notas, notas)
     assert "(0,00)" in avisos[0]
     assert "-0,00" not in avisos[0]
+
+
+def test_classes_inteiras_com_vazios_no_alvo_nao_ganham_casas():
+    x = np.arange(60)
+    alvo = pd.Series(x % 2, dtype=float)
+    alvo[7] = np.nan
+    tabela = pd.DataFrame({"x": x, "alvo": alvo})
+    resultado = treinar(tabela, CLASSIFICACAO, modelos.ARVORE_DECISAO)
+    assert resultado["classes"] == ["0", "1"]
+    assert resultado["linhas_removidas"] == 1
+    enorme = tabela.assign(alvo=(x % 2) * 1e300)
+    classes = treinar(enorme, CLASSIFICACAO, modelos.ARVORE_DECISAO)["classes"]
+    assert classes == ["0.0", "1e+300"]

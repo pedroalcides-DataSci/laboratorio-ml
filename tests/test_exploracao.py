@@ -85,6 +85,10 @@ def test_contagem_de_classes_ignora_vazios_e_ordena_da_mais_comum():
 def test_classes_numericas_viram_texto_para_o_grafico():
     contagem = exploracao.contar_classes(pd.Series([1, 1, 2]))
     assert contagem["Classe"].tolist() == ["1", "2"]
+    com_vazio = exploracao.contar_classes(pd.Series([1, 1, 2, None]))
+    assert com_vazio["Classe"].tolist() == ["1", "2"]  # e não "1.0" e "2.0"
+    quebrados = exploracao.contar_classes(pd.Series([1.5, 1.5, 2, None]))
+    assert quebrados["Classe"].tolist() == ["1.5", "2.0"]
 
 
 @pytest.mark.parametrize(

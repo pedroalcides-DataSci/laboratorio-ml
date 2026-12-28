@@ -1,4 +1,5 @@
 import colorsys
+import json
 import re
 import tomllib
 from pathlib import Path
@@ -571,7 +572,7 @@ def test_comparacao_escreve_a_nota_dentro_das_barras_largas_e_pula_as_curtas():
     textos = [c for c in _camadas_da_comparacao() if c["mark"]["type"] == "text"]
     (texto,) = textos
     assert texto["encoding"]["text"]["field"] == "Nota"
-    assert texto["encoding"]["text"]["format"] == ".3f"
+    assert texto["encoding"]["text"]["format"] == ",.3f"
     dados = graficos.criar_grafico_comparacao(
         _comparacao_com_tres_experimentos(), "Acurácia"
     ).to_dict()["datasets"]
@@ -964,3 +965,25 @@ def test_balanco_das_classes_nao_mostra_pedacos_de_exemplo():
     # Com poucas linhas, o eixo mostrava 0,2, 0,4... exemplo.
     grafico = _montar_graficos_de_categorias()["classes"].to_dict()
     assert grafico["encoding"]["x"]["axis"]["tickMinStep"] == 1
+
+
+def test_nota_muito_pequena_nao_aparece_como_zero_nos_graficos():
+    comparacao = pd.DataFrame(
+        {
+            "Experimento": ["A", "B"],
+            "Nota": [0.0000021, 0.0000032],
+            "Desvio": [None, None],
+            "Inicio": [None, None],
+            "Fim": [None, None],
+            "Chute": [0.0000051, None],
+        }
+    )
+    escrito = json.dumps(graficos.criar_grafico_comparacao(comparacao, "MAE").to_dict())
+    assert ".3f" not in escrito
+    assert ",.8f" in escrito
+    previsoes = pd.DataFrame({"Real": [0.00002, 0.00001], "Previsto": [0.00001] * 2})
+    escrito = json.dumps(graficos.criar_grafico_previsoes(previsoes).to_dict())
+    assert ",.7f" in escrito
+    tentativas = pd.DataFrame({"Valor": [1, 2], "Nota": [0.0000021, 0.0000032]})
+    busca = graficos.criar_grafico_busca(tentativas, "x", "MAE", 0.0000051, False)
+    assert ",.8f" in json.dumps(busca.to_dict())

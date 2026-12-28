@@ -11,6 +11,7 @@ import pandas as pd
 from pandas.api.types import (
     infer_dtype,
     is_bool_dtype,
+    is_float_dtype,
     is_numeric_dtype,
     is_object_dtype,
 )
@@ -70,6 +71,7 @@ MARCAS_DE_UTF16 = (b"\xff\xfe", b"\xfe\xff")
 # O começo dos arquivos do Excel (.xlsx, que é um .zip, e .xls).
 MARCAS_DE_PLANILHA = (b"PK\x03\x04", b"\xd0\xcf\x11\xe0")
 MARCA_DE_PDF = b"%PDF"
+MAIOR_INTEIRO_EXATO = 2**53  # acima disto, um número com casas perde algarismos
 MAIOR_EXEMPLO_DE_TEXTO = 30  # letras mostradas de um valor do arquivo
 # O limite do Python (131 mil letras por célula) recusaria textos que o pandas lê.
 csv.field_size_limit(2**31 - 1)
@@ -440,6 +442,16 @@ def listar_mudancas_da_leitura(
                 f"{', '.join(convertidas)}."
             )
     return mudancas
+
+
+def tirar_casas_de_inteiros(valores: pd.Series) -> pd.Series:
+    """Classes 0 e 1 que o pandas guarda como 0.0 e 1.0 (há vazios) voltam a ser 0 e 1."""
+    if not is_float_dtype(valores):
+        return valores
+    numeros = valores.dropna()
+    if (numeros % 1 != 0).any() or (numeros.abs() > MAIOR_INTEIRO_EXATO).any():
+        return valores
+    return valores.astype("Int64")
 
 
 def sugerir_tipo_problema(valores_alvo: pd.Series) -> str:
