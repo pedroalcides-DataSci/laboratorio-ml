@@ -16,7 +16,7 @@ Cada linha é um experimento: número, favorito, nome, data, dados, impressão, 
 
 É um código de 8 letras calculado a partir dos nomes das colunas e dos valores. O mesmo arquivo dá sempre o mesmo código, mesmo com separadores diferentes.
 
-Se o mesmo nome de dados aparece com códigos diferentes, o app avisa "dados alterados". Significa que o arquivo mudou entre um experimento e outro. **Não compare** as notas deles.
+Se o mesmo nome de dados aparece com códigos diferentes, o app avisa que eles "aparecem com conteúdos diferentes (coluna Impressão)". Significa que o arquivo mudou entre um experimento e outro. **Não compare** as notas deles.
 
 ### Comparar experimentos
 
@@ -27,7 +27,7 @@ O app avisa se os dados, o alvo ou a impressão digital forem diferentes. Compar
 
 ### Detalhes de um experimento
 
-Escolha o **Número do experimento** para ver a configuração completa, as colunas usadas e as notas.
+Escolha o **Número do experimento** para ver a configuração completa, as colunas usadas e as notas das réguas e da validação cruzada (se você a marcou). As notas do próprio modelo ficam na tabela do começo da página.
 
 - **O que mais é guardado:** a resposta do chute, as notas das réguas, o tempo de treino e as **versões** do app e das bibliotecas. Experimentos feitos antes disso mostram **não guardado**.
 - **Gráficos guardados:** a matriz de confusão e a importância das colunas aparecem sem treinar de novo. A matriz só é guardada com até 30 classes, e as tentativas de uma busca não guardam a importância (a busca ficaria lenta).
