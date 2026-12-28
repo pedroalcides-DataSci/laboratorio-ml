@@ -55,7 +55,7 @@ def test_salvar_e_carregar_devolve_um_modelo_que_preve_igual():
     assert modelos_salvos.existe_modelo(1)
     assert modelos_salvos.numeros_salvos() == {1}
     carregado = modelos_salvos.carregar_modelo(1)
-    assert carregado["versao_diferente"] is False
+    assert carregado["versoes_diferentes"] == []
     novas = tabela.drop(columns="alvo").head(20)
     esperado = modelos_salvos.prever(pacote, novas)
     assert modelos_salvos.prever(carregado, novas).equals(esperado)
@@ -164,9 +164,10 @@ def test_tamanho_em_mb_vem_do_arquivo_e_e_zero_sem_arquivo():
 
 def test_versao_diferente_do_scikit_learn_e_avisada():
     _, pacote = treinar_e_salvar(IRIS, CLASSIFICACAO)
-    pacote["versao_sklearn"] = "0.0.1"
+    pacote["versoes"] = pacote["versoes"] | {"scikit-learn": "0.0.1"}
     modelos_salvos.salvar_modelo(1, pacote)
-    assert modelos_salvos.carregar_modelo(1)["versao_diferente"] is True
+    (diferente,) = modelos_salvos.carregar_modelo(1)["versoes_diferentes"]
+    assert diferente.startswith("scikit-learn 0.0.1")
 
 
 def test_pasta_de_modelos_fica_ao_lado_do_historico(tmp_path):
@@ -311,14 +312,6 @@ def test_coluna_que_ja_se_chama_aviso_nao_e_sobrescrita():
     assert previsoes["aviso_modelo"].iloc[0] == 'bairro: categoria nova "Lapa"'
 
 
-def test_modelo_salvo_antes_do_perfil_continua_prevendo_sem_avisos():
-    pacote = treinar_com_texto_e_numero()
-    del pacote["perfil"]
-    novas = pd.DataFrame({"bairro": ["Lapa"], "area": [20000.0]})
-    previsoes = modelos_salvos.prever(pacote, novas)
-    assert "coluna_aviso" not in previsoes.attrs
-
-
 def test_texto_onde_deveria_ter_numero_diz_a_coluna_e_um_exemplo():
     pacote = treinar_com_texto_e_numero()
     novas = pd.DataFrame({"bairro": ["Vila"], "area": ["cem"]})
@@ -337,16 +330,6 @@ def test_codigos_numericos_onde_o_treino_tinha_texto_nao_quebram_e_avisam():
     )
 
 
-def test_modelo_com_nome_de_coluna_com_espaco_ainda_preve_o_csv_ja_limpo():
-    pacote = treinar_com_texto_e_numero()
-    pacote["colunas"] = ["bairro ", "area"]  # como um modelo salvo antes da limpeza
-    pacote["tipos"] = {"bairro ": "texto", "area": "numero"}
-    del pacote["perfil"]
-    novas = pd.DataFrame({"bairro": ["Vila"], "area": [100.0]})
-    colunas = modelos_salvos._conferir_colunas(pacote, novas).columns.tolist()
-    assert colunas == ["bairro ", "area"]
-
-
 def test_salvar_grava_as_versoes_e_a_impressao_do_arquivo():
     _, pacote = treinar_e_salvar(IRIS, CLASSIFICACAO)
     assert set(pacote["versoes"]) == {
@@ -359,7 +342,6 @@ def test_salvar_grava_as_versoes_e_a_impressao_do_arquivo():
     impressao = modelos_salvos._caminho_da_impressao(1).read_text(encoding="ascii")
     assert len(impressao) == 64
     carregado = modelos_salvos.carregar_modelo(1)
-    assert carregado["sem_impressao"] is False
     assert carregado["versoes_diferentes"] == []
 
 
@@ -394,10 +376,21 @@ def test_modelo_trocado_por_outro_e_recusado_antes_de_ser_aberto(tmp_path):
     assert marcador.exists()
 
 
-def test_modelo_antigo_sem_impressao_abre_e_e_marcado():
+def test_modelo_sem_impressao_e_recusado_sem_abrir_o_arquivo(monkeypatch):
     treinar_e_salvar(IRIS, CLASSIFICACAO)
     modelos_salvos._caminho_da_impressao(1).unlink()
-    assert modelos_salvos.carregar_modelo(1)["sem_impressao"] is True
+    # Abrir executa código: sem a impressão para conferir, nem pode tentar.
+    monkeypatch.setattr(pickle, "load", lambda _: pytest.fail("abriu o arquivo"))
+    with pytest.raises(ErroLaboratorio, match="versão antiga do app"):
+        modelos_salvos.carregar_modelo(1)
+
+
+def test_modelo_de_antes_da_082_sem_a_data_do_experimento_e_recusado():
+    _, pacote = treinar_e_salvar(IRIS, CLASSIFICACAO)
+    del pacote["data_hora"]
+    modelos_salvos.salvar_modelo(1, pacote)
+    with pytest.raises(ErroLaboratorio, match="versão antiga do app"):
+        modelos_salvos.carregar_modelo(1)
 
 
 def test_modelo_so_serve_ao_experimento_de_onde_veio():
@@ -425,7 +418,8 @@ def test_versoes_avisam_so_de_mudanca_grande_fora_do_scikit_learn():
         "numpy": atuais["numpy"].rsplit(".", 1)[0] + ".99",  # só a última parte
         "xgboost": "0.1.0",
     }
-    diferentes = modelos_salvos._versoes_diferentes(pacote)
+    modelos_salvos.salvar_modelo(1, pacote)
+    diferentes = modelos_salvos.carregar_modelo(1)["versoes_diferentes"]
     assert [d.split()[0] for d in diferentes] == ["xgboost"]
 
 
@@ -435,7 +429,7 @@ def test_previsao_guarda_o_nome_da_coluna_de_probabilidade():
     assert previsoes.attrs["coluna_probabilidade"] == "probabilidade"
 
 
-def test_colunas_de_texto_deixa_de_fora_verdadeiro_falso_e_modelo_antigo():
+def test_colunas_de_texto_deixa_de_fora_verdadeiro_e_falso():
     pacote = {
         "tipos": {"codigo": "texto", "ativo": "texto", "area": "numero"},
         "perfil": {
@@ -445,33 +439,3 @@ def test_colunas_de_texto_deixa_de_fora_verdadeiro_falso_e_modelo_antigo():
         },
     }
     assert modelos_salvos.colunas_de_texto(pacote) == ("codigo",)
-    del pacote["perfil"]
-    assert modelos_salvos.colunas_de_texto(pacote) == ()
-
-
-def test_modelo_antigo_com_coluna_sem_nome_e_vazia_ainda_preve():
-    x = np.arange(40, dtype=float)
-    tabela = pd.DataFrame({"a": x, "Unnamed: 1": np.nan, "alvo": x * 2})
-    parametros = modelos.parametros_padrao(modelos.ARVORE_DECISAO)
-    escolhas = (REGRESSAO, modelos.ARVORE_DECISAO, parametros, 0.2, 1)
-    for vazia, preve in ((tabela["Unnamed: 1"], True), (x, False)):
-        tabela["Unnamed: 1"] = vazia
-        colunas = ["a", "Unnamed: 1"]
-        resultado = treino.treinar_modelo(tabela, "alvo", colunas, *escolhas)
-        pacote = modelos_salvos.criar_pacote(
-            resultado,
-            {
-                "alvo": "alvo",
-                "colunas": colunas,
-                "tipo_problema": REGRESSAO,
-                "modelo": modelos.ARVORE_DECISAO,
-            },
-            tabela,
-            "teste.csv",
-            HOJE,
-        )
-        if preve:
-            assert len(modelos_salvos.prever(pacote, tabela[["a"]])) == 40
-        else:  # tinha valores no treino: a falta dela continua sendo um erro
-            with pytest.raises(ErroLaboratorio, match="Unnamed: 1"):
-                modelos_salvos.prever(pacote, tabela[["a"]])

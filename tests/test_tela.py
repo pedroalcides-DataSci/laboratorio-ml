@@ -1348,16 +1348,6 @@ def test_celula_vazia_nao_muda_a_previsao_das_outras_linhas(tela_csv):
         assert vazio["quartos"] in ("01", "03") and vazio["aviso"] == ""
 
 
-def test_modelo_salvo_sem_perfil_avisa_que_nao_confere_dados_estranhos(tela):
-    numero = salvar_um_modelo(tela)
-    pacote = modelos_salvos.carregar_modelo(numero)
-    del pacote["perfil"], pacote["versao_diferente"]
-    modelos_salvos.salvar_modelo(numero, pacote)
-    pagina = abrir_pagina_prever()
-    assert not pagina.exception
-    assert any("antes dos avisos de dados estranhos" in c.value for c in pagina.caption)
-
-
 def test_prever_recusa_modelo_que_ficou_no_numero_de_outro_experimento(tela):
     """Backup juntado muda os números; a pasta de modelos copiada continua com os velhos."""
     tela.button(key="treinar").click().run()  # Nº 1, apagado: o backup só tem o Nº 2
@@ -1393,12 +1383,13 @@ def test_prever_recusa_um_modelo_alterado_e_ainda_deixa_apagar(tela):
     assert "apagar_modelo" in [b.key for b in pagina.button]
 
 
-def test_prever_avisa_quando_o_modelo_nao_tem_como_ser_conferido(tela):
+def test_prever_recusa_modelo_de_versao_antiga_e_ainda_deixa_apagar(tela):
     numero = salvar_um_modelo(tela)
     modelos_salvos._caminho_da_impressao(numero).unlink()
     pagina = abrir_pagina_prever()
     assert not pagina.exception
-    assert any("antes da conferência do arquivo" in c.value for c in pagina.caption)
+    assert any("versão antiga do app" in e.value for e in pagina.error)
+    assert "apagar_modelo" in [b.key for b in pagina.button]
 
 
 def test_modelo_estragado_ainda_pode_ser_apagado_pela_pagina_prever(tela):

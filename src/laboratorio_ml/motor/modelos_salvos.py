@@ -7,18 +7,16 @@ ao ser aberto, por isso o app nunca aceita um arquivo de modelo enviado por algu
 import hashlib
 import os
 import pickle
-import re
 import warnings
 from functools import partial
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import sklearn
 
 from laboratorio_ml import config
 from laboratorio_ml.motor import versoes
-from laboratorio_ml.motor.dados import CLASSIFICACAO, COLUNA_SEM_NOME, ErroLaboratorio
+from laboratorio_ml.motor.dados import CLASSIFICACAO, ErroLaboratorio
 from laboratorio_ml.motor.preparacao import eh_numerica
 from laboratorio_ml.motor.treino import TEXTO_VAZIO, preparar_colunas
 
@@ -38,13 +36,6 @@ def _caminho(numero: int) -> Path:
 def _caminho_da_impressao(numero: int) -> Path:
     """Onde fica a "impressão digital" (SHA-256) do arquivo do modelo."""
     return _caminho(numero).with_suffix(".sha256")
-
-
-def _versoes_diferentes(pacote: dict) -> list[str]:
-    """Lista as bibliotecas que mudaram desde que o modelo foi salvo."""
-    # Modelos antigos só têm "versao_sklearn".
-    antes = pacote.get("versoes", {}) | {"scikit-learn": pacote.get("versao_sklearn")}
-    return versoes.comparar_versoes(antes, versoes.versoes_das_bibliotecas())
 
 
 def criar_pacote(
@@ -70,7 +61,6 @@ def criar_pacote(
         "modelo": escolhas["modelo"],
         "dados": nome_dados,
         "data_hora": data_hora,
-        "versao_sklearn": sklearn.__version__,
         "versoes": versoes.versoes_das_bibliotecas(),
     }
 
@@ -130,25 +120,29 @@ def apagar_modelo(numero: int) -> None:
 def carregar_modelo(numero: int) -> dict:
     """Abre o modelo salvo, só se o arquivo for o mesmo que o app gravou.
 
-    "versoes_diferentes" lista as bibliotecas que mudaram, e "sem_impressao" marca
-    modelos antigos, sem impressão digital para conferir.
+    "versoes_diferentes" lista as bibliotecas que mudaram desde que ele foi salvo.
     """
     caminho = _caminho(numero)
     if not caminho.exists():
         raise ErroLaboratorio(f"O experimento Nº {numero} não tem modelo salvo.")
     impressao = _caminho_da_impressao(numero)
+    de_versao_antiga = ErroLaboratorio(
+        f"O modelo salvo do experimento Nº {numero} é de uma versão antiga do app, que "
+        "esta não abre mais. Apague este modelo, treine e salve de novo."
+    )
+    if not impressao.exists():
+        raise de_versao_antiga
     try:
         with caminho.open("rb") as arquivo:
             # Confere antes de abrir: abrir um arquivo de modelo executa código.
-            if impressao.exists():
-                lida = hashlib.file_digest(arquivo, "sha256").hexdigest()
-                if lida != impressao.read_text(encoding="ascii").strip():
-                    raise ErroLaboratorio(
-                        f"Não consegui abrir o modelo salvo do experimento Nº {numero}: "
-                        "o arquivo foi alterado fora do app, ou está estragado. Apague "
-                        "este modelo, treine e salve de novo."
-                    )
-                arquivo.seek(0)
+            lida = hashlib.file_digest(arquivo, "sha256").hexdigest()
+            if lida != impressao.read_text(encoding="ascii").strip():
+                raise ErroLaboratorio(
+                    f"Não consegui abrir o modelo salvo do experimento Nº {numero}: "
+                    "o arquivo foi alterado fora do app, ou está estragado. Apague "
+                    "este modelo, treine e salve de novo."
+                )
+            arquivo.seek(0)
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")  # o aviso de versão é tratado abaixo
                 pacote = pickle.load(arquivo)
@@ -159,9 +153,11 @@ def carregar_modelo(numero: int) -> dict:
             f"Não consegui abrir o modelo salvo do experimento Nº {numero}. Treine "
             "e salve de novo."
         ) from erro
-    pacote["sem_impressao"] = not impressao.exists()
-    pacote["versoes_diferentes"] = _versoes_diferentes(pacote)
-    pacote["versao_diferente"] = bool(pacote["versoes_diferentes"])
+    if "data_hora" not in pacote:
+        raise de_versao_antiga
+    pacote["versoes_diferentes"] = versoes.comparar_versoes(
+        pacote["versoes"], versoes.versoes_das_bibliotecas()
+    )
     return pacote
 
 
@@ -171,7 +167,7 @@ def conferir_dono(pacote: dict, experimento: dict) -> None:
     O arquivo só leva o número, e os números mudam quando um backup é juntado: um modelo
     copiado de outro computador poderia aparecer no experimento errado.
     """
-    if pacote.get("data_hora", experimento["data_hora"]) != experimento["data_hora"]:
+    if pacote["data_hora"] != experimento["data_hora"]:
         raise ErroLaboratorio(
             f"O modelo guardado com o Nº {experimento['id']} é de outro experimento "
             f"({pacote['modelo']}, treinado em {pacote['data_hora'][:16]}). Isso "
@@ -186,37 +182,19 @@ def colunas_de_texto(pacote: dict) -> tuple[str, ...]:
 
     Sem isto, o código "1" pode ser lido como 1.0 (basta uma célula vazia na coluna) e
     parecer uma categoria nova. Ficam de fora as colunas de verdadeiro/falso, que o
-    pandas reconhece sozinho, e os modelos antigos, que não guardaram as categorias.
+    pandas reconhece sozinho.
     """
     verdadeiro_ou_falso = {"True", "False", TEXTO_VAZIO}
-    perfil = pacote.get("perfil", {})
     return tuple(
         coluna
         for coluna, tipo in pacote["tipos"].items()
         if tipo == "texto"
-        and not set(perfil.get(coluna, {}).get("categorias", [])) <= verdadeiro_ou_falso
+        and not set(pacote["perfil"][coluna]["categorias"]) <= verdadeiro_ou_falso
     )
 
 
 def _conferir_colunas(pacote: dict, tabela: pd.DataFrame) -> pd.DataFrame:
     """Confere se o arquivo novo tem as colunas do modelo, com o mesmo tipo."""
-    # Modelos antigos podem ter nomes com espaço nas pontas, que a leitura agora tira.
-    tabela = tabela.rename(
-        columns={
-            nome.strip(): nome
-            for nome in pacote["colunas"]
-            if nome not in tabela.columns and nome.strip() in tabela.columns
-        }
-    )
-    # A leitura agora tira as colunas sem nome e vazias, que modelos antigos podem ter.
-    vazias_no_treino = {
-        coluna: np.nan
-        for coluna in pacote["colunas"]
-        if re.fullmatch(COLUNA_SEM_NOME, coluna)
-        and pacote.get("perfil", {}).get(coluna) == {}
-        and coluna not in tabela.columns
-    }
-    tabela = tabela.assign(**vazias_no_treino)
     faltando = [c for c in pacote["colunas"] if c not in tabela.columns]
     if faltando:
         raise ErroLaboratorio(
@@ -345,8 +323,6 @@ def _acrescentar_aviso(
     resultado: pd.DataFrame, pacote: dict, entradas: pd.DataFrame
 ) -> None:
     """Põe a coluna de aviso (só se alguma linha tiver) e guarda o nome em attrs."""
-    if "perfil" not in pacote:
-        return  # modelo salvo antes desta checagem
     avisos = _achar_dados_estranhos(pacote["perfil"], entradas)
     if not (avisos != "").any():
         return

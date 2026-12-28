@@ -79,9 +79,11 @@ Depois de salvar, o app mostra o tamanho do arquivo (um Random Forest com muitos
 
 O app só abre modelos que ele mesmo salvou. Não aceita arquivos de modelo enviados, porque esses arquivos (formato `pickle`) podem executar código ao abrir. **Abra só modelos criados por você.**
 
-Junto com cada modelo, o app grava uma **impressão digital** do arquivo (um código que muda se qualquer byte mudar). Antes de abrir, ele confere: se o arquivo foi alterado ou estragou, o app não abre. Isso protege contra erros e trocas por engano, mas não contra alguém que tenha acesso à sua pasta e troque o arquivo e a impressão juntos. Modelos salvos antes dessa conferência continuam abrindo, com um aviso.
+Junto com cada modelo, o app grava uma **impressão digital** do arquivo (um código que muda se qualquer byte mudar). Antes de abrir, ele confere: se o arquivo foi alterado ou estragou, o app não abre. Isso protege contra erros e trocas por engano, mas não contra alguém que tenha acesso à sua pasta e troque o arquivo e a impressão juntos.
 
 Ele também confere se o modelo é mesmo do experimento escolhido. Se não for, avisa e não prevê.
+
+Modelos salvos por versões anteriores à **0.8.2** não abrem mais: apague, treine e salve de novo.
 
 ### Usar o modelo
 
@@ -103,8 +105,6 @@ Se o seu arquivo já tem uma coluna `previsao` (ou `aviso`), a nova se chama `pr
 ### Dados que o modelo nunca viu
 
 O modelo responde mesmo quando o dado é muito diferente do treino, e a resposta parece tão certa quanto as outras. Por isso o app guarda, junto com o modelo, as categorias e a faixa de cada coluna de números do **treino**. Na hora de prever, ele avisa na tela quantas linhas têm algo fora disso. A previsão sai mesmo assim, mas confira essas linhas antes de usar.
-
-Modelos salvos antes dessa checagem não têm essa informação: a página avisa, e é só treinar e salvar de novo.
 
 ### Apagar só o modelo salvo
 

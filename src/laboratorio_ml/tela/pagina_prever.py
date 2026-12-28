@@ -34,22 +34,11 @@ def _rotular_modelo(experimento: dict) -> str:
 
 def _mostrar_resumo(pacote: dict) -> None:
     """Diz o que o modelo prevê e quais colunas o arquivo novo precisa ter."""
-    if pacote["versao_diferente"]:
+    if pacote["versoes_diferentes"]:
         st.warning(
             "Este modelo foi salvo com outras versões de: "
             f"{', '.join(pacote['versoes_diferentes'])}. Ele pode se comportar de outro "
             "jeito: se algo parecer estranho, treine e salve de novo."
-        )
-    if pacote["sem_impressao"]:
-        st.caption(
-            "Este modelo foi salvo antes da conferência do arquivo: o app não sabe se "
-            "ele foi alterado. Se não tiver certeza, treine e salve de novo."
-        )
-    if "perfil" not in pacote:
-        st.caption(
-            "Este modelo foi salvo antes dos avisos de dados estranhos: o app não "
-            "confere se há categorias novas ou números fora da faixa. Treine e salve de "
-            "novo para ter essa checagem."
         )
     alvo, nome_dados = map(formato.proteger_markdown, (pacote["alvo"], pacote["dados"]))
     st.markdown(
