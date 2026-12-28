@@ -2,7 +2,7 @@ import pytest
 
 from laboratorio_ml import config
 from laboratorio_ml.motor import historico, modelos
-from laboratorio_ml.motor.preparacao import PADRAO_ANTIGO
+from laboratorio_ml.motor.preparacao import PADRAO_SEM_ESCALA
 from laboratorio_ml.motor.treino import DIVISAO_PADRAO
 from laboratorio_ml.tela import pagina_historico as pagina
 
@@ -21,8 +21,15 @@ BASE = {
     "notas_teste": {"Acurácia": 0.9, "F1": 0.88},
     "notas_referencia": {"Acurácia": 0.33, "F1": 0.17},
     "validacao": {},
-    "preparacao": PADRAO_ANTIGO,
+    "preparacao": PADRAO_SEM_ESCALA,
     "divisao": DIVISAO_PADRAO,
+    "versoes": {"pandas": "3.1.2"},
+    "reguas": {"chute": {"resposta": "setosa"}},
+    "segundos_treino": 0.5,
+    "matriz_confusao": {},
+    "importancia": {},
+    "grupo_busca": 0,
+    "nome": "",
 }
 VALIDACAO = {
     "avaliacoes": 5,
@@ -116,9 +123,9 @@ def test_dados_do_grafico_usam_o_teste_ou_a_validacao():
     assert validado.loc[0, "Fim"] == pytest.approx(0.95)
 
 
-def test_experimento_antigo_sem_chute_nao_quebra_o_grafico():
-    antigo = criar(1, notas_referencia={})
-    dados = pagina.montar_dados_comparacao([antigo, criar(2)], "F1", False)
+def test_experimento_sem_a_nota_do_chute_nao_quebra_o_grafico():
+    incompleto = criar(1, notas_referencia={"Acurácia": 0.33})
+    dados = pagina.montar_dados_comparacao([incompleto, criar(2)], "F1", False)
     assert dados["Chute"].isna().tolist() == [True, False]
 
 

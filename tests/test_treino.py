@@ -892,7 +892,7 @@ def test_arvore_pequena_tem_no_maximo_3_perguntas_e_a_regra_concorda_com_ela():
             tipo,
             reguas.PARAMETROS_DA_ARVORE_PEQUENA,
             0,
-            preparacao.PADRAO_ANTIGO,
+            preparacao.PADRAO_SEM_ESCALA,
         ).fit(entradas, saidas)
         regra = reguas.extrair_regra(fluxo, classes, entradas)
         previsto = fluxo.predict(entradas)
@@ -989,7 +989,7 @@ def test_pergunta_que_nao_muda_a_resposta_sai_da_regra():
         CLASSIFICACAO,
         reguas.PARAMETROS_DA_ARVORE_PEQUENA,
         0,
-        preparacao.PADRAO_ANTIGO,
+        preparacao.PADRAO_SEM_ESCALA,
     ).fit(entradas, saidas)
     perguntas_da_arvore = int((fluxo.named_steps["modelo"].tree_.feature >= 0).sum())
     assert (
@@ -1122,7 +1122,7 @@ def treinar_sem_escala(tabela, modelo):
     """Sem escala, porque "Padronizar" encolhe o número gigante, e ele passa a caber."""
     colunas = [c for c in tabela.columns if c != "alvo"]
     parametros = modelos.parametros_padrao(modelo) | {"numero_arvores": 20}
-    escolhas = (REGRESSAO, modelo, parametros, 0.2, 42, preparacao.PADRAO_ANTIGO)
+    escolhas = (REGRESSAO, modelo, parametros, 0.2, 42, preparacao.PADRAO_SEM_ESCALA)
     return treinar_modelo(tabela, "alvo", colunas, *escolhas)
 
 

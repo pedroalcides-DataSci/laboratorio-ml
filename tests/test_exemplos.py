@@ -85,11 +85,6 @@ def test_exemplos_nao_tem_coluna_chamada_alvo_e_os_nomes_sao_diferentes():
     assert len(set(ultimas)) == len(ultimas)
 
 
-def test_exemplos_aposentados_nao_estao_mais_na_lista():
-    assert not set(exemplos.APOSENTADOS) & set(exemplos.EXEMPLOS)
-    assert "Iris (espécies de flores)" in exemplos.APOSENTADOS
-
-
 def test_exemplos_de_demanda_tem_texto_e_vazios_para_treinar_a_preparacao():
     lojas = exemplos.carregar_exemplo(LOJA)
     assert lojas["dia_da_semana"].nunique() == 7
@@ -167,19 +162,6 @@ def test_ranking_de_importancia_do_imovel_acha_bairro_e_area():
         42,
     )
     assert set(resultado["importancia"].head(2).index) == {"bairro", "area_m2"}
-
-
-def test_experimento_antigo_de_exemplo_troca_o_nome_alvo_pelo_novo():
-    tabela = exemplos.carregar_exemplo(LOJA)
-    antigo = {"dados": LOJA, "alvo": "alvo", "colunas": ["promocao"]}
-    assert exemplos.traduzir_nome_antigo_do_alvo(antigo, tabela)["alvo"] == "demanda"
-    outro = {"dados": LOJA, "alvo": "promocao", "colunas": ["alvo", "chuva_mm"]}
-    assert exemplos.traduzir_nome_antigo_do_alvo(outro, tabela)["colunas"] == [
-        "demanda",
-        "chuva_mm",
-    ]
-    csv = {"dados": "casas.csv", "alvo": "alvo", "colunas": []}
-    assert exemplos.traduzir_nome_antigo_do_alvo(csv, tabela) == csv
 
 
 @pytest.mark.parametrize("nome", [CALOTE, IMOVEIS, MAQUINAS])

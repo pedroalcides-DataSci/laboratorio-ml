@@ -17,7 +17,7 @@ COMBINACOES = [
 
 def transformar(tabela, **mudancas):
     """Aplica só a preparação (sem modelo) e devolve a tabela de números."""
-    escolha = preparacao.PADRAO_ANTIGO | mudancas
+    escolha = preparacao.PADRAO_SEM_ESCALA | mudancas
     return preparacao.criar_preparacao(tabela, escolha).fit_transform(tabela)
 
 
@@ -51,18 +51,18 @@ def test_a_escala_nao_mexe_nas_colunas_de_texto():
 def test_textos_em_numeros_dao_um_numero_por_categoria_e_menos_um_para_a_nova():
     treino = pd.DataFrame({"cidade": ["A", "B", "A", "C"]})
     fluxo = preparacao.criar_preparacao(
-        treino, preparacao.PADRAO_ANTIGO | {"textos": "numeros_em_ordem"}
+        treino, preparacao.PADRAO_SEM_ESCALA | {"textos": "numeros_em_ordem"}
     )
     fluxo.fit(treino)
     assert fluxo.transform(treino).shape == (4, 1)
     assert fluxo.transform(pd.DataFrame({"cidade": ["Z"]}))[0, 0] == -1
 
 
-def test_experimento_antigo_e_o_padrao_antigo():
-    assert preparacao.PADRAO_ANTIGO["escala"] == "nenhuma"
+def test_a_preparacao_da_arvore_pequena_so_muda_a_escala():
+    assert preparacao.PADRAO_SEM_ESCALA["escala"] == "nenhuma"
     assert preparacao.PADRAO_NOVO["escala"] == "padronizar"
     assert (
-        preparacao.PADRAO_ANTIGO["numeros_vazios"]
+        preparacao.PADRAO_SEM_ESCALA["numeros_vazios"]
         == preparacao.PADRAO_NOVO["numeros_vazios"]
     )
 

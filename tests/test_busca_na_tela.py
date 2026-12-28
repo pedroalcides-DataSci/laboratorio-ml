@@ -114,11 +114,14 @@ def test_rotulos_de_busca_do_historico_ficam_em_ordem_numerica():
         "Busca Nº 10",
     ]
     assert pagina_historico.rotulo_busca({"grupo_busca": 0}) == "Treino único"
-    assert pagina_historico.rotulo_busca({}) == "Treino único"
 
 
 def experimento_com_validacao(dobras, grupo=0):
-    return {"validacao": {"dobras": dobras}, "grupo_busca": grupo}
+    return {
+        "validacao": {"dobras": dobras},
+        "grupo_busca": grupo,
+        "divisao": {"modo": "sorteio"},
+    }
 
 
 def test_aviso_quando_as_validacoes_foram_feitas_de_jeitos_diferentes():

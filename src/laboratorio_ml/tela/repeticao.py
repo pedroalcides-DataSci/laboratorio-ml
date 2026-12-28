@@ -139,7 +139,7 @@ def _preencher_sorteio_e_validacao(experimento: dict) -> list[str]:
                 "Confira o controle antes de treinar."
             )
     estado["validacao"] = com_validacao
-    modo = (experimento.get("divisao") or {}).get("modo")
+    modo = experimento["divisao"].get("modo")
     if modo in ROTULOS_DA_SEPARACAO:
         estado["divisao_modo"] = modo
     elif modo is not None:
@@ -163,7 +163,7 @@ def _preencher_preparacao(experimento: dict) -> list[str]:
         if valor in regra["valores"]:
             st.session_state[f"prep_{campo}"] = valor
             continue
-        padrao = preparacao.PADRAO_ANTIGO[campo]
+        padrao = preparacao.PADRAO_NOVO[campo]
         st.session_state[f"prep_{campo}"] = padrao
         avisos.append(
             f'"{regra["rotulo"]}": o valor guardado '
@@ -176,7 +176,7 @@ def _preencher_preparacao(experimento: dict) -> list[str]:
 def _avisar_versoes(experimento: dict) -> list[str]:
     """Avisa se o app ou as bibliotecas mudaram desde o experimento."""
     mudancas = versoes.comparar_versoes(
-        experimento.get("versoes") or {}, versoes.versoes_atuais()
+        experimento["versoes"], versoes.versoes_atuais()
     )
     if not mudancas:
         return []
@@ -226,7 +226,7 @@ def _preencher_coluna_do_tempo(
     experimento: dict, chave: str, tabela: pd.DataFrame, alvo: str
 ) -> list[str]:
     """Escolhe de novo a coluna que dava a ordem do tempo (avisa se ela sumiu)."""
-    divisao = experimento.get("divisao") or {}
+    divisao = experimento["divisao"]
     coluna = divisao.get("coluna", treino.ORDEM_DO_ARQUIVO)
     if not coluna:
         # Sem isto, uma coluna escolhida depois da tentativa continuaria valendo.
@@ -251,19 +251,8 @@ def preencher_alvo_e_colunas(
     Devolve os avisos (arquivo diferente, colunas que faltam).
     """
     avisos = []
-    nome_antigo = exemplos.NOME_ANTIGO_DO_ALVO in [
-        experimento["alvo"],
-        *experimento["colunas"],
-    ]
-    experimento = exemplos.traduzir_nome_antigo_do_alvo(experimento, tabela)
     codigo = dados.calcular_impressao_digital(tabela)
-    # Exemplo antigo: só o nome da coluna a prever mudou, os valores são os mesmos.
-    mudou_so_o_nome = nome_antigo and experimento["dados"] in exemplos.EXEMPLOS
-    if (
-        experimento["impressao_digital"]
-        and codigo != experimento["impressao_digital"]
-        and not mudou_so_o_nome
-    ):
+    if codigo != experimento["impressao_digital"]:
         avisos.append(
             f"Estes dados parecem diferentes dos originais (impressão {codigo} em vez "
             f"de {experimento['impressao_digital']}). As notas podem não bater."

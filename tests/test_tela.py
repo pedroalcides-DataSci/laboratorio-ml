@@ -578,10 +578,10 @@ def test_texto_em_colunas_de_0_e_1_nao_mostra_aviso_de_ordem(tela):
     assert not any("ordem alfabética" in w.value for w in tela.warning)
 
 
-def test_repetir_experimento_antigo_usa_a_preparacao_antiga(tela):
+def test_repetir_usa_a_preparacao_guardada(tela):
     tela.button(key="treinar").click().run()
     (original,) = historico.listar_experimentos()
-    antigo = original | {"preparacao": preparacao.PADRAO_ANTIGO}
+    antigo = original | {"preparacao": preparacao.PADRAO_SEM_ESCALA}
     nova = abrir_tela_repetindo(antigo)
     assert nova.selectbox(key="prep_escala").value == "nenhuma"
 
@@ -970,30 +970,6 @@ def test_o_exemplo_mostra_uma_descricao_curta(tela):
     assert any("sorveteria" in c.value for c in tela.caption)
 
 
-def test_repetir_experimento_de_exemplo_aposentado_explica_e_nao_troca_de_pagina():
-    from laboratorio_ml.motor.exemplos import APOSENTADOS
-
-    historico.salvar_experimento(
-        {
-            "dados": APOSENTADOS[1],
-            "linhas": 442,
-            "colunas": ["bmi"],
-            "alvo": "alvo",
-            "tipo_problema": "Regressão",
-            "modelo": "Random Forest",
-            "parametros": {},
-            "tamanho_teste": 0.2,
-            "semente": 42,
-            "notas_treino": {"R²": 0.9},
-            "notas_teste": {"R²": 0.4},
-        }
-    )
-    pagina = abrir_pagina_historico()
-    pagina.button(key="repetir").click().run()
-    assert not pagina.exception
-    assert any("saíram dos exemplos" in e.value for e in pagina.error)
-
-
 def treinar_dois_experimentos(tela):
     tela.button(key="treinar").click().run()
     tela.button(key="treinar").click().run()
@@ -1104,19 +1080,19 @@ def test_formatar_resultado_da_importacao_conta_o_que_aconteceu():
     from laboratorio_ml.tela import pagina_historico
 
     texto = pagina_historico.formatar_resultado_da_importacao(
-        {"novos": 3, "repetidos": 2, "ignorados": 1}
+        {"novos": 3, "repetidos": 2, "antigos": 0, "ignorados": 1}
     )
     assert "3 experimentos novos juntados ao histórico" in texto
     assert "2 já existiam e foram pulados" in texto
     assert "1 ignorado por estar com dados quebrados" in texto
     sem_extras = pagina_historico.formatar_resultado_da_importacao(
-        {"novos": 1, "repetidos": 1, "ignorados": 0}
+        {"novos": 1, "repetidos": 1, "antigos": 0, "ignorados": 0}
     )
     assert sem_extras == (
         "1 experimento novo juntado ao histórico, 1 já existia e foi pulado."
     )
     assert "existia" not in pagina_historico.formatar_resultado_da_importacao(
-        {"novos": 1, "repetidos": 0, "ignorados": 0}
+        {"novos": 1, "repetidos": 0, "antigos": 0, "ignorados": 0}
     )
 
 
@@ -1689,7 +1665,7 @@ def test_treinar_com_peso_das_classes_guarda_a_escolha_no_historico(tela):
     )
 
 
-def test_repetir_devolve_o_peso_das_classes_e_experimento_antigo_nao_quebra(tela):
+def test_repetir_devolve_o_peso_das_classes_e_sem_ele_fica_o_padrao(tela):
     tela.selectbox(key="modelo").select("Random Forest").run()
     tela.button(key="treinar").click().run()
     (original,) = historico.listar_experimentos()
@@ -1748,27 +1724,6 @@ def test_aviso_de_linhas_repetidas_aparece_so_quando_sao_muitas(tela_csv):
     repetidas = ["1;1;a"] * 30 + diferentes
     _enviar_csv(tela_csv, "x;y;classe", repetidas)
     assert any("são idênticas a outra" in w.value for w in tela_csv.warning)
-
-
-def test_repetir_experimento_antigo_de_exemplo_aceita_o_nome_alvo_antigo(tela):
-    tela.selectbox(key="exemplo").select(
-        "Demanda alta ou baixa (dias de uma loja)"
-    ).run()
-    tela.button(key="treinar").click().run()
-    (original,) = historico.listar_experimentos()
-    antigo = original | {
-        "alvo": "alvo",
-        "colunas": ["promocao", "chuva_mm"],
-        "impressao_digital": "00000000",  # o código de antes de renomear a coluna
-    }
-    nova = abrir_tela_repetindo(antigo)
-    assert not nova.exception
-    assert not nova.warning
-    assert (
-        nova.selectbox(key="alvo_Demanda alta ou baixa (dias de uma loja)").value
-        == "demanda"
-    )
-    assert nova.multiselect[0].value == ["promocao", "chuva_mm"]
 
 
 def test_treino_com_nome_salva_o_nome_mostra_no_titulo_e_esvazia_o_campo(tela):
@@ -2138,28 +2093,6 @@ def test_historico_mostra_o_experimento_como_codigo_python(tela):
     (codigo,) = pagina.code
     assert "fluxo.fit(entradas_treino, real_treino)" in codigo.value
     assert any(e.label == "Ver como código Python" for e in pagina.expander)
-
-
-def test_exemplo_aposentado_explica_em_vez_de_mostrar_codigo():
-    historico.salvar_experimento(
-        {
-            "dados": exemplos.APOSENTADOS[0],
-            "linhas": 10,
-            "colunas": ["a"],
-            "alvo": "b",
-            "tipo_problema": "Classificação",
-            "modelo": modelos.ARVORE_DECISAO,
-            "parametros": {},
-            "tamanho_teste": 0.2,
-            "semente": 1,
-            "notas_treino": {"F1": 1.0},
-            "notas_teste": {"F1": 1.0},
-        }
-    )
-    pagina = abrir_pagina_historico()
-    assert not pagina.exception
-    assert not pagina.code
-    assert any("saíram dos exemplos" in i.value for i in pagina.info)
 
 
 def test_modelo_que_empata_com_o_chute_nao_e_chamado_de_chute(tela_csv):

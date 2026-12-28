@@ -63,18 +63,13 @@ def _cabecalho(experimento: dict) -> list[str]:
     # arquivo, e um nome de dados não pode cair ali.
     quando = _literal(experimento.get("data_hora", ""))
     sobre = f"# Experimento de {quando}, com os dados {_literal(experimento['dados'])}."
-    linhas = [
+    return [
         "# Script gerado pelo laboratório de ML a partir de um experimento do histórico.",
         "# Ele repete o treino passo a passo, só com pandas, scikit-learn e XGBoost.",
         sobre,
+        f"# Versões no dia do treino: {_literal(experimento['versoes'])}",
+        "# Não entram aqui: a validação cruzada, a importância das colunas e as réguas.",
     ]
-    versoes = experimento.get("versoes")
-    if versoes:
-        linhas.append(f"# Versões no dia do treino: {_literal(versoes)}")
-    linhas.append(
-        "# Não entram aqui: a validação cruzada, a importância das colunas e as réguas."
-    )
-    return linhas
 
 
 def _importacoes(experimento: dict) -> list[str]:

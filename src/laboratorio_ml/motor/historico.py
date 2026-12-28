@@ -8,8 +8,6 @@ from datetime import datetime
 from laboratorio_ml import config
 from laboratorio_ml.motor import guardados, versoes
 from laboratorio_ml.motor.dados import ErroLaboratorio
-from laboratorio_ml.motor.preparacao import PADRAO_ANTIGO
-from laboratorio_ml.motor.treino import DIVISAO_PADRAO
 
 # Estas colunas guardam listas e dicionários, por isso são salvas como texto JSON.
 # As colunas novas (ver COLUNAS_NOVAS) que guardarem JSON também entram aqui.
@@ -61,6 +59,17 @@ COLUNAS_NOVAS: dict[str, str] = {
     # Respostas simples para comparar com o modelo (ver motor/reguas.py).
     "reguas": "TEXT NOT NULL DEFAULT '{}'",
 }
+
+# O que todo experimento tem desde a 0.7.6. Se um destes está vazio, ele foi feito numa
+# versão mais antiga, que o app não mostra mais (mas também não apaga).
+CAMPOS_DESDE_A_076 = [
+    "impressao_digital",
+    "notas_referencia",
+    "preparacao",
+    "divisao",
+    "versoes",
+    "reguas",
+]
 
 TAMANHO_MAXIMO_DO_NOME = 60
 
@@ -288,6 +297,11 @@ def _colunas_com_formato_errado(experimento: dict) -> list[str]:
     return erradas
 
 
+def _eh_de_versao_antiga(linha: sqlite3.Row | dict) -> bool:
+    """Diz se o experimento, como está no banco, é de antes da 0.7.6."""
+    return any(linha[campo] in ("", "{}") for campo in CAMPOS_DESDE_A_076)
+
+
 def _abrir_experimento(linha: sqlite3.Row) -> dict:
     """Transforma uma linha do banco em experimento (os campos JSON viram listas)."""
     experimento = dict(linha)
@@ -297,22 +311,26 @@ def _abrir_experimento(linha: sqlite3.Row) -> dict:
     # Um backup adulterado, importado numa versão antiga, aparece sem esses dados.
     for coluna in _colunas_com_formato_errado(experimento):
         experimento[coluna] = {}
-    # Experimento antigo: a preparação ainda não era uma escolha, e era sempre esta.
-    if "preparacao" in experimento and not experimento["preparacao"]:
-        experimento["preparacao"] = dict(PADRAO_ANTIGO)
-    # Experimento antigo: treino e teste sempre foram sorteados.
-    if "divisao" in experimento and not experimento["divisao"]:
-        experimento["divisao"] = dict(DIVISAO_PADRAO)
     return experimento
 
 
-def listar_experimentos() -> list[dict]:
-    """Devolve todos os experimentos, do mais novo para o mais antigo."""
+def _ler_linhas() -> list[sqlite3.Row]:
     with closing(_abrir_banco()) as conexao:
-        linhas = conexao.execute(
-            "SELECT * FROM experimentos ORDER BY id DESC"
-        ).fetchall()
-    return [_abrir_experimento(linha) for linha in linhas]
+        return conexao.execute("SELECT * FROM experimentos ORDER BY id DESC").fetchall()
+
+
+def listar_experimentos() -> list[dict]:
+    """Devolve os experimentos, do mais novo para o mais antigo (sem os de antes da 0.7.6)."""
+    return [
+        _abrir_experimento(linha)
+        for linha in _ler_linhas()
+        if not _eh_de_versao_antiga(linha)
+    ]
+
+
+def contar_de_versoes_antigas() -> int:
+    """Quantos experimentos estão no arquivo, mas são antigos demais para mostrar."""
+    return sum(map(_eh_de_versao_antiga, _ler_linhas()))
 
 
 def buscar_experimento(numero: int) -> dict | None:
@@ -522,11 +540,12 @@ def importar_banco(conteudo: bytes) -> dict[str, int]:
 
     Nunca apaga nem troca nada do histórico atual. Os números dos experimentos (e das
     buscas) são refeitos, para não bater com os que já existem. Devolve quantos foram
-    "novos", quantos eram "repetidos" e quantos foram "ignorados" (dados quebrados).
+    "novos", quantos eram "repetidos", quantos são "antigos" (de antes da 0.7.6) e
+    quantos foram "ignorados" (dados quebrados).
     """
     origem = _abrir_backup(conteudo)
     conhecidas = [*COLUNAS_BASE, *COLUNAS_NOVAS]
-    resultado = {"novos": 0, "repetidos": 0, "ignorados": 0}
+    resultado = {"novos": 0, "repetidos": 0, "antigos": 0, "ignorados": 0}
     with closing(origem):
         try:
             linhas_do_backup = [
@@ -547,6 +566,10 @@ def importar_banco(conteudo: bytes) -> dict[str, int]:
         novas_buscas: dict[int, int] = {}
         for bruta in linhas_do_backup:
             linha = {c: bruta[c] for c in conhecidas if c in bruta}
+            faltando = dict.fromkeys(CAMPOS_DESDE_A_076, "")
+            if _eh_de_versao_antiga(faltando | linha):
+                resultado["antigos"] += 1
+                continue
             if not _json_valido(linha):
                 resultado["ignorados"] += 1
                 continue

@@ -48,6 +48,9 @@ def treinar_e_guardar(tabela, tipo, modelo, dados, parametros=None, **mudancas):
             "linhas": resultado["linhas_usadas"],
             "notas_treino": resultado["notas_treino"],
             "notas_teste": resultado["notas_teste"],
+            "notas_referencia": resultado["notas_referencia"],
+            "reguas": resultado["reguas"],
+            "impressao_digital": "aaaaaaaa",
         }
     )
     return historico.listar_experimentos()[0]
@@ -171,6 +174,7 @@ def test_cada_parametro_muda_o_modelo_do_app_e_o_do_script(
         "semente": 7,
         "preparacao": preparacao.PADRAO_NOVO,
         "divisao": {"modo": "sorteio"},
+        "versoes": {},
         "notas_teste": {},
     }
     feito = rodar(experimento, tabela, tmp_path)
@@ -342,7 +346,7 @@ def test_script_limpa_um_csv_baguncado_como_o_app(tmp_path):
     assert feito["de_texto"] == ["ativo"]  # verdadeiro/falso conta como texto
 
 
-def test_script_de_experimento_antigo_usa_o_padrao_do_que_faltava(tmp_path):
+def test_script_usa_o_padrao_do_parametro_que_nao_foi_guardado(tmp_path):
     tabela = exemplo_com_alvo(CALOTE)
     experimento = treinar_e_guardar(
         tabela, CLASSIFICACAO, modelos.RANDOM_FOREST, CALOTE

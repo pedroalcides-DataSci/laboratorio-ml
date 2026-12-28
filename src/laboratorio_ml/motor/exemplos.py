@@ -7,10 +7,6 @@ Cada exemplo tem uma história, uma regra escondida e "defeitos" de dados reais
 import numpy as np
 import pandas as pd
 
-# Nome da coluna a prever de cada exemplo (antes todas se chamavam "alvo", o que
-# confundia: parecia uma coluna comum que podia entrar no treino).
-NOME_ANTIGO_DO_ALVO = "alvo"
-
 
 def _marcar_vazios(
     tabela: pd.DataFrame, gerador: np.random.Generator, chances: dict[str, float]
@@ -330,16 +326,6 @@ EXEMPLOS = {
     "Demanda de sorvete (vendas por dia)": _carregar_demanda_sorvete,
 }
 
-# Exemplos que já existiram: o histórico ainda pode citá-los, mas não dá mais para
-# recarregar os dados deles.
-APOSENTADOS = (
-    "Breast cancer (tumor maligno ou benigno)",
-    "Diabetes (avanço da doença)",
-    "Iris (espécies de flores)",
-    "Wine (tipos de vinho)",
-    "Inventados (make_friedman1)",
-)
-
 DESCRICOES = {
     "Demanda alta ou baixa (dias de uma loja)": (
         "900 dias de uma loja. Prever se a demanda foi alta ou baixa. Tem uma coluna "
@@ -369,18 +355,3 @@ DESCRICOES = {
 def carregar_exemplo(nome: str) -> pd.DataFrame:
     """Devolve a tabela de exemplo. A coluna a prever é sempre a última."""
     return EXEMPLOS[nome]()
-
-
-def traduzir_nome_antigo_do_alvo(experimento: dict, tabela: pd.DataFrame) -> dict:
-    """Devolve o experimento com o nome novo da coluna a prever dos exemplos.
-
-    Experimentos antigos chamavam essa coluna de "alvo". Nos exemplos ela é a última.
-    """
-    if experimento["dados"] not in EXEMPLOS:
-        return experimento
-    novo = tabela.columns[-1]
-    troca = {NOME_ANTIGO_DO_ALVO: novo}
-    return experimento | {
-        "alvo": troca.get(experimento["alvo"], experimento["alvo"]),
-        "colunas": [troca.get(c, c) for c in experimento["colunas"]],
-    }

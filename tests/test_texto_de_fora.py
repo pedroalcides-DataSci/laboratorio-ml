@@ -11,7 +11,7 @@ import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from laboratorio_ml import config
-from laboratorio_ml.motor import historico
+from laboratorio_ml.motor import historico, preparacao
 from laboratorio_ml.tela import repeticao
 from laboratorio_ml.tela.controles import FONTE_CSV, FONTE_EXEMPLO
 
@@ -141,6 +141,10 @@ def salvar_malicioso(**mudancas) -> None:
         "semente": 42,
         "notas_treino": {"F1": 0.9},
         "notas_teste": {"F1": 0.8},
+        "notas_referencia": {"F1": 0.4},
+        "preparacao": preparacao.PADRAO_NOVO,
+        "divisao": {"modo": "sorteio"},
+        "reguas": {"chute": {"resposta": imagem("resposta")}},
         "nome": imagem("nome"),
     }
     historico.salvar_experimento(experimento | mudancas)

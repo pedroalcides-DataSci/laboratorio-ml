@@ -1,3 +1,4 @@
+import json
 import sqlite3
 import threading
 from contextlib import closing
@@ -29,7 +30,40 @@ EXPERIMENTO = {
     "semente": 42,
     "notas_treino": {"Acurácia": 1.0},
     "notas_teste": {"Acurácia": 0.9},
+    "impressao_digital": "aaaaaaaa",
+    "notas_referencia": {"Acurácia": 0.5},
+    "preparacao": preparacao.PADRAO_NOVO,
+    "divisao": {"modo": "sorteio"},
+    "reguas": {"chute": {"resposta": "sim"}},
 }
+
+
+def linha_do_banco(**mudancas) -> dict:
+    """O experimento como fica no arquivo: listas e dicionários viram texto."""
+    completo = EXPERIMENTO | {
+        "data_hora": "2026-01-01 10:00:00",
+        "versoes": {"pandas": "3.1.2"},
+    }
+    return {
+        campo: json.dumps(valor) if isinstance(valor, list | dict) else valor
+        for campo, valor in completo.items()
+    } | mudancas
+
+
+def gravar_linha(caminho, linha: dict, colunas_novas: bool = True) -> None:
+    """Grava uma linha direto no arquivo, com ou sem as colunas de hoje."""
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(caminho)) as conexao, conexao:
+        conexao.row_factory = sqlite3.Row
+        conexao.execute(historico.CRIAR_TABELA)
+        if colunas_novas:
+            historico._atualizar_tabela(conexao)
+        conexao.execute(historico._montar_insercao(list(linha)), linha)
+
+
+def linha_da_primeira_versao() -> dict:
+    linha = linha_do_banco()
+    return {coluna: linha[coluna] for coluna in historico.COLUNAS_BASE}
 
 
 @pytest.fixture(autouse=True)
@@ -112,22 +146,8 @@ def test_csv_do_historico_tem_notas_e_detalhes():
 
 
 def test_banco_antigo_ganha_colunas_novas_sem_perder_experimentos(monkeypatch):
-    # Cria um banco no formato antigo, com um experimento já salvo.
-    config.CAMINHO_HISTORICO.parent.mkdir(parents=True)
-    with closing(sqlite3.connect(config.CAMINHO_HISTORICO)) as conexao, conexao:
-        conexao.execute(historico.CRIAR_TABELA)
-        conexao.execute(
-            historico._montar_insercao(historico.COLUNAS_BASE),
-            {
-                **EXPERIMENTO,
-                "data_hora": "2026-01-01 10:00:00",
-                "colunas": '["a"]',
-                "parametros": "{}",
-                "notas_treino": "{}",
-                "notas_teste": "{}",
-            },
-        )
-
+    # Um experimento de hoje, aberto por uma versão futura que guarda mais uma coluna.
+    gravar_linha(config.CAMINHO_HISTORICO, linha_do_banco())
     monkeypatch.setattr(
         historico,
         "COLUNAS_NOVAS",
@@ -149,16 +169,10 @@ def test_salvar_coluna_desconhecida_gera_erro():
 def test_aviso_quando_o_mesmo_nome_de_dados_tem_conteudos_diferentes():
     for codigo in ["aaaaaaaa", "bbbbbbbb"]:
         historico.salvar_experimento(EXPERIMENTO | {"impressao_digital": codigo})
-    historico.salvar_experimento(EXPERIMENTO | {"dados": "outro.csv"})
+    outro = {"dados": "outro.csv", "impressao_digital": "cccccccc"}
+    historico.salvar_experimento(EXPERIMENTO | outro)
     experimentos = historico.listar_experimentos()
     assert pagina_historico.encontrar_dados_alterados(experimentos) == ["vendas.csv"]
-
-
-def test_experimento_antigo_sem_impressao_nao_gera_aviso():
-    historico.salvar_experimento(EXPERIMENTO)
-    historico.salvar_experimento(EXPERIMENTO | {"impressao_digital": "aaaaaaaa"})
-    experimentos = historico.listar_experimentos()
-    assert pagina_historico.encontrar_dados_alterados(experimentos) == []
 
 
 def test_validacao_cruzada_volta_do_banco_e_aparece_no_csv():
@@ -181,17 +195,6 @@ def test_csv_baixado_nao_deixa_o_excel_ler_texto_como_formula():
     assert "'=HYPERLINK" in csv
     assert "'@soma" in csv
     assert ";=HYPERLINK" not in csv
-
-
-def test_experimento_sem_preparacao_volta_com_o_padrao_antigo():
-    historico.salvar_experimento(EXPERIMENTO)
-    (antigo,) = historico.listar_experimentos()
-    assert antigo["preparacao"] == preparacao.PADRAO_ANTIGO
-
-
-def test_experimento_sem_divisao_volta_como_sorteio():
-    numero = historico.salvar_experimento(EXPERIMENTO)
-    assert historico.buscar_experimento(numero)["divisao"] == {"modo": "sorteio"}
 
 
 def test_divisao_pelo_tempo_e_salva_e_volta_do_banco():
@@ -310,7 +313,6 @@ def test_buscar_experimento_devolve_so_o_pedido_e_none_se_nao_existe():
     achado = historico.buscar_experimento(primeiro)
     assert achado["dados"] == "a"
     assert achado["colunas"] == EXPERIMENTO["colunas"]  # o JSON já vem aberto
-    assert achado["preparacao"]  # experimento sem preparação ganha o padrão antigo
     historico.apagar_experimento(segundo)
     assert historico.buscar_experimento(segundo) is None
     assert historico.buscar_experimento(999) is None
@@ -341,7 +343,7 @@ def backup_com_tres_experimentos(monkeypatch, tmp_path):
 
 def test_backup_exportado_e_importado_traz_tudo_de_volta(backup_com_tres_experimentos):
     resultado = historico.importar_banco(backup_com_tres_experimentos)
-    assert resultado == {"novos": 3, "repetidos": 0, "ignorados": 0}
+    assert resultado == {"novos": 3, "repetidos": 0, "antigos": 0, "ignorados": 0}
     por_dados = {e["dados"]: e for e in historico.listar_experimentos()}
     assert por_dados["a"]["anotacao"] == "nota do a"
     assert por_dados["a"]["etiquetas"] == ["x"]
@@ -352,7 +354,7 @@ def test_backup_exportado_e_importado_traz_tudo_de_volta(backup_com_tres_experim
 def test_importar_duas_vezes_nao_duplica(backup_com_tres_experimentos):
     historico.importar_banco(backup_com_tres_experimentos)
     segundo = historico.importar_banco(backup_com_tres_experimentos)
-    assert segundo == {"novos": 0, "repetidos": 3, "ignorados": 0}
+    assert segundo == {"novos": 0, "repetidos": 3, "antigos": 0, "ignorados": 0}
     assert len(historico.listar_experimentos()) == 3
 
 
@@ -385,49 +387,58 @@ def test_banco_sqlite_de_outra_coisa_gera_mensagem_clara(tmp_path):
         historico.importar_banco(caminho.read_bytes())
 
 
-def test_backup_no_formato_antigo_entra_com_valores_padrao(tmp_path):
+def abrir_a_pagina() -> AppTest:
+    def pagina():
+        from laboratorio_ml.tela import pagina_historico
+
+        pagina_historico.mostrar()
+
+    return AppTest.from_function(pagina, default_timeout=60).run()
+
+
+def test_historico_da_primeira_versao_abre_avisa_e_nao_apaga_nada():
+    gravar_linha(config.CAMINHO_HISTORICO, linha_da_primeira_versao(), False)
+    tela = abrir_a_pagina()
+    assert not tela.exception
+    assert any(
+        "1 experimento é de antes da versão 0.7.6" in c.value for c in tela.caption
+    )
+    assert historico.listar_experimentos() == []
+    with closing(sqlite3.connect(config.CAMINHO_HISTORICO)) as conexao:
+        assert conexao.execute("SELECT COUNT(*) FROM experimentos").fetchone() == (1,)
+
+
+@pytest.mark.parametrize("campo", historico.CAMPOS_DESDE_A_076)
+def test_experimento_sem_um_dado_desde_a_076_nao_aparece(campo):
+    vazio = "" if campo == "impressao_digital" else {}
+    historico.salvar_experimento(EXPERIMENTO | {campo: vazio})
+    novo = historico.salvar_experimento(EXPERIMENTO)
+    assert [e["id"] for e in historico.listar_experimentos()] == [novo]
+    assert historico.contar_de_versoes_antigas() == 1
+
+
+def test_pagina_nao_fala_de_versoes_antigas_se_nao_ha_nenhum():
+    historico.salvar_experimento(EXPERIMENTO)
+    assert not any("0.7.6" in c.value for c in abrir_a_pagina().caption)
+
+
+@pytest.mark.parametrize("colunas_novas", [True, False])
+def test_backup_de_antes_da_076_fica_de_fora_e_e_contado(tmp_path, colunas_novas):
     caminho = tmp_path / "antigo.db"
-    with closing(sqlite3.connect(caminho)) as conexao, conexao:
-        conexao.execute(historico.CRIAR_TABELA)
-        conexao.execute(
-            historico._montar_insercao(historico.COLUNAS_BASE),
-            {
-                **EXPERIMENTO,
-                "data_hora": "2026-01-01 10:00:00",
-                "colunas": '["a"]',
-                "parametros": "{}",
-                "notas_treino": "{}",
-                "notas_teste": "{}",
-            },
-        )
+    gravar_linha(caminho, linha_da_primeira_versao(), colunas_novas)
     resultado = historico.importar_banco(caminho.read_bytes())
-    assert resultado["novos"] == 1
-    (importado,) = historico.listar_experimentos()
-    assert importado["favorito"] == 0
-    assert importado["preparacao"] == preparacao.PADRAO_ANTIGO
+    assert resultado == {"novos": 0, "repetidos": 0, "antigos": 1, "ignorados": 0}
+    assert historico.contar_de_versoes_antigas() == 0  # não entrou no arquivo
+    frase = pagina_historico.formatar_resultado_da_importacao(resultado)
+    assert "1 ficou de fora por ser de antes da versão 0.7.6" in frase
 
 
 def test_linha_com_json_quebrado_e_ignorada_e_as_outras_entram(tmp_path):
     caminho = tmp_path / "quebrado.db"
-    with closing(sqlite3.connect(caminho)) as conexao, conexao:
-        conexao.execute(historico.CRIAR_TABELA)
-        base = {
-            **EXPERIMENTO,
-            "colunas": '["a"]',
-            "parametros": "{}",
-            "notas_treino": "{}",
-            "notas_teste": "{}",
-        }
-        for data, parametros in [
-            ("2026-01-01 10:00:00", "{"),
-            ("2026-01-02 10:00:00", "{}"),
-        ]:
-            conexao.execute(
-                historico._montar_insercao(historico.COLUNAS_BASE),
-                base | {"data_hora": data, "parametros": parametros},
-            )
+    gravar_linha(caminho, linha_do_banco(parametros="{"))
+    gravar_linha(caminho, linha_do_banco(data_hora="2026-01-02 10:00:00"))
     resultado = historico.importar_banco(caminho.read_bytes())
-    assert resultado == {"novos": 1, "repetidos": 0, "ignorados": 1}
+    assert resultado == {"novos": 1, "repetidos": 0, "antigos": 0, "ignorados": 1}
 
 
 @pytest.mark.parametrize(
@@ -445,25 +456,10 @@ def test_backup_com_formato_errado_e_ignorado_e_o_historico_continua_abrindo(
     tmp_path, campo, valor
 ):
     caminho = tmp_path / "formato_errado.db"
-    with closing(sqlite3.connect(caminho)) as conexao, conexao:
-        conexao.row_factory = sqlite3.Row
-        conexao.execute(historico.CRIAR_TABELA)
-        historico._atualizar_tabela(conexao)
-        base = {
-            **EXPERIMENTO,
-            "colunas": '["a"]',
-            "parametros": "{}",
-            "notas_treino": "{}",
-            "notas_teste": "{}",
-        }
-        for data, extra in [
-            ("2026-01-01 10:00:00", {campo: valor}),
-            ("2026-01-02 10:00:00", {}),
-        ]:
-            linha = base | {"data_hora": data} | extra
-            conexao.execute(historico._montar_insercao(list(linha)), linha)
+    gravar_linha(caminho, linha_do_banco(**{campo: valor}))
+    gravar_linha(caminho, linha_do_banco(data_hora="2026-01-02 10:00:00"))
     resultado = historico.importar_banco(caminho.read_bytes())
-    assert resultado == {"novos": 1, "repetidos": 0, "ignorados": 1}
+    assert resultado == {"novos": 1, "repetidos": 0, "antigos": 0, "ignorados": 1}
     assert len(historico.listar_experimentos()) == 1
     assert pagina_historico.listar_etiquetas(historico.listar_experimentos()) == []
 
@@ -553,7 +549,7 @@ def test_experimento_sem_nome_fica_com_nome_vazio():
     assert salvo["nome"] == ""
 
 
-def test_backup_leva_o_nome_junto_e_backup_antigo_entra_sem_nome():
+def test_backup_leva_o_nome_junto():
     historico.salvar_experimento(EXPERIMENTO | {"nome": "Meu teste"})
     copia = historico.exportar_banco()
     for numero in [e["id"] for e in historico.listar_experimentos()]:
@@ -598,13 +594,6 @@ def test_salvar_guarda_as_versoes_do_dia():
     assert set(salvo["versoes"]) == set(versoes.NOMES)
 
 
-def test_experimento_antigo_sem_versoes_mostra_nao_guardado():
-    historico.salvar_experimento(EXPERIMENTO | {"versoes": {}})
-    (salvo,) = historico.listar_experimentos()
-    configuracao = pagina_historico.montar_configuracao(salvo)
-    assert configuracao["Versão: scikit-learn"] == "não guardado"
-
-
 def test_so_o_scikit_learn_avisa_de_mudanca_pequena():
     antes = {"scikit-learn": "1.10.0", "pandas": "3.1.0"}
     agora = {"scikit-learn": "1.10.1", "pandas": "3.1.9", "numpy": "2.0.0"}
@@ -613,13 +602,10 @@ def test_so_o_scikit_learn_avisa_de_mudanca_pequena():
     ]
 
 
-def test_tempo_de_treino_e_guardado_e_antigo_mostra_nao_guardado():
-    historico.salvar_experimento(EXPERIMENTO)
+def test_tempo_de_treino_e_guardado_e_aparece_nos_detalhes():
     historico.salvar_experimento(EXPERIMENTO | {"segundos_treino": 1.234})
-    novo, antigo = historico.listar_experimentos()
-    mostrar = pagina_historico.montar_configuracao
-    assert mostrar(novo)["Tempo de treino"] == "1,23 s"
-    assert mostrar(antigo)["Tempo de treino"] == "não guardado"
+    (salvo,) = historico.listar_experimentos()
+    assert pagina_historico.montar_configuracao(salvo)["Tempo de treino"] == "1,23 s"
 
 
 def test_matriz_e_importancia_vao_e_voltam_do_historico():
@@ -735,7 +721,7 @@ def test_importar_recusa_valores_impossiveis(tmp_path, monkeypatch, quebrado):
     backup = historico.exportar_banco()
     monkeypatch.setattr(config, "CAMINHO_HISTORICO", tmp_path / "outro.db")
     resultado = historico.importar_banco(backup)
-    assert resultado == {"novos": 1, "repetidos": 0, "ignorados": 1}
+    assert resultado == {"novos": 1, "repetidos": 0, "antigos": 0, "ignorados": 1}
 
 
 @pytest.mark.parametrize("quebrado", VALORES_IMPOSSIVEIS)
@@ -772,8 +758,6 @@ MATRIZ_GUARDADA = {"classes": ["a", "b"], "contagens": [[5, 1], [2, 7]]}
             {"matriz_confusao": MATRIZ_GUARDADA, "tem_matriz": True, "grupo_busca": 3},
             ["não é calculada nas tentativas de uma busca"],
         ),
-        # Experimento de antes de os gráficos serem guardados.
-        ({}, ["A matriz de confusão deste", "A importância das colunas deste"]),
     ],
 )
 def test_historico_explica_por_que_falta_cada_grafico(mudanca, trechos):
@@ -826,14 +810,7 @@ def test_o_backup_sai_limpo_do_que_foi_apagado_antes_desta_protecao():
 
 def montar_backup(*linhas: dict) -> bytes:
     """Monta um backup como alguém mal-intencionado montaria, linha por linha."""
-    base = {
-        **EXPERIMENTO,
-        "data_hora": "2026-01-01 10:00:00",
-        "colunas": '["a"]',
-        "parametros": "{}",
-        "notas_treino": "{}",
-        "notas_teste": "{}",
-    }
+    base = linha_do_banco()
     with closing(sqlite3.connect(":memory:")) as conexao:
         conexao.row_factory = sqlite3.Row
         conexao.execute(historico.CRIAR_TABELA)
@@ -866,7 +843,7 @@ MUITO_ANINHADO = '{"arvore": ' + "[" * 100_000 + "]" * 100_000 + "}"
 )
 def test_backup_com_conteudo_que_quebraria_a_pagina_e_ignorado(estrago):
     resultado = historico.importar_banco(montar_backup(estrago, {}))
-    assert resultado == {"novos": 1, "repetidos": 0, "ignorados": 1}
+    assert resultado == {"novos": 1, "repetidos": 0, "antigos": 0, "ignorados": 1}
 
 
 def test_backup_com_texto_ilegivel_gera_mensagem_clara():

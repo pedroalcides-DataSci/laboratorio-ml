@@ -42,8 +42,8 @@ from laboratorio_ml.motor.modelos import (
     validar_parametros,
 )
 from laboratorio_ml.motor.preparacao import (
-    PADRAO_ANTIGO,
     PADRAO_NOVO,
+    PADRAO_SEM_ESCALA,
     criar_preparacao,
     eh_numerica,
 )
@@ -578,7 +578,7 @@ def _calcular_arvore_pequena(
         tipo_problema,
         PARAMETROS_DA_ARVORE_PEQUENA,
         0,
-        PADRAO_ANTIGO,
+        PADRAO_SEM_ESCALA,
     )
     fluxo.fit(entradas_treino, real_treino)
     return {

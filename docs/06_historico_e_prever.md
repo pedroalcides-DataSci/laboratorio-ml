@@ -29,7 +29,7 @@ O app avisa se os dados, o alvo ou a impressão digital forem diferentes. Compar
 
 Escolha o **Número do experimento** para ver a configuração completa, as colunas usadas e as notas das réguas e da validação cruzada (se você a marcou). As notas do próprio modelo ficam na tabela do começo da página.
 
-- **O que mais é guardado:** a resposta do chute, as notas das réguas, o tempo de treino e as **versões** do app e das bibliotecas. Experimentos feitos antes disso mostram **não guardado**.
+- **O que mais é guardado:** a resposta do chute, as notas das réguas, o tempo de treino e as **versões** do app e das bibliotecas.
 - **Gráficos guardados:** a matriz de confusão e a importância das colunas aparecem sem treinar de novo. A matriz só é guardada com até 30 classes, e as tentativas de uma busca não guardam a importância (a busca ficaria lenta).
 - **Ver como código Python:** um script que repete o experimento **fora do app**, só com pandas, scikit-learn e XGBoost, com comentários passo a passo. Ele lê um CSV: nos exemplos, baixe-o ali mesmo; com o seu arquivo, confira no começo do script o nome, o separador e o símbolo decimal. O resto da leitura é igual à do app (por exemplo, números com ponto de milhar, como `1.234,5`). No fim, ele mostra as notas ao lado das que o histórico guardou. A validação cruzada, a importância e as réguas ficam de fora.
 
@@ -49,7 +49,7 @@ Abra **Backup do histórico**.
   - Os números dos experimentos são refeitos para não bater com os atuais.
   - Dois experimentos são "o mesmo" quando têm a mesma data e hora, dados, modelo, parâmetros, semente e nota do teste.
   - Linhas com dados quebrados são ignoradas, e o app diz quantas.
-  - Aceita backups de versões antigas do app.
+  - Experimentos feitos antes da versão **0.7.6** ficam de fora, e o app diz quantos.
 
 **O backup não inclui os modelos salvos.** Juntar um backup muda os números dos experimentos, e cada modelo é ligado ao número do seu. Para levar os modelos junto, siga a parte abaixo.
 

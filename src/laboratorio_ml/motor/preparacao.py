@@ -48,8 +48,8 @@ PADRAO_NOVO = {
     "escala": "padronizar",
     "textos": "colunas_0_1",
 }
-# O que os experimentos antigos (sem esta escolha) faziam.
-PADRAO_ANTIGO = PADRAO_NOVO | {"escala": "nenhuma"}
+# A preparação da árvore pequena: as perguntas dela saem nas unidades do arquivo.
+PADRAO_SEM_ESCALA = PADRAO_NOVO | {"escala": "nenhuma"}
 
 
 def eh_numerica(valores: pd.Series) -> bool:

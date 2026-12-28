@@ -55,7 +55,7 @@ TREINO_UNICO = "Treino único"
 
 def rotulo_busca(experimento: dict) -> str:
     """Diz de qual busca de parâmetros o experimento veio (ou "Treino único")."""
-    grupo = experimento.get("grupo_busca", 0)
+    grupo = experimento["grupo_busca"]
     return f"Busca Nº {grupo}" if grupo else TREINO_UNICO
 
 
@@ -115,10 +115,9 @@ def encontrar_dados_alterados(experimentos: list[dict]) -> list[str]:
     """Devolve os nomes de dados que aparecem com mais de uma impressão digital."""
     impressoes: dict[str, set[str]] = {}
     for experimento in experimentos:
-        if experimento["impressao_digital"]:  # os experimentos antigos não têm
-            impressoes.setdefault(experimento["dados"], set()).add(
-                experimento["impressao_digital"]
-            )
+        impressoes.setdefault(experimento["dados"], set()).add(
+            experimento["impressao_digital"]
+        )
     return sorted(nome for nome, codigos in impressoes.items() if len(codigos) > 1)
 
 
@@ -190,13 +189,13 @@ def _larguras_da_comparacao(tabela: pd.DataFrame) -> dict:
 
 def _rotular_na_comparacao(experimento: dict) -> str:
     """Nome da barra: "Nº 5 · Meu nome", ou "Nº 5 · Random Forest" sem nome."""
-    if experimento.get("nome"):
+    if experimento["nome"]:
         return formato.rotular_experimento(experimento)
     return f"Nº {experimento['id']} · {experimento['modelo']}"
 
 
 def _casas_no_experimento(experimento: dict, nome: str) -> int:
-    chute = experimento.get("notas_referencia", {}).get(nome)
+    chute = experimento["notas_referencia"].get(nome)
     return formato.casas_da_nota(nome, chute)
 
 
@@ -207,14 +206,14 @@ def _montar_tabela(experimentos: list[dict]) -> pd.DataFrame:
         linha = {
             "Nº": experimento["id"],
             "Favorito": "★" if experimento["favorito"] else "",
-            "Nome": experimento.get("nome", ""),
+            "Nome": experimento["nome"],
             "Data": experimento["data_hora"],
             "Dados": experimento["dados"],
             "Impressão": experimento["impressao_digital"],
             "Alvo": experimento["alvo"],
             "Modelo": experimento["modelo"],
             "Busca": f"Nº {experimento['grupo_busca']}"
-            if experimento.get("grupo_busca")
+            if experimento["grupo_busca"]
             else "—",
             "Etiquetas": ", ".join(experimento["etiquetas"]),
         }
@@ -239,8 +238,7 @@ def _acrescentar_notas_das_reguas(
         ("arvore", "árvore pequena"),
     ]:
         notas = [
-            formato.ler_regua(e.get("reguas") or {}, regua).get("notas", {})
-            for e in experimentos
+            formato.ler_regua(e["reguas"], regua).get("notas", {}) for e in experimentos
         ]
         for nome in dict.fromkeys(nome for uma in notas for nome in uma):
             tabela[f"{nome} ({rotulo})"] = [
@@ -271,12 +269,11 @@ def montar_csv(experimentos: list[dict]) -> bytes:
     tabela["Semente"] = [e["semente"] for e in experimentos]
     tabela["Linhas usadas"] = [e["linhas"] for e in experimentos]
     tabela["Resposta do chute"] = [
-        formato.descrever_resposta_do_chute(e.get("reguas") or {}) for e in experimentos
+        formato.descrever_resposta_do_chute(e["reguas"]) for e in experimentos
     ]
     _acrescentar_notas_das_reguas(tabela, experimentos)
     tabela["Segundos de treino"] = [
-        round(e["segundos_treino"], 4) if e.get("segundos_treino") else None
-        for e in experimentos
+        round(e["segundos_treino"], 4) for e in experimentos
     ]
     return exportacao.montar_csv_para_excel(tabela)
 
@@ -322,7 +319,7 @@ def montar_configuracao(experimento: dict) -> dict[str, str]:
             configuracao[campo] = valor
             continue
         configuracao[regra["rotulo"]] = regra["valores"].get(valor, valor)
-    if experimento.get("grupo_busca"):
+    if experimento["grupo_busca"]:
         configuracao["Busca de parâmetros"] = f"Nº {experimento['grupo_busca']}"
     configuracao["Separação treino/teste"] = formato.descrever_divisao(
         experimento["divisao"]
@@ -332,25 +329,21 @@ def montar_configuracao(experimento: dict) -> dict[str, str]:
     )
     configuracao["Semente"] = experimento["semente"]
     configuracao["Linhas usadas"] = experimento["linhas"]
-    resposta = formato.descrever_resposta_do_chute(experimento.get("reguas") or {})
+    resposta = formato.descrever_resposta_do_chute(experimento["reguas"])
     configuracao["Resposta do chute"] = resposta or NAO_GUARDADO
-    notas_chute = experimento.get("notas_referencia") or {}
-    configuracao.update(
-        _montar_chute_recente(experimento.get("reguas") or {}, notas_chute)
-    )
-    arvore = formato.ler_regua(experimento.get("reguas") or {}, "arvore")
+    notas_chute = experimento["notas_referencia"]
+    configuracao.update(_montar_chute_recente(experimento["reguas"], notas_chute))
+    arvore = formato.ler_regua(experimento["reguas"], "arvore")
     configuracao.update(
         _uma_linha_por_nota(ARVORE_NO_TESTE, arvore["notas"], notas_chute)
         if arvore
         else {ARVORE_NO_TESTE: NAO_GUARDADO}
     )
-    segundos = experimento.get("segundos_treino")
-    configuracao["Tempo de treino"] = (
-        formato.formatar_duracao(segundos) if segundos else NAO_GUARDADO
+    configuracao["Tempo de treino"] = formato.formatar_duracao(
+        experimento["segundos_treino"]
     )
-    guardadas = experimento.get("versoes") or {}
     for nome in versoes.NOMES:
-        configuracao[f"Versão: {nome}"] = guardadas.get(nome, NAO_GUARDADO)
+        configuracao[f"Versão: {nome}"] = experimento["versoes"].get(nome, NAO_GUARDADO)
     # Uma linha por nota: texto único e longo ficava cortado e escondia o R².
     for nome, nota in formato.escrever_validacao(experimento["validacao"]).items():
         configuracao[f"{ORIGEM_VALIDACAO} ({nome})"] = nota
@@ -376,36 +369,15 @@ def _mostrar_detalhes(experimento: dict) -> None:
     )
     st.markdown("**Colunas usadas**")
     st.text(", ".join(experimento["colunas"]))
-    reguas_na_tela.mostrar_perguntas_da_arvore(experimento.get("reguas") or {})
-
-
-def _explicar_a_falta_da_matriz(experimento: dict) -> str:
-    # O chute guardado (reguas) e a importância só existem em treinos que já guardavam
-    # a matriz. Neles, ela só fica vazia quando há classes demais.
-    guardava = experimento.get("reguas") or experimento.get("importancia")
-    if guardava and not experimento.get("matriz_confusao"):
-        return (
-            "A matriz de confusão não foi guardada porque há mais de "
-            f"{guardados.MAXIMO_CLASSES_GUARDADAS} classes. Ela aparece ao repetir o "
-            "treino."
-        )
-    return (
-        "A matriz de confusão deste experimento não foi guardada. Repita o experimento "
-        "para vê-la."
-    )
+    reguas_na_tela.mostrar_perguntas_da_arvore(experimento["reguas"])
 
 
 def _explicar_a_falta_da_importancia(experimento: dict) -> str:
     if experimento["modelo"] == modelos.REFERENCIA:
         return "O chute não olha as colunas, então não há importância para mostrar."
-    if experimento.get("grupo_busca"):
-        return (
-            "A importância das colunas não é calculada nas tentativas de uma busca, "
-            "para a busca não ficar lenta. Repita o experimento para vê-la."
-        )
     return (
-        "A importância das colunas deste experimento não foi guardada. Repita o "
-        "experimento para vê-la."
+        "A importância das colunas não é calculada nas tentativas de uma busca, "
+        "para a busca não ficar lenta. Repita o experimento para vê-la."
     )
 
 
@@ -418,7 +390,11 @@ def explicar_graficos_ausentes(
     """
     frases = []
     if experimento["tipo_problema"] == dados.CLASSIFICACAO and not tem_matriz:
-        frases.append(_explicar_a_falta_da_matriz(experimento))
+        frases.append(
+            "A matriz de confusão não foi guardada porque há mais de "
+            f"{guardados.MAXIMO_CLASSES_GUARDADAS} classes. Ela aparece ao repetir o "
+            "treino."
+        )
     if not tem_importancia:
         frases.append(_explicar_a_falta_da_importancia(experimento))
     return frases
@@ -443,10 +419,8 @@ def _mostrar_graficos_guardados(experimento: dict) -> None:
     Com os dois gráficos, eles ficam lado a lado (ou um embaixo do outro, se os nomes
     são compridos); um só ocupa a largura toda.
     """
-    matriz = guardados.dicionario_para_matriz(experimento.get("matriz_confusao") or {})
-    importancia = guardados.dicionario_para_importancia(
-        experimento.get("importancia") or {}
-    )
+    matriz = guardados.dicionario_para_matriz(experimento["matriz_confusao"])
+    importancia = guardados.dicionario_para_importancia(experimento["importancia"])
     if matriz is not None and importancia is not None:
         largura_total = graficos.nomes_pedem_largura_total(
             list(importancia[0].index), list(matriz.index)
@@ -469,19 +443,7 @@ def _mostrar_graficos_guardados(experimento: dict) -> None:
 def _mostrar_codigo_python(experimento: dict) -> None:
     """O script que repete o experimento fora do app, para estudar e baixar."""
     with st.expander("Ver como código Python"):
-        dados = experimento["dados"]
-        if dados in exemplos.APOSENTADOS:
-            st.info(
-                f'Os dados "{dados}" saíram dos exemplos do laboratório, então não há '
-                "como o script lê-los."
-            )
-            return
         try:
-            if dados in exemplos.EXEMPLOS:
-                # Experimentos antigos usavam outro nome para a coluna a prever.
-                experimento = exemplos.traduzir_nome_antigo_do_alvo(
-                    experimento, exemplos.carregar_exemplo(dados)
-                )
             script = codigo_python.gerar_script(experimento)
         except ErroLaboratorio as erro:
             st.info(formato.proteger_markdown(str(erro)))
@@ -526,7 +488,7 @@ def _mostrar_anotacoes(experimento: dict, etiquetas_existentes: list[str]) -> No
     st.markdown("**Suas anotações**")
     nome = st.text_input(
         "Nome do experimento",
-        value=experimento.get("nome", ""),
+        value=experimento["nome"],
         max_chars=historico.TAMANHO_MAXIMO_DO_NOME,
         placeholder="Um nome fácil de reconhecer (opcional)",
         key=f"nome_{numero}",
@@ -596,7 +558,7 @@ def _confirmar_apagar(experimentos: list[dict]) -> None:
     st.write(montar_texto_de_apagar(len(experimentos)))
     linhas = montar_aviso_apagar(experimentos)
     st.markdown("\n".join(f"- {formato.proteger_markdown(l)}" for l in linhas))
-    if any(e.get("grupo_busca") for e in experimentos):
+    if any(e["grupo_busca"] for e in experimentos):
         st.caption("As outras tentativas dessas buscas continuam no histórico.")
     esquerda, direita = st.columns(2)
     if esquerda.button("Apagar de vez", type="primary", key="confirmar_apagar"):
@@ -659,9 +621,7 @@ def avisar_diferencas_de_base(experimentos: list[dict]) -> list[str]:
         if "tipos de problema" in diferentes:
             aviso += " Só dá para comparar as notas que os experimentos têm em comum."
         avisos.append(aviso)
-    impressoes = {
-        e["impressao_digital"] for e in experimentos if e["impressao_digital"]
-    }
+    impressoes = {e["impressao_digital"] for e in experimentos}
     if len(impressoes) > 1 and len({e["dados"] for e in experimentos}) == 1:
         avisos.append(
             "O nome dos dados é o mesmo, mas o conteúdo mudou (impressões diferentes)."
@@ -677,8 +637,8 @@ def avisar_validacoes_diferentes(experimentos: list[dict]) -> str | None:
     não são diretamente comparáveis.
     """
     validados = [e for e in experimentos if e["validacao"]]
-    modos = {(e.get("divisao") or {}).get("modo") == treino.TEMPO for e in validados}
-    buscas = {bool(e.get("grupo_busca")) for e in validados}
+    modos = {e["divisao"].get("modo") == treino.TEMPO for e in validados}
+    buscas = {bool(e["grupo_busca"]) for e in validados}
     partes = {e["validacao"].get("dobras") for e in validados}
     motivos = []
     if len(modos) > 1:
@@ -812,6 +772,12 @@ def formatar_resultado_da_importacao(resultado: dict[str, int]) -> str:
             "já existia e foi pulado",
             "já existiam e foram pulados",
         )
+    if resultado["antigos"]:
+        texto += ", " + formato.pluralizar(
+            resultado["antigos"],
+            "ficou de fora por ser de antes da versão 0.7.6",
+            "ficaram de fora por serem de antes da versão 0.7.6",
+        )
     if resultado["ignorados"]:
         texto += ", " + formato.pluralizar(
             resultado["ignorados"],
@@ -857,6 +823,18 @@ def _mostrar_backup() -> None:
             st.rerun()
 
 
+def _avisar_de_versoes_antigas() -> None:
+    """Diz quantos experimentos o arquivo tem que esta versão não mostra mais."""
+    antigos = historico.contar_de_versoes_antigas()
+    if antigos:
+        quantos = formato.pluralizar(
+            antigos,
+            "experimento é de antes da versão 0.7.6 e não aparece",
+            "experimentos são de antes da versão 0.7.6 e não aparecem",
+        )
+        st.caption(f"{quantos} aqui. Nada foi apagado do arquivo do histórico.")
+
+
 def mostrar() -> None:
     """Desenha a página inteira."""
     st.title("Histórico de experimentos")
@@ -864,6 +842,7 @@ def mostrar() -> None:
     if mensagem_apagar:
         st.success(mensagem_apagar)
     _mostrar_backup()
+    _avisar_de_versoes_antigas()
     todos = historico.listar_experimentos()
     if not todos:
         st.info(
@@ -938,16 +917,7 @@ def mostrar() -> None:
     _mostrar_codigo_python(experimento)
     _mostrar_anotacoes(experimento, listar_etiquetas(todos))
     if st.button("Repetir este experimento", key="repetir", icon=":material/replay:"):
-        if experimento["dados"] in exemplos.APOSENTADOS:
-            st.error(
-                f'Os dados "{experimento["dados"]}" saíram dos exemplos do laboratório, '
-                "então este experimento não pode ser repetido. As notas continuam "
-                "valendo no histórico."
-            )
-        else:
-            repeticao.pedir_repeticao(experimento)
-            st.switch_page(
-                navegacao.criar_pagina_do_treino(
-                    repeticao.eh_dado_de_exemplo(experimento)
-                )
-            )
+        repeticao.pedir_repeticao(experimento)
+        st.switch_page(
+            navegacao.criar_pagina_do_treino(repeticao.eh_dado_de_exemplo(experimento))
+        )
