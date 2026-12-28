@@ -53,6 +53,7 @@ TEXTOS_QUE_VIRAM_VAZIO = (
 NUMERO_BRASILEIRO = r"[-+]?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?"
 # "1.500": com vírgula como decimal só pode ser milhar. Não começa com 0 ("0.500" é decimal).
 MILHAR_SEM_VIRGULA = r"[-+]?[1-9]\d{0,2}\.\d{3}"
+MILHAR_AMERICANO = r"[-+]?[1-9]\d{0,2}(?:,\d{3})+"
 PROVA_DE_MILHAR = (
     r"[-+]?\d{1,3}(?:(?:\.\d{3})+,\d+|(?:\.\d{3}){2,})|" + MILHAR_SEM_VIRGULA
 )
@@ -61,6 +62,8 @@ DECIMAL_COM_ZERO = r"[-+]?0\.\d+"
 QUEBRA_DE_LINHA_ANTIGA = r"\r(?!\n)"
 # Primeira linha "sep=;", que alguns programas gravam só para o Excel: não é cabeçalho.
 LINHA_DO_SEPARADOR = r"\A\"?[sS][eE][pP]=.\"?[;,\t]*\r?\n"
+# Como o pandas chama as colunas com o título em branco (ou só com espaços).
+COLUNA_SEM_NOME = r"Unnamed: \d+|\s+(?:\.\d+)?"
 # O começo de um arquivo UTF-16, como o "Texto Unicode" do Excel.
 MARCAS_DE_UTF16 = (b"\xff\xfe", b"\xfe\xff")
 # O começo dos arquivos do Excel (.xlsx, que é um .zip, e .xls).
@@ -130,16 +133,17 @@ def detectar_separador_csv(conteudo: bytes) -> str:
 def detectar_decimal_csv(conteudo: bytes, separador: str) -> str:
     """Descobre se os números têm vírgula ("1,5") ou ponto ("1.5") como decimal.
 
-    Com separador ",", o decimal só pode ser ponto. Sem pistas, devolve ",".
-    Um número como "1.500" (3 algarismos depois do ponto) não conta como pista de
-    ponto: num CSV com ";" ele quase sempre é 1500 com ponto de milhar.
+    Sem pistas, devolve ",". Um número como "1.500" (3 algarismos depois do ponto) não
+    conta como pista de ponto: num CSV com ";" ele quase sempre é 1500 com ponto de
+    milhar. Com separador ",", é ponto, a não ser que haja números entre aspas ("0,5").
     """
-    if separador == ",":
-        return "."
+    padrao = "." if separador == "," else DECIMAL_PADRAO
     com_virgula = com_ponto = 0
     for linha in _linhas_da_amostra(conteudo):
         for campo in _separar_campos(linha, separador):
             campo = campo.strip()
+            if separador == "," and re.fullmatch(MILHAR_AMERICANO, campo):
+                continue  # "1,234" entre aspas também é ambíguo
             if re.fullmatch(r"[-+]?\d+,\d+", campo) or re.fullmatch(
                 r"[-+]?\d{1,3}(\.\d{3})+,\d+", campo
             ):
@@ -148,7 +152,9 @@ def detectar_decimal_csv(conteudo: bytes, separador: str) -> str:
                 continue  # ambíguo: não vota
             elif re.fullmatch(r"[-+]?\d+\.\d+", campo):
                 com_ponto += 1
-    return "." if com_ponto > com_virgula else DECIMAL_PADRAO
+    if com_ponto == com_virgula:
+        return padrao
+    return "." if com_ponto > com_virgula else ","
 
 
 def _tem_numeros_com_milhar(valores: pd.Series) -> bool:
@@ -232,6 +238,26 @@ def _ler_tabela(texto: str, separador: str, **opcoes) -> tuple[pd.DataFrame, lis
     )
 
 
+def _tirar_colunas_sem_nome(tabela: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
+    """Tira as colunas sem nome e sem valores, que sobram de separadores no cabeçalho.
+
+    Devolve a tabela e a frase sobre o que saiu (se saiu alguma).
+    """
+    sobrando = []
+    for posicao, nome in enumerate(tabela.columns):
+        valores = tabela.iloc[:, posicao]
+        vazios = valores.isna() | valores.isin(("", *TEXTOS_QUE_VIRAM_VAZIO))
+        if re.fullmatch(COLUNA_SEM_NOME, str(nome)) and vazios.all():
+            sobrando.append(nome)
+    if not sobrando:
+        return tabela, []
+    mudanca = (
+        f"Tirei {len(sobrando)} coluna(s) sem nome e sem nenhum valor (separadores "
+        "sobrando no fim da primeira linha)."
+    )
+    return tabela.drop(columns=sobrando), [mudanca]
+
+
 def _tipos_das_colunas_de_texto(
     texto: str, separador: str, colunas_de_texto: tuple[str, ...]
 ) -> dict[str, type]:
@@ -280,7 +306,9 @@ def ler_csv(
 
     As colunas_de_texto ficam como estão escritas: "01" não vira 1.
     """
-    if separador == decimal:
+    # Os dois só podem ser vírgula se os números estão entre aspas: "0,5".
+    entre_aspas = detectar_decimal_csv(conteudo, separador) == decimal
+    if separador == decimal and not entre_aspas:
         raise ErroLaboratorio(
             "O separador e o símbolo decimal precisam ser diferentes."
         )
@@ -296,6 +324,7 @@ def ler_csv(
         ) from erro
     if tabela.empty:
         raise ErroLaboratorio("O CSV não tem nenhuma linha de dados.")
+    tabela, _ = _tirar_colunas_sem_nome(tabela)
     if tabela.shape[1] < 2:
         raise ErroLaboratorio(
             "Só encontrei uma coluna no CSV. O separador provavelmente é outro."
@@ -339,6 +368,8 @@ def listar_mudancas_da_leitura(
     como_texto, mudancas = _ler_tabela(
         texto, separador, dtype=str, keep_default_na=False
     )
+    como_texto, sem_nome = _tirar_colunas_sem_nome(como_texto)
+    mudancas += sem_nome
 
     engolidas = _contar_linhas_engolidas(como_texto, separador)
     if engolidas:
@@ -359,7 +390,7 @@ def listar_mudancas_da_leitura(
         )
 
     for nome, vezes in Counter(nomes).items():
-        if vezes > 1:
+        if vezes > 1 and nome.strip():
             mudancas.append(
                 f'A coluna "{nome}" aparece {vezes} vezes: as repetidas ganharam ".1" '
                 "(e assim por diante) no nome."

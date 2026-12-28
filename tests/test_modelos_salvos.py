@@ -408,3 +408,30 @@ def test_colunas_de_texto_deixa_de_fora_verdadeiro_falso_e_modelo_antigo():
     assert modelos_salvos.colunas_de_texto(pacote) == ("codigo",)
     del pacote["perfil"]
     assert modelos_salvos.colunas_de_texto(pacote) == ()
+
+
+def test_modelo_antigo_com_coluna_sem_nome_e_vazia_ainda_preve():
+    x = np.arange(40, dtype=float)
+    tabela = pd.DataFrame({"a": x, "Unnamed: 1": np.nan, "alvo": x * 2})
+    parametros = modelos.parametros_padrao(modelos.ARVORE_DECISAO)
+    escolhas = (REGRESSAO, modelos.ARVORE_DECISAO, parametros, 0.2, 1)
+    for vazia, preve in ((tabela["Unnamed: 1"], True), (x, False)):
+        tabela["Unnamed: 1"] = vazia
+        colunas = ["a", "Unnamed: 1"]
+        resultado = treino.treinar_modelo(tabela, "alvo", colunas, *escolhas)
+        pacote = modelos_salvos.criar_pacote(
+            resultado,
+            {
+                "alvo": "alvo",
+                "colunas": colunas,
+                "tipo_problema": REGRESSAO,
+                "modelo": modelos.ARVORE_DECISAO,
+            },
+            tabela,
+            "teste.csv",
+        )
+        if preve:
+            assert len(modelos_salvos.prever(pacote, tabela[["a"]])) == 40
+        else:  # tinha valores no treino: a falta dela continua sendo um erro
+            with pytest.raises(ErroLaboratorio, match="Unnamed: 1"):
+                modelos_salvos.prever(pacote, tabela[["a"]])

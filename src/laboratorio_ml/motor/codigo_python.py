@@ -14,6 +14,7 @@ import unicodedata
 from laboratorio_ml.motor import exemplos, modelos, preparacao
 from laboratorio_ml.motor.dados import (
     CLASSIFICACAO,
+    COLUNA_SEM_NOME,
     DECIMAL_COM_ZERO,
     LINHA_DO_SEPARADOR,
     MARCAS_DE_UTF16,
@@ -183,6 +184,7 @@ DECIMAL_COM_ZERO = r"{DECIMAL_COM_ZERO}"
 QUEBRA_DE_LINHA_ANTIGA = r"{QUEBRA_DE_LINHA_ANTIGA}"
 LINHA_DO_SEPARADOR = {LINHA_DO_SEPARADOR!r}  # "sep=;", que só serve ao Excel
 MARCAS_DE_UTF16 = {MARCAS_DE_UTF16!r}
+COLUNA_SEM_NOME = r"{COLUNA_SEM_NOME}"
 
 
 def eh_numero(valores):
@@ -227,6 +229,16 @@ def ler_tabela(texto):
     return tabela.reset_index(drop=True)  # a primeira coluna era o nome da linha
 
 
+def tirar_colunas_sem_nome(tabela):
+    # Separadores sobrando na primeira linha criam colunas sem nome e vazias.
+    vazias = [
+        nome
+        for nome in tabela.columns
+        if re.fullmatch(COLUNA_SEM_NOME, str(nome)) and tabela[nome].isna().all()
+    ]
+    return tabela.drop(columns=vazias)
+
+
 def ler_dados():
     conteudo = Path(CAMINHO_DADOS).read_bytes()
     try:
@@ -236,7 +248,7 @@ def ler_dados():
         texto = conteudo.decode("cp1252", errors="replace")
     texto = re.sub(QUEBRA_DE_LINHA_ANTIGA, "\\n", texto)
     texto = re.sub(LINHA_DO_SEPARADOR, "", texto)
-    tabela = ler_tabela(texto)
+    tabela = tirar_colunas_sem_nome(ler_tabela(texto))
     tabela.columns = tirar_espacos([str(nome) for nome in tabela.columns])
     for coluna in tabela.columns:
         if DECIMAL == "," and tem_milhar(tabela[coluna]):

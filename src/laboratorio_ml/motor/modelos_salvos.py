@@ -7,6 +7,7 @@ ao ser aberto, por isso o app nunca aceita um arquivo de modelo enviado por algu
 import hashlib
 import os
 import pickle
+import re
 import warnings
 from functools import partial
 from pathlib import Path
@@ -17,7 +18,7 @@ import sklearn
 
 from laboratorio_ml import config
 from laboratorio_ml.motor import versoes
-from laboratorio_ml.motor.dados import CLASSIFICACAO, ErroLaboratorio
+from laboratorio_ml.motor.dados import CLASSIFICACAO, COLUNA_SEM_NOME, ErroLaboratorio
 from laboratorio_ml.motor.preparacao import eh_numerica
 from laboratorio_ml.motor.treino import TEXTO_VAZIO, preparar_colunas
 
@@ -183,6 +184,15 @@ def _conferir_colunas(pacote: dict, tabela: pd.DataFrame) -> pd.DataFrame:
             if nome not in tabela.columns and nome.strip() in tabela.columns
         }
     )
+    # A leitura agora tira as colunas sem nome e vazias, que modelos antigos podem ter.
+    vazias_no_treino = {
+        coluna: np.nan
+        for coluna in pacote["colunas"]
+        if re.fullmatch(COLUNA_SEM_NOME, coluna)
+        and pacote.get("perfil", {}).get(coluna) == {}
+        and coluna not in tabela.columns
+    }
+    tabela = tabela.assign(**vazias_no_treino)
     faltando = [c for c in pacote["colunas"] if c not in tabela.columns]
     if faltando:
         raise ErroLaboratorio(

@@ -459,3 +459,40 @@ def test_analise_diz_quais_textos_tem_valores_demais_e_da_um_exemplo():
         "peso": "0.5",
         "frase": "x" * dados.MAIOR_EXEMPLO_DE_TEXTO + "…",
     }
+
+
+@pytest.mark.parametrize(
+    "conteudo",
+    [b"a;b;\n1;x;\n2;y;\n", b"a;b;;\n1;x;;\n2;y;;\n", b"a;b; \n1;x;\n2;y;NA\n"],
+    ids=["uma", "duas", "nome_so_com_espaco"],
+)
+def test_coluna_sem_nome_e_vazia_sai_da_tabela_com_aviso(conteudo):
+    tabela = dados.ler_csv(conteudo, ";", ",")
+    assert tabela.to_dict("list") == {"a": [1, 2], "b": ["x", "y"]}
+    mudancas = dados.listar_mudancas_da_leitura(conteudo, ";", ",")
+    assert "sem nome e sem nenhum valor" in mudancas[0]
+    assert not any("aparece" in mudanca for mudanca in mudancas)
+
+
+def test_coluna_sem_nome_com_valores_continua_na_tabela():
+    conteudo = b"a;b;\n1;x;\n2;y;9\n"
+    assert dados.ler_csv(conteudo, ";", ",").shape == (2, 3)
+    assert dados.listar_mudancas_da_leitura(conteudo, ";", ",") == []
+
+
+@pytest.mark.parametrize(
+    ("conteudo", "decimal", "valores"),
+    [
+        (b'a,b\n"0,5",x\n"1,25",y\n2,z\n', ",", [0.5, 1.25, 2.0]),
+        (b'a,b\n"1.234,5",x\n"0,5",y\n', ",", [1234.5, 0.5]),
+        (b'a,b\n0.5,"x, y"\n1.5,"1,2"\n2.5,z\n', ".", [0.5, 1.5, 2.5]),
+        (b'a,b\n"1,234",x\n"5,678",y\n', ".", ["1,234", "5,678"]),  # ambíguo
+    ],
+    ids=["entre_aspas", "com_milhar", "ponto", "milhar_americano"],
+)
+def test_decimal_com_virgula_entre_aspas_num_csv_separado_por_virgula(
+    conteudo, decimal, valores
+):
+    assert dados.detectar_separador_csv(conteudo) == ","
+    assert dados.detectar_decimal_csv(conteudo, ",") == decimal
+    assert dados.ler_csv(conteudo, ",", decimal)["a"].tolist() == valores

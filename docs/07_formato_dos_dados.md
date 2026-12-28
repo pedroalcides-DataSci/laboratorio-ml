@@ -9,7 +9,7 @@ O que enviar em cada tela. Em todos os casos os dados são uma **tabela**: uma l
 | **Primeira linha** | Os nomes das colunas. |
 | **Linhas** | Cada linha é um exemplo (um dia, um cliente, uma venda). |
 | **Separador** | `;` (ponto e vírgula), `,` (vírgula) ou tabulação. O app descobre sozinho (**Automático**), e você pode escolher na mão. |
-| **Símbolo decimal** | Vírgula (`1,5`) ou ponto (`1.5`). Também **Automático**. Precisa ser diferente do separador. |
+| **Símbolo decimal** | Vírgula (`1,5`) ou ponto (`1.5`). Também **Automático**. Precisa ser diferente do separador, a não ser que os números estejam entre aspas (`"0,5"`). |
 | **Codificação** | UTF-8, o padrão do Excel no Windows ou o "Texto Unicode" dele (UTF-16). O app descobre sozinho. |
 | **Tamanho mínimo** | 2 colunas e 10 linhas com o alvo preenchido. |
 | **Nomes das colunas** | Curtos e sem repetição. Evite acentos se puder. Espaços no começo e no fim são tirados; nomes repetidos ganham `.1`, `.2`. |
@@ -21,7 +21,7 @@ Uma primeira linha `sep=;`, que alguns programas gravam para o Excel, é ignorad
 
 Uma aspa (`"`) que abre e não fecha junta várias linhas numa célula só. O app avisa quando parece que isso aconteceu.
 
-Separadores sobrando no fim das linhas (`1;2;`) são ignorados, com aviso. Se as linhas têm mais valores do que há nomes na primeira linha, o app não lê e explica.
+Separadores sobrando no fim das linhas (`1;2;`) são ignorados, com aviso, também quando sobram na primeira linha. Se as linhas têm mais valores do que há nomes na primeira linha, o app não lê e explica.
 
 Quando a leitura muda alguma coisa (textos virando vazio, nomes repetidos ou com espaços, números com milhar), o app mostra a lista do que mudou.
 
