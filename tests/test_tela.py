@@ -1,6 +1,8 @@
 import json
 import os
 import re
+import sqlite3
+from contextlib import closing
 from types import SimpleNamespace
 
 import numpy as np
@@ -1378,6 +1380,32 @@ def test_modelo_salvo_sem_perfil_avisa_que_nao_confere_dados_estranhos(tela):
     pagina = abrir_pagina_prever()
     assert not pagina.exception
     assert any("antes dos avisos de dados estranhos" in c.value for c in pagina.caption)
+
+
+def test_prever_recusa_modelo_que_ficou_no_numero_de_outro_experimento(tela):
+    """Backup juntado muda os números; a pasta de modelos copiada continua com os velhos."""
+    tela.button(key="treinar").click().run()  # Nº 1, apagado: o backup só tem o Nº 2
+    tela.button(key="treinar").click().run()
+    tela.button(key="salvar_modelo").click().run()
+    tela.button(key="treinar").click().run()  # Nº 3
+    historico.apagar_experimentos([1])
+    backup = historico.exportar_banco()
+    config.CAMINHO_HISTORICO.unlink()
+    modelo = modelos_salvos._caminho(2)
+    guardado, impressao = modelo.read_bytes(), modelo.with_suffix(".sha256")
+    texto = impressao.read_text()
+    assert historico.importar_banco(backup)["novos"] == 2  # agora são o Nº 1 e o Nº 2
+    modelo.parent.mkdir()
+    modelo.write_bytes(guardado)
+    impressao.write_text(texto)
+    # No teste os treinos acontecem no mesmo segundo: aqui o novo Nº 2 ganha outra data.
+    with closing(sqlite3.connect(config.CAMINHO_HISTORICO)) as banco, banco:
+        banco.execute("UPDATE experimentos SET data_hora = '2026-01-01' WHERE id = 2")
+
+    pagina = abrir_pagina_prever()
+    assert not pagina.exception
+    assert any("é de outro experimento" in e.value for e in pagina.error)
+    assert "apagar_modelo" in [b.key for b in pagina.button]
 
 
 def test_prever_recusa_um_modelo_alterado_e_ainda_deixa_apagar(tela):

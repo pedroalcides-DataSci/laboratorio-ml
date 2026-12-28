@@ -222,6 +222,7 @@ def mostrar() -> None:
     _mostrar_arquivo_do_modelo(por_numero[numero])
     try:
         pacote = _abrir_modelo_guardado(numero, modelos_salvos.marca_do_arquivo(numero))
+        modelos_salvos.conferir_dono(pacote, por_numero[numero])
         _mostrar_resumo(pacote)
         escolha = escolha_dados.escolher_csv(
             "prever_",

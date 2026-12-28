@@ -468,16 +468,29 @@ def test_backup_com_formato_errado_e_ignorado_e_o_historico_continua_abrindo(
     assert pagina_historico.listar_etiquetas(historico.listar_experimentos()) == []
 
 
-def test_banco_novo_apaga_modelos_de_um_historico_antigo(tmp_path):
+def test_banco_novo_separa_modelos_de_outro_historico_sem_apagar(tmp_path):
     pasta = tmp_path / "nova" / config.NOME_PASTA_MODELOS
     pasta.mkdir(parents=True)
     (pasta / "modelo_1.pkl").write_bytes(b"x")
     (pasta / "modelo_1.sha256").write_text("abc")
-    (pasta / "leia-me.txt").write_text("fica")
     historico.listar_experimentos()  # cria o banco novo
-    assert not (pasta / "modelo_1.pkl").exists()
-    assert not (pasta / "modelo_1.sha256").exists()
-    assert (pasta / "leia-me.txt").exists()
+    assert not pasta.exists()
+    (separada,) = pasta.parent.glob("modelos_sem_historico_*")
+    assert (separada / "modelo_1.pkl").read_bytes() == b"x"
+    assert (separada / "modelo_1.sha256").read_text() == "abc"
+
+
+def test_banco_novo_abre_mesmo_se_nao_der_para_mudar_a_pasta(tmp_path, monkeypatch):
+    pasta = tmp_path / "nova" / config.NOME_PASTA_MODELOS
+    pasta.mkdir(parents=True)
+    (pasta / "modelo_1.pkl").write_bytes(b"x")
+
+    def recusar(*_):
+        raise PermissionError("arquivo em uso")
+
+    monkeypatch.setattr(type(pasta), "rename", recusar)
+    assert historico.listar_experimentos() == []
+    assert (pasta / "modelo_1.pkl").exists()
 
 
 def test_comparar_validacao_sem_a_nota_do_chute_ou_do_modelo_nao_quebra():

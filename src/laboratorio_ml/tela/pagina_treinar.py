@@ -515,7 +515,8 @@ def _mostrar_salvar_modelo(resultado: dict) -> None:
     """Botão para guardar o modelo treinado e usá-lo depois na página Prever."""
     numero = resultado["numero"]
     st.markdown("**Usar este modelo depois**")
-    if historico.buscar_experimento(numero) is None:
+    experimento = historico.buscar_experimento(numero)
+    if experimento is None:
         # Sem isto, o arquivo salvo ficaria sem dono: não aparece no Prever nem é apagado.
         st.caption(
             f"O experimento Nº {numero} foi apagado do histórico, então este modelo "
@@ -536,7 +537,11 @@ def _mostrar_salvar_modelo(resultado: dict) -> None:
     if st.button("Salvar este modelo", key="salvar_modelo"):
         tabela, escolhas = st.session_state["base_curva"]
         pacote = modelos_salvos.criar_pacote(
-            resultado, escolhas, tabela, resultado["nome_dados"]
+            resultado,
+            escolhas,
+            tabela,
+            resultado["nome_dados"],
+            experimento["data_hora"],
         )
         modelos_salvos.salvar_modelo(numero, pacote)
         tamanho = formato.formatar_tamanho(modelos_salvos.tamanho_em_mb(numero))

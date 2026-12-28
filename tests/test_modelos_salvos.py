@@ -21,6 +21,9 @@ def usar_pasta_temporaria(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "CAMINHO_HISTORICO", tmp_path / "teste.db")
 
 
+HOJE = "2026-12-28 10:00:00"
+
+
 def treinar_e_salvar(nome_exemplo, tipo, modelo=modelos.ARVORE_DECISAO, numero=1):
     tabela = exemplo_com_alvo(nome_exemplo)
     colunas = [c for c in tabela.columns if c != "alvo"]
@@ -40,7 +43,9 @@ def treinar_e_salvar(nome_exemplo, tipo, modelo=modelos.ARVORE_DECISAO, numero=1
         0.2,
         42,
     )
-    pacote = modelos_salvos.criar_pacote(resultado, escolhas, tabela, nome_exemplo)
+    pacote = modelos_salvos.criar_pacote(
+        resultado, escolhas, tabela, nome_exemplo, HOJE
+    )
     modelos_salvos.salvar_modelo(numero, pacote)
     return tabela, pacote
 
@@ -223,7 +228,7 @@ def treinar_com_texto_e_numero():
         0.2,
         42,
     )
-    return modelos_salvos.criar_pacote(resultado, escolhas, tabela, "casas")
+    return modelos_salvos.criar_pacote(resultado, escolhas, tabela, "casas", HOJE)
 
 
 def test_prever_avisa_de_categoria_nova_e_de_numero_fora_da_faixa():
@@ -395,6 +400,15 @@ def test_modelo_antigo_sem_impressao_abre_e_e_marcado():
     assert modelos_salvos.carregar_modelo(1)["sem_impressao"] is True
 
 
+def test_modelo_so_serve_ao_experimento_de_onde_veio():
+    treinar_e_salvar(IRIS, CLASSIFICACAO)
+    pacote = modelos_salvos.carregar_modelo(1)
+    modelos_salvos.conferir_dono(pacote, {"id": 1, "data_hora": HOJE})
+    outro = {"id": 1, "data_hora": "2026-12-20 08:00:00"}
+    with pytest.raises(ErroLaboratorio, match="é de outro experimento"):
+        modelos_salvos.conferir_dono(pacote, outro)
+
+
 def test_apagar_modelo_remove_o_arquivo_e_a_impressao():
     treinar_e_salvar(IRIS, CLASSIFICACAO)
     modelos_salvos.apagar_modelo(1)
@@ -454,6 +468,7 @@ def test_modelo_antigo_com_coluna_sem_nome_e_vazia_ainda_preve():
             },
             tabela,
             "teste.csv",
+            HOJE,
         )
         if preve:
             assert len(modelos_salvos.prever(pacote, tabela[["a"]])) == 40

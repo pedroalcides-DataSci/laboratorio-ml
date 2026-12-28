@@ -48,9 +48,16 @@ def _versoes_diferentes(pacote: dict) -> list[str]:
 
 
 def criar_pacote(
-    resultado: dict, escolhas: dict, tabela: pd.DataFrame, nome_dados: str
+    resultado: dict,
+    escolhas: dict,
+    tabela: pd.DataFrame,
+    nome_dados: str,
+    data_hora: str,
 ) -> dict:
-    """Junta o modelo treinado com o que é preciso para usá-lo depois."""
+    """Junta o modelo treinado com o que é preciso para usá-lo depois.
+
+    A data e hora do experimento diz de quem é o modelo (ver conferir_dono).
+    """
     colunas = escolhas["colunas"]
     return {
         "fluxo": resultado["fluxo"],
@@ -62,6 +69,7 @@ def criar_pacote(
         "alvo": escolhas["alvo"],
         "modelo": escolhas["modelo"],
         "dados": nome_dados,
+        "data_hora": data_hora,
         "versao_sklearn": sklearn.__version__,
         "versoes": versoes.versoes_das_bibliotecas(),
     }
@@ -155,6 +163,22 @@ def carregar_modelo(numero: int) -> dict:
     pacote["versoes_diferentes"] = _versoes_diferentes(pacote)
     pacote["versao_diferente"] = bool(pacote["versoes_diferentes"])
     return pacote
+
+
+def conferir_dono(pacote: dict, experimento: dict) -> None:
+    """Gera ErroLaboratorio se o modelo salvo é de outro experimento.
+
+    O arquivo só leva o número, e os números mudam quando um backup é juntado: um modelo
+    copiado de outro computador poderia aparecer no experimento errado.
+    """
+    if pacote.get("data_hora", experimento["data_hora"]) != experimento["data_hora"]:
+        raise ErroLaboratorio(
+            f"O modelo guardado com o Nº {experimento['id']} é de outro experimento "
+            f"({pacote['modelo']}, treinado em {pacote['data_hora'][:16]}). Isso "
+            "acontece quando a pasta dos modelos é copiada sem o arquivo historico.db. "
+            "A página Documentação, na aba Histórico e Prever, explica como copiar os "
+            "dois juntos."
+        )
 
 
 def colunas_de_texto(pacote: dict) -> tuple[str, ...]:

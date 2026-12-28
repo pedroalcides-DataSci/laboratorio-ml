@@ -2,7 +2,7 @@
 
 import json
 import sqlite3
-from contextlib import closing
+from contextlib import closing, suppress
 from datetime import datetime
 
 from laboratorio_ml import config
@@ -147,15 +147,20 @@ def _tabela_existe(conexao: sqlite3.Connection) -> bool:
     return achado is not None
 
 
-def _apagar_modelos_orfaos() -> None:
-    """Banco novo: modelos de um histórico antigo não pertencem a ninguém.
+def _separar_modelos_sem_historico() -> None:
+    """Banco novo: guarda em outra pasta os modelos que vieram de outro histórico.
 
-    Sem isto, o experimento Nº 1 novo "herdaria" o modelo salvo do Nº 1 antigo.
+    Sem isto, o experimento Nº 1 novo "herdaria" o modelo salvo do Nº 1 antigo. Nada é
+    apagado: quem copiou os modelos sem o historico.db ainda pode trazê-los de volta.
     """
     pasta = config.CAMINHO_HISTORICO.parent / config.NOME_PASTA_MODELOS
-    for padrao in ("modelo_*.pkl", "modelo_*.sha256"):
-        for arquivo in pasta.glob(padrao):
-            arquivo.unlink(missing_ok=True)
+    if not any(pasta.glob("modelo_*.pkl")):
+        return
+    momento = datetime.now().strftime("%Y-%m-%d_%Hh%Mm%Ss")
+    # Outra aba pode ter mudado a pasta antes, ou o Windows pode estar usando um arquivo.
+    # Mesmo assim a página Prever recusa o modelo que não é do experimento.
+    with suppress(OSError):
+        pasta.rename(pasta.with_name(f"{pasta.name}_sem_historico_{momento}"))
 
 
 def _abrir_banco() -> sqlite3.Connection:
@@ -167,7 +172,7 @@ def _abrir_banco() -> sqlite3.Connection:
         # Zera o que for apagado: sem isto o texto continuaria dentro do arquivo.
         conexao.execute("PRAGMA secure_delete = ON")
         if not _tabela_existe(conexao):
-            _apagar_modelos_orfaos()
+            _separar_modelos_sem_historico()
         conexao.execute(CRIAR_TABELA)
         _atualizar_tabela(conexao)
     except BaseException:

@@ -114,7 +114,7 @@ uv run laboratorio-ml
 
 ### Onde ficam os seus dados
 
-Tudo o que você faz fica **só no seu computador**, dentro da pasta do projeto, em `dados`: o histórico de experimentos (`dados\processados\historico.db`) e os modelos salvos (`dados\processados\modelos`). Antes de apagar a pasta do projeto, baixe o histórico na página **Histórico**, em "Backup do histórico".
+Tudo o que você faz fica **só no seu computador**, dentro da pasta do projeto, em `dados`: o histórico de experimentos (`dados\processados\historico.db`) e os modelos salvos (`dados\processados\modelos`). Antes de apagar a pasta do projeto, baixe o histórico na página **Histórico**, em "Backup do histórico". Para guardar também os modelos, copie **juntos** o arquivo `historico.db` e a pasta `modelos`, com o app fechado. No lugar novo, cole os dois antes de abrir o app pela primeira vez.
 
 ### Se algo der errado
 
@@ -126,7 +126,7 @@ Tudo o que você faz fica **só no seu computador**, dentro da pasta do projeto,
 | `uv run` diz que não encontra o projeto | Você não está na pasta certa. Rode `dir`: precisa listar `pyproject.toml`. Entre na pasta com o `cd` do passo 3. |
 | Erro de rede ou de download | Confira a internet e rode `uv run laboratorio-ml` de novo: ele aproveita o que já foi baixado. Em rede de empresa ou escola, o acesso a `github.com` e `pypi.org` pode estar bloqueado. |
 | O navegador não abriu | Abra `http://localhost:8501` (ou o endereço que o terminal mostrar). |
-| Quer desinstalar | Apague a pasta `laboratorio-ml-master` (baixe antes o backup do histórico, se quiser guardá-lo). Para tirar também o uv: `winget uninstall --id=astral-sh.uv`. |
+| Quer desinstalar | Apague a pasta `laboratorio-ml-master` (se quiser guardar o histórico e os modelos, veja antes "Onde ficam os seus dados"). Para tirar também o uv: `winget uninstall --id=astral-sh.uv`. |
 
 ## O que dá para fazer
 

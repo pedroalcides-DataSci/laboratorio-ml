@@ -51,11 +51,21 @@ Abra **Backup do histórico**.
   - Linhas com dados quebrados são ignoradas, e o app diz quantas.
   - Aceita backups de versões antigas do app.
 
-**O backup não inclui os modelos salvos** (a pasta `dados/processados/modelos/`). Para guardar os modelos, copie a pasta.
+**O backup não inclui os modelos salvos.** Juntar um backup muda os números dos experimentos, e cada modelo é ligado ao número do seu. Para levar os modelos junto, siga a parte abaixo.
 
 **O backup leva alguns valores do seu CSV:** a regra da árvore pequena cita valores das colunas, como em `bairro é Jardins?`. Se os dados são pessoais, pense nisso antes de passar o arquivo para alguém.
 
 Dica: faça um backup depois de uma sessão longa de testes e antes de atualizar o projeto.
+
+### Mudar de computador ou de pasta com os modelos
+
+1. Feche o app nos dois lugares.
+2. Copie **juntos** o arquivo `historico.db` e a pasta `modelos`. Os dois ficam em `dados/processados/`.
+3. Cole os dois na pasta `dados/processados/` do lugar novo, **antes de abrir o app lá** pela primeira vez. Se a pasta ainda não existe, crie.
+
+Se o lugar novo já tem um histórico, colar o `historico.db` por cima **apaga o que estava lá**. Nesse caso, junte pelo backup e treine de novo os modelos de que precisa.
+
+Se você copiar só a pasta `modelos`, o app não acha os experimentos dela. Ele muda o nome da pasta para `modelos_sem_historico_` mais a data, sem apagar nada. Para trazer os modelos de volta, feche o app, cole o `historico.db` certo e volte o nome da pasta para `modelos`.
 
 ## Prever
 
@@ -70,6 +80,8 @@ Depois de salvar, o app mostra o tamanho do arquivo (um Random Forest com muitos
 O app só abre modelos que ele mesmo salvou. Não aceita arquivos de modelo enviados, porque esses arquivos (formato `pickle`) podem executar código ao abrir. **Abra só modelos criados por você.**
 
 Junto com cada modelo, o app grava uma **impressão digital** do arquivo (um código que muda se qualquer byte mudar). Antes de abrir, ele confere: se o arquivo foi alterado ou estragou, o app não abre. Isso protege contra erros e trocas por engano, mas não contra alguém que tenha acesso à sua pasta e troque o arquivo e a impressão juntos. Modelos salvos antes dessa conferência continuam abrindo, com um aviso.
+
+Ele também confere se o modelo é mesmo do experimento escolhido. Se não for, avisa e não prevê.
 
 ### Usar o modelo
 
