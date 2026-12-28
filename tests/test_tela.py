@@ -1304,6 +1304,30 @@ def test_prever_so_monta_o_csv_de_download_quando_a_pessoa_clica(tela, monkeypat
     assert chamadas == []
 
 
+def test_baixar_previsoes_leva_todas_as_linhas_e_nao_so_as_da_tela(
+    tela_csv, monkeypatch
+):
+    linhas = [f"{i % 9};{(i % 9) * 100}" for i in range(80)]
+    _enviar_csv(tela_csv, "andar;preco", linhas).set_value(["andar"]).run()
+    salvar_um_modelo(tela_csv)
+    baixados = []
+    monkeypatch.setattr(
+        st, "download_button", lambda *_, data, **__: baixados.append(data)
+    )
+    quantas = pagina_prever.LINHAS_NA_TELA + 50
+    pagina = abrir_pagina_prever()
+    novas = "andar;x\n" + "".join(f"{i % 9};{i}\n" for i in range(quantas))
+    pagina.file_uploader(key="prever_arquivo").set_value(
+        ("novas.csv", novas.encode(), "text/csv")
+    ).run()
+    pagina.button(key="prever").click().run()
+    assert not pagina.exception and not pagina.error
+    assert len(pagina.dataframe[-1].value) == pagina_prever.LINHAS_NA_TELA
+    baixado = baixados[-1]().decode("utf-8-sig").splitlines()
+    assert len(baixado) == 1 + quantas
+    assert baixado[-1].startswith(f"{(quantas - 1) % 9};{quantas - 1};")
+
+
 def test_prever_nao_avisa_quando_as_linhas_sao_como_as_do_treino(tela):
     numero = salvar_um_modelo(tela)
     pacote = modelos_salvos.carregar_modelo(numero)

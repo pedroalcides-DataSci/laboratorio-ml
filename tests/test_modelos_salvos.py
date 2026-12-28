@@ -1,4 +1,6 @@
 import os
+import pickle
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -362,6 +364,29 @@ def test_arquivo_alterado_fora_do_app_nao_e_aberto():
     caminho.write_bytes(caminho.read_bytes() + b"x")
     with pytest.raises(ErroLaboratorio, match="alterado fora do app"):
         modelos_salvos.carregar_modelo(1)
+
+
+class _CodigoAoAbrir:
+    """Um objeto que, ao ser aberto pelo pickle, cria um arquivo (o código de alguém)."""
+
+    def __init__(self, marcador):
+        self.marcador = marcador
+
+    def __reduce__(self):
+        return Path.touch, (self.marcador,)
+
+
+def test_modelo_trocado_por_outro_e_recusado_antes_de_ser_aberto(tmp_path):
+    # Abrir um arquivo de modelo executa código: recusar depois já seria tarde.
+    treinar_e_salvar(IRIS, CLASSIFICACAO)
+    marcador = tmp_path / "o_codigo_rodou"
+    conteudo = pickle.dumps(_CodigoAoAbrir(marcador))
+    modelos_salvos._caminho(1).write_bytes(conteudo)
+    with pytest.raises(ErroLaboratorio, match="alterado fora do app"):
+        modelos_salvos.carregar_modelo(1)
+    assert not marcador.exists()
+    pickle.loads(conteudo)  # prova que o arquivo de teste rodaria mesmo o código
+    assert marcador.exists()
 
 
 def test_modelo_antigo_sem_impressao_abre_e_e_marcado():
