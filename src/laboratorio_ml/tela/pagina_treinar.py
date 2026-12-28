@@ -783,8 +783,8 @@ def _avisar_linhas_repetidas(repetidas: int, total_de_linhas: int) -> None:
         )
 
 
-def _mostrar_escolhas(fonte: str) -> dict | None:
-    """Mostra os passos até o botão de treinar. Devolve a assinatura dos controles."""
+def _mostrar_dados(fonte: str) -> tuple[str, str, pd.DataFrame] | None:
+    """Passo 1: escolhe e mostra os dados. Devolve identificação, nome e tabela."""
     st.subheader("1. Dados")
     escolha = _escolher_dados(fonte)
     if escolha is None:
@@ -797,7 +797,15 @@ def _mostrar_escolhas(fonte: str) -> dict | None:
         column_config=formato.alinhar_numeros_a_direita(tabela),
     )
     _mostrar_exploracao(identificacao, tabela)
+    return escolha
 
+
+def _escolher_problema(identificacao: str, tabela: pd.DataFrame) -> tuple[str, dict]:
+    """Passo 2: escolhe o alvo, o tipo de problema e as colunas.
+
+    Devolve também a chave dos controles, que muda com os dados e o alvo para as
+    sugestões serem refeitas.
+    """
     st.subheader("2. O que prever")
     nomes = tabela.columns.tolist()
     alvo = st.selectbox(
@@ -806,7 +814,6 @@ def _mostrar_escolhas(fonte: str) -> dict | None:
         index=len(nomes) - 1,
         key=f"alvo_{identificacao}",
     )
-    # A chave muda com os dados e o alvo, para as sugestões serem refeitas.
     chave = f"{identificacao}_{alvo}"
     tipo_problema = st.radio(
         "Tipo de problema",
@@ -827,107 +834,161 @@ def _mostrar_escolhas(fonte: str) -> dict | None:
     )
     _avisar_colunas_suspeitas(analise, alvo, colunas)
     _avisar_linhas_repetidas(analise["repetidas"], len(tabela))
+    return chave, {"alvo": alvo, "tipo_problema": tipo_problema, "colunas": colunas}
 
+
+def _escolher_separacao(chave: str, colunas_do_tempo: list[str]) -> dict:
+    """Escolhe como separar o teste, o tamanho dele e a semente."""
+    divisao = _escolher_divisao(chave, colunas_do_tempo)
+    tamanho_teste = st.slider(
+        "Parte dos dados usada no teste",
+        config.TAMANHO_TESTE_MINIMO,
+        config.TAMANHO_TESTE_MAXIMO,
+        config.TAMANHO_TESTE_PADRAO,
+        0.05,
+        format="percent",
+        key="tamanho_teste",
+    )
+    repete = "resultado" if treino.divisao_no_tempo(divisao) else "sorteio"
+    semente = st.number_input(
+        f"Semente (repete o mesmo {repete})",
+        min_value=0,
+        max_value=config.SEMENTE_MAXIMA,
+        value=config.SEMENTE_PADRAO,
+        key="semente",
+    )
+    return {"divisao": divisao, "tamanho_teste": tamanho_teste, "semente": semente}
+
+
+def _escolher_modelo(
+    chave: str, tipo_problema: str, colunas_do_tempo: list[str]
+) -> tuple[dict, dict]:
+    """Passo 3: escolhe o modelo e como treinar.
+
+    Devolve as escolhas do treino e as da conferência: repetições da validação (treino
+    normal) ou faixas e nota (busca de parâmetros). Sem busca, "faixas" é None.
+    """
     st.subheader("3. Modelo")
     modelo = st.selectbox("Modelo", list(modelos.PARAMETROS), key="modelo")
     modo_busca = _escolher_modo(modelo) == controles.MODO_BUSCA
+    conferencia = {"repeticoes": 0, "faixas": None, "nota_busca": None}
     esquerda, direita = st.columns(2)
     with esquerda:
         if modo_busca:
-            parametros, faixas = busca_na_tela.escolher_busca(modelo, tipo_problema)
+            parametros, conferencia["faixas"] = busca_na_tela.escolher_busca(
+                modelo, tipo_problema
+            )
         else:
             parametros = _escolher_parametros(modelo, tipo_problema)
     with direita:
-        divisao = _escolher_divisao(chave, [nome for nome in nomes if nome != alvo])
-        tamanho_teste = st.slider(
-            "Parte dos dados usada no teste",
-            config.TAMANHO_TESTE_MINIMO,
-            config.TAMANHO_TESTE_MAXIMO,
-            config.TAMANHO_TESTE_PADRAO,
-            0.05,
-            format="percent",
-            key="tamanho_teste",
-        )
-        repete = "resultado" if treino.divisao_no_tempo(divisao) else "sorteio"
-        semente = st.number_input(
-            f"Semente (repete o mesmo {repete})",
-            min_value=0,
-            max_value=config.SEMENTE_MAXIMA,
-            value=config.SEMENTE_PADRAO,
-            key="semente",
-        )
+        separacao = _escolher_separacao(chave, colunas_do_tempo)
         if modo_busca:
-            nota_busca = st.selectbox(
+            conferencia["nota_busca"] = st.selectbox(
                 "Escolher a melhor combinação pela nota",
                 list(treino.METRICAS[tipo_problema]),
                 key=f"nota_busca_{tipo_problema}",
             )
-            repeticoes = 0
         else:
-            repeticoes = _escolher_validacao(treino.divisao_no_tempo(divisao))
+            conferencia["repeticoes"] = _escolher_validacao(
+                treino.divisao_no_tempo(separacao["divisao"])
+            )
     escolha_preparacao = _escolher_preparacao()
     _avisar_texto_em_ordem(modelo, escolha_preparacao)
-
     escolhas = {
-        "alvo": alvo,
-        "colunas": treino.tirar_coluna_do_tempo(colunas, divisao),
-        "tipo_problema": tipo_problema,
         "modelo": modelo,
         "parametros": parametros,
-        "tamanho_teste": tamanho_teste,
-        "semente": semente,
         "preparacao": escolha_preparacao,
-        "divisao": divisao,
+        **separacao,
     }
-    assinatura = montar_assinatura(
-        identificacao,
-        escolhas,
-        repeticoes,
-        faixas if modo_busca else None,
-        nota_busca if modo_busca else None,
-    )
-    if modo_busca:
-        motivo = busca_na_tela.explicar_combinacoes(faixas)
-        total = busca.contar_combinacoes(faixas)
-        if motivo:
-            st.caption(motivo)
-        else:
-            valores = busca_na_tela.descrever_valores_da_busca(
-                modelo, tipo_problema, faixas
-            )
-            st.caption(f"A busca testará {total} combinações.\n\n{valores}")
-        if st.button(
-            "Buscar os melhores parâmetros",
-            type="primary",
-            key="buscar",
-            disabled=motivo is not None,
-        ):
-            repeticao.cancelar_repeticao()
-            st.session_state.pop("resultado", None)
-            st.session_state.pop("curva_aprendizado", None)
-            busca_na_tela.buscar_e_salvar(
-                nome_dados,
-                dados.calcular_impressao_digital(tabela),
-                tabela,
-                escolhas,
-                parametros,
-                faixas,
-                nota_busca,
-            )
-            _guardar_origem_do_resultado(fonte, assinatura)
+    return escolhas, conferencia
+
+
+def _mostrar_botao_de_buscar(
+    nome_dados: str,
+    tabela: pd.DataFrame,
+    escolhas: dict,
+    faixas: dict,
+    nota_busca: str,
+) -> bool:
+    """Diz o que a busca testará e mostra o botão. Devolve True se a busca rodou."""
+    motivo = busca_na_tela.explicar_combinacoes(faixas)
+    if motivo:
+        st.caption(motivo)
     else:
-        area_do_nome = st.empty()
-        nome_experimento = _escolher_nome_do_experimento(area_do_nome)
-        if st.button("Treinar", type="primary", key="treinar"):
-            repeticao.cancelar_repeticao()
-            st.session_state.pop("busca", None)
-            _treinar_e_salvar(
-                nome_dados, tabela, escolhas, repeticoes, nome_experimento
-            )
-            # Troca o campo por um vazio já agora: senão ele mostraria o nome antigo, e
-            # o próximo treino seria salvo sem nome.
-            _escolher_nome_do_experimento(area_do_nome)
-            _guardar_origem_do_resultado(fonte, assinatura)
+        valores = busca_na_tela.descrever_valores_da_busca(
+            escolhas["modelo"], escolhas["tipo_problema"], faixas
+        )
+        total = busca.contar_combinacoes(faixas)
+        st.caption(f"A busca testará {total} combinações.\n\n{valores}")
+    if not st.button(
+        "Buscar os melhores parâmetros",
+        type="primary",
+        key="buscar",
+        disabled=motivo is not None,
+    ):
+        return False
+    repeticao.cancelar_repeticao()
+    st.session_state.pop("resultado", None)
+    st.session_state.pop("curva_aprendizado", None)
+    busca_na_tela.buscar_e_salvar(
+        nome_dados,
+        dados.calcular_impressao_digital(tabela),
+        tabela,
+        escolhas,
+        escolhas["parametros"],
+        faixas,
+        nota_busca,
+    )
+    return True
+
+
+def _mostrar_botao_de_treinar(
+    nome_dados: str, tabela: pd.DataFrame, escolhas: dict, repeticoes: int
+) -> bool:
+    """Mostra o campo de nome e o botão. Devolve True se o treino rodou."""
+    area_do_nome = st.empty()
+    nome_experimento = _escolher_nome_do_experimento(area_do_nome)
+    if not st.button("Treinar", type="primary", key="treinar"):
+        return False
+    repeticao.cancelar_repeticao()
+    st.session_state.pop("busca", None)
+    _treinar_e_salvar(nome_dados, tabela, escolhas, repeticoes, nome_experimento)
+    # Troca o campo por um vazio já agora: senão ele mostraria o nome antigo, e o
+    # próximo treino seria salvo sem nome.
+    _escolher_nome_do_experimento(area_do_nome)
+    return True
+
+
+def _mostrar_escolhas(fonte: str) -> dict | None:
+    """Mostra os passos até o botão de treinar. Devolve a assinatura dos controles."""
+    escolha = _mostrar_dados(fonte)
+    if escolha is None:
+        return None
+    identificacao, nome_dados, tabela = escolha
+    chave, problema = _escolher_problema(identificacao, tabela)
+    colunas_do_tempo = [nome for nome in tabela.columns if nome != problema["alvo"]]
+    escolhas, conferencia = _escolher_modelo(
+        chave, problema["tipo_problema"], colunas_do_tempo
+    )
+    escolhas |= problema
+    escolhas["colunas"] = treino.tirar_coluna_do_tempo(
+        problema["colunas"], escolhas["divisao"]
+    )
+    assinatura = montar_assinatura(identificacao, escolhas, **conferencia)
+    if conferencia["faixas"] is None:
+        rodou = _mostrar_botao_de_treinar(
+            nome_dados, tabela, escolhas, conferencia["repeticoes"]
+        )
+    else:
+        rodou = _mostrar_botao_de_buscar(
+            nome_dados,
+            tabela,
+            escolhas,
+            conferencia["faixas"],
+            conferencia["nota_busca"],
+        )
+    if rodou:
+        _guardar_origem_do_resultado(fonte, assinatura)
     return assinatura
 
 

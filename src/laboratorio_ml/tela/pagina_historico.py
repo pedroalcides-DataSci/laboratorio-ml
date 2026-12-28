@@ -835,25 +835,8 @@ def _avisar_de_versoes_antigas() -> None:
         st.caption(f"{quantos} aqui. Nada foi apagado do arquivo do histórico.")
 
 
-def mostrar() -> None:
-    """Desenha a página inteira."""
-    st.title("Histórico de experimentos")
-    mensagem_apagar = st.session_state.pop("mensagem_apagar", None)
-    if mensagem_apagar:
-        st.success(mensagem_apagar)
-    _mostrar_backup()
-    _avisar_de_versoes_antigas()
-    todos = historico.listar_experimentos()
-    if not todos:
-        st.info(
-            "Nenhum experimento ainda. Treine um modelo nas páginas Exemplos ou Meu CSV."
-        )
-        return
-
-    experimentos = _filtrar_experimentos(todos)
-    if not experimentos:
-        st.info("Nenhum experimento combina com esses filtros.")
-        return
+def _mostrar_lista(experimentos: list[dict]) -> list[dict]:
+    """Mostra a tabela dos experimentos e devolve os que a pessoa marcou."""
     for nome in encontrar_dados_alterados(experimentos):
         st.warning(
             f'Os dados "{formato.proteger_markdown(nome)}" aparecem com conteúdos diferentes (coluna Impressão). '
@@ -869,18 +852,22 @@ def mostrar() -> None:
         selection_mode="multi-row",
         key=chave_da_tabela(experimentos),
     )
-    # As linhas marcadas vêm como posições na tabela mostrada (já filtrada).
-    marcados = [
-        experimentos[posicao]
-        for posicao in selecao.selection.rows
-        if posicao < len(experimentos)
-    ]
     st.caption(
         "Só compare notas de experimentos com os mesmos dados e o mesmo alvo. "
         "Marque 2 ou mais linhas (caixinha à esquerda) para comparar, ou marque as "
         "que quer apagar. A tabela mostra só as notas do teste: o ícone do olho, no "
         "canto dela, mostra também as do treino e do chute."
     )
+    # As linhas marcadas vêm como posições na tabela mostrada (já filtrada).
+    return [
+        experimentos[posicao]
+        for posicao in selecao.selection.rows
+        if posicao < len(experimentos)
+    ]
+
+
+def _mostrar_botoes_da_lista(experimentos: list[dict], marcados: list[dict]) -> None:
+    """Botões de baixar a tabela e, se houver marcados, de apagar."""
     # "Apagar" fica longe de "Baixar", para um clique distraído não apagar nada.
     botoes = st.container(horizontal=True, horizontal_alignment="distribute")
     botoes.download_button(
@@ -898,26 +885,57 @@ def mostrar() -> None:
     ):
         _confirmar_apagar(marcados)
 
-    if len(marcados) >= 2:
-        _mostrar_comparacao(marcados)
 
-    st.subheader("Detalhes")
+def _escolher_experimento(experimentos: list[dict], marcados: list[dict]) -> dict:
+    """O único marcado na tabela ou, sem ele, o do seletor de número."""
     if len(marcados) == 1:
-        experimento = marcados[0]
-        rotulo = formato.rotular_experimento(experimento)
+        rotulo = formato.rotular_experimento(marcados[0])
         st.caption(
             formato.proteger_markdown(f"Experimento {rotulo} (marcado na tabela).")
         )
-    else:
-        por_numero = {e["id"]: e for e in experimentos}
-        numero = st.selectbox("Número do experimento", list(por_numero), key="detalhe")
-        experimento = por_numero[numero]
-    _mostrar_detalhes(experimento)
-    _mostrar_graficos_guardados(experimento)
-    _mostrar_codigo_python(experimento)
-    _mostrar_anotacoes(experimento, listar_etiquetas(todos))
+        return marcados[0]
+    por_numero = {e["id"]: e for e in experimentos}
+    numero = st.selectbox("Número do experimento", list(por_numero), key="detalhe")
+    return por_numero[numero]
+
+
+def _mostrar_botao_de_repetir(experimento: dict) -> None:
+    """Abre a página de treino com as escolhas deste experimento."""
     if st.button("Repetir este experimento", key="repetir", icon=":material/replay:"):
         repeticao.pedir_repeticao(experimento)
         st.switch_page(
             navegacao.criar_pagina_do_treino(repeticao.eh_dado_de_exemplo(experimento))
         )
+
+
+def mostrar() -> None:
+    """Desenha a página inteira."""
+    st.title("Histórico de experimentos")
+    mensagem_apagar = st.session_state.pop("mensagem_apagar", None)
+    if mensagem_apagar:
+        st.success(mensagem_apagar)
+    _mostrar_backup()
+    _avisar_de_versoes_antigas()
+    todos = historico.listar_experimentos()
+    if not todos:
+        st.info(
+            "Nenhum experimento ainda. Treine um modelo nas páginas Exemplos ou Meu CSV."
+        )
+        return
+    experimentos = _filtrar_experimentos(todos)
+    if not experimentos:
+        st.info("Nenhum experimento combina com esses filtros.")
+        return
+
+    marcados = _mostrar_lista(experimentos)
+    _mostrar_botoes_da_lista(experimentos, marcados)
+    if len(marcados) >= 2:
+        _mostrar_comparacao(marcados)
+
+    st.subheader("Detalhes")
+    experimento = _escolher_experimento(experimentos, marcados)
+    _mostrar_detalhes(experimento)
+    _mostrar_graficos_guardados(experimento)
+    _mostrar_codigo_python(experimento)
+    _mostrar_anotacoes(experimento, listar_etiquetas(todos))
+    _mostrar_botao_de_repetir(experimento)
