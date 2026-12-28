@@ -1,8 +1,11 @@
 """Separa treino e teste, treina o modelo e calcula as notas."""
 
+import inspect
 import math
 import time
 import warnings
+from collections.abc import Callable
+from functools import wraps
 
 import numpy as np
 import pandas as pd
@@ -71,6 +74,8 @@ MEDIDA_DA_IMPORTANCIA = {
     CLASSIFICACAO: (make_scorer(f1_score, **MEDIA_MACRO), "F1"),
     REGRESSAO: ("r2", "R²"),
 }
+# Árvores e XGBoost guardam os números com menos algarismos: acima disto, não cabem.
+MAIOR_NUMERO_DAS_ARVORES = float(np.finfo(np.float32).max)
 MAXIMO_LINHAS_IMPORTANCIA = 2000  # com mais linhas, usa uma amostra para não demorar
 REPETICOES_IMPORTANCIA = 5
 # Acima de (linhas × colunas) isto, usar todos os núcleos compensa (medido no cálculo).
@@ -327,6 +332,44 @@ def _calcular_curva_roc(
             )
         )
     return pd.concat(partes, ignore_index=True)
+
+
+def _achar_numeros_gigantes(tabela: pd.DataFrame) -> list[str]:
+    """As colunas com números que não cabem nas árvores (o infinito vira vazio antes)."""
+    achadas = []
+    for coluna in tabela.columns:
+        if eh_numerica(tabela[coluna]):
+            tamanhos = tabela[coluna].abs()
+            gigantes = (tamanhos > MAIOR_NUMERO_DAS_ARVORES) & (tamanhos != np.inf)
+            if gigantes.any():
+                achadas.append(str(coluna))
+    return achadas
+
+
+def explicar_numeros_gigantes(funcao: Callable) -> Callable:
+    """Faz a função dizer qual coluna tem um número gigante, se ele impedir o treino.
+
+    Só depois da falha, porque alguns modelos (como o Linear) aceitam esses números.
+    """
+
+    @wraps(funcao)
+    def com_explicacao(*args, **opcoes):
+        try:
+            return funcao(*args, **opcoes)
+        except ValueError as erro:
+            recebidos = inspect.signature(funcao).bind(*args, **opcoes).arguments
+            escolhas = recebidos.get("escolhas", recebidos)
+            usadas = [*escolhas["colunas"], escolhas["alvo"]]
+            gigantes = _achar_numeros_gigantes(recebidos["tabela"][usadas])
+            if not gigantes:
+                raise
+            raise ErroLaboratorio(
+                "Este modelo não aceita números tão grandes (acima de 3,4 × 10^38) "
+                f"como os de: {', '.join(gigantes)}. Confira se não é um erro no "
+                "arquivo. Se não for, tire a coluna ou use outro modelo."
+            ) from erro
+
+    return com_explicacao
 
 
 def preparar_dados(
@@ -675,6 +718,7 @@ def avisos_das_reguas(
     return avisos
 
 
+@explicar_numeros_gigantes
 def treinar_modelo(
     tabela: pd.DataFrame,
     alvo: str,

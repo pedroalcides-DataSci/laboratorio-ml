@@ -63,7 +63,8 @@ QUEBRA_DE_LINHA_ANTIGA = r"\r(?!\n)"
 # Primeira linha "sep=;", que alguns programas gravam só para o Excel: não é cabeçalho.
 LINHA_DO_SEPARADOR = r"\A\"?[sS][eE][pP]=.\"?[;,\t]*\r?\n"
 # Como o pandas chama as colunas com o título em branco (ou só com espaços).
-COLUNA_SEM_NOME = r"Unnamed: \d+|\s+(?:\.\d+)?"
+NOME_SO_COM_ESPACOS = r"\s+(?:\.\d+)?"
+COLUNA_SEM_NOME = r"Unnamed: \d+|" + NOME_SO_COM_ESPACOS
 # O começo de um arquivo UTF-16, como o "Texto Unicode" do Excel.
 MARCAS_DE_UTF16 = (b"\xff\xfe", b"\xfe\xff")
 # O começo dos arquivos do Excel (.xlsx, que é um .zip, e .xls).
@@ -238,10 +239,25 @@ def _ler_tabela(texto: str, separador: str, **opcoes) -> tuple[pd.DataFrame, lis
     )
 
 
-def _tirar_colunas_sem_nome(tabela: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
+def _nomear_so_com_espacos(nomes: list[str]) -> list[str]:
+    """Troca os nomes que só têm espaços pela posição da coluna: "coluna_2"."""
+    novos = []
+    for posicao, nome in enumerate(nomes, start=1):
+        if re.fullmatch(NOME_SO_COM_ESPACOS, nome):
+            nome = f"coluna_{posicao}"
+            while nome in nomes:  # o arquivo já tem uma coluna com este nome
+                nome += "_"
+        novos.append(nome)
+    return novos
+
+
+def _arrumar_colunas_sem_nome(
+    tabela: pd.DataFrame,
+) -> tuple[pd.DataFrame, list[str]]:
     """Tira as colunas sem nome e sem valores, que sobram de separadores no cabeçalho.
 
-    Devolve a tabela e a frase sobre o que saiu (se saiu alguma).
+    As que têm valores e só espaços no nome ganham um nome. Devolve a tabela e as frases
+    sobre o que mudou.
     """
     sobrando = []
     for posicao, nome in enumerate(tabela.columns):
@@ -249,13 +265,19 @@ def _tirar_colunas_sem_nome(tabela: pd.DataFrame) -> tuple[pd.DataFrame, list[st
         vazios = valores.isna() | valores.isin(("", *TEXTOS_QUE_VIRAM_VAZIO))
         if re.fullmatch(COLUNA_SEM_NOME, str(nome)) and vazios.all():
             sobrando.append(nome)
-    if not sobrando:
-        return tabela, []
-    mudanca = (
-        f"Tirei {len(sobrando)} coluna(s) sem nome e sem nenhum valor (separadores "
-        "sobrando no fim da primeira linha)."
-    )
-    return tabela.drop(columns=sobrando), [mudanca]
+    antigos = [str(nome) for nome in tabela.columns]
+    novos = dict(zip(antigos, _nomear_so_com_espacos(antigos), strict=True))
+    mudancas = [
+        f'Uma coluna tinha só espaços no nome: ela virou "{novo}".'
+        for antigo, novo in novos.items()
+        if novo != antigo and antigo not in sobrando
+    ]
+    if sobrando:
+        mudancas.append(
+            f"Tirei {len(sobrando)} coluna(s) sem nome e sem nenhum valor (separadores "
+            "sobrando no fim da primeira linha)."
+        )
+    return tabela.drop(columns=sobrando).rename(columns=novos), mudancas
 
 
 def _tipos_das_colunas_de_texto(
@@ -265,8 +287,12 @@ def _tipos_das_colunas_de_texto(
     if not colunas_de_texto:
         return {}
     procuradas = {nome.strip() for nome in colunas_de_texto}
-    nomes = pd.read_csv(StringIO(texto), sep=separador, nrows=0).columns
-    return {nome: str for nome in nomes if str(nome).strip() in procuradas}
+    nomes = list(pd.read_csv(StringIO(texto), sep=separador, nrows=0).columns)
+    return {
+        nome: str
+        for nome, final in zip(nomes, _nomear_so_com_espacos(nomes), strict=True)
+        if final.strip() in procuradas
+    }
 
 
 def _conferir_que_e_texto(conteudo: bytes) -> None:
@@ -324,7 +350,7 @@ def ler_csv(
         ) from erro
     if tabela.empty:
         raise ErroLaboratorio("O CSV não tem nenhuma linha de dados.")
-    tabela, _ = _tirar_colunas_sem_nome(tabela)
+    tabela, _ = _arrumar_colunas_sem_nome(tabela)
     if tabela.shape[1] < 2:
         raise ErroLaboratorio(
             "Só encontrei uma coluna no CSV. O separador provavelmente é outro."
@@ -368,7 +394,7 @@ def listar_mudancas_da_leitura(
     como_texto, mudancas = _ler_tabela(
         texto, separador, dtype=str, keep_default_na=False
     )
-    como_texto, sem_nome = _tirar_colunas_sem_nome(como_texto)
+    como_texto, sem_nome = _arrumar_colunas_sem_nome(como_texto)
     mudancas += sem_nome
 
     engolidas = _contar_linhas_engolidas(como_texto, separador)
@@ -396,7 +422,7 @@ def listar_mudancas_da_leitura(
                 "(e assim por diante) no nome."
             )
 
-    com_espaco = [nome for nome in nomes if nome != nome.strip()]
+    com_espaco = [nome for nome in nomes if nome.strip() not in ("", nome)]
     if com_espaco:
         lista = ", ".join(f'"{nome.strip()}"' for nome in com_espaco)
         mudancas.append(f"Tirei os espaços do começo e do fim destes nomes: {lista}.")

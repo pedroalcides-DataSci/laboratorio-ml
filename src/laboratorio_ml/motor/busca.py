@@ -24,6 +24,7 @@ from laboratorio_ml.motor.treino import (
     criar_fluxo,
     dividir_treino_teste,
     divisao_no_tempo,
+    explicar_numeros_gigantes,
     medir_o_treino,
     montar_matriz_confusao,
     preparar_dados,
@@ -142,6 +143,7 @@ def _testar_combinacao(
     }
 
 
+@explicar_numeros_gigantes
 def executar_busca(
     tabela: pd.DataFrame,
     escolhas: dict,

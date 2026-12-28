@@ -23,6 +23,7 @@ from laboratorio_ml.motor.treino import (
     conferir_classes_no_passado,
     criar_fluxo,
     divisao_no_tempo,
+    explicar_numeros_gigantes,
     preparar_dados,
     validar_classes,
 )
@@ -83,6 +84,7 @@ def _resumir(notas_por_dobra: list[dict[str, float]]) -> dict[str, dict[str, flo
     }
 
 
+@explicar_numeros_gigantes
 def validar_cruzado(
     tabela: pd.DataFrame,
     alvo: str,

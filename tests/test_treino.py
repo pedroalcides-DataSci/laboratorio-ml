@@ -1110,3 +1110,38 @@ def test_a_pergunta_escrita_separa_as_linhas_como_a_arvore(escala, casas):
     no_treino = x[:160]
     escrito = no_treino <= float(limite.replace(",", "."))
     assert (escrito == (no_treino <= corte)).all()
+
+
+def tabela_com_numero_gigante(valor=9e99):
+    x = np.arange(60, dtype=float)
+    massa = np.where(x % 5 == 0, valor, x)  # cai no treino e no teste
+    return pd.DataFrame({"massa": massa, "n": x, "alvo": x * 2})
+
+
+def treinar_sem_escala(tabela, modelo):
+    """Sem escala, porque "Padronizar" encolhe o número gigante, e ele passa a caber."""
+    colunas = [c for c in tabela.columns if c != "alvo"]
+    parametros = modelos.parametros_padrao(modelo) | {"numero_arvores": 20}
+    escolhas = (REGRESSAO, modelo, parametros, 0.2, 42, preparacao.PADRAO_ANTIGO)
+    return treinar_modelo(tabela, "alvo", colunas, *escolhas)
+
+
+@pytest.mark.parametrize("modelo", MODELOS)
+def test_numero_gigante_diz_qual_e_a_coluna(modelo):
+    with pytest.raises(ErroLaboratorio, match="tão grandes.*como os de: massa"):
+        treinar_sem_escala(tabela_com_numero_gigante(), modelo)
+
+
+def test_numero_gigante_no_alvo_tambem_e_explicado():
+    tabela = tabela_com_numero_gigante().rename(columns={"massa": "alvo", "alvo": "m"})
+    with pytest.raises(ErroLaboratorio, match="como os de: alvo"):
+        treinar_sem_escala(tabela, modelos.XGBOOST)
+
+
+def test_erro_sem_numero_gigante_nas_colunas_usadas_nao_e_trocado(monkeypatch):
+    def falhar(*_args, **_opcoes):
+        raise ValueError("outro motivo")
+
+    monkeypatch.setattr(treino, "medir_o_treino", falhar)
+    with pytest.raises(ValueError, match="outro motivo"):
+        treinar(tabela_com_numero_gigante(), REGRESSAO, colunas=["n"])

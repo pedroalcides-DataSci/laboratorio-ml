@@ -345,3 +345,12 @@ def test_curva_que_cai_nao_diz_que_parou_de_subir(validacao_da_curva):
     frases = interpretar_curva(curva_de(treino_da_curva, validacao_da_curva), REGRESSAO)
     assert "caiu" in frases[1]
     assert "parou de subir" not in frases[1]
+
+
+def test_validacao_explica_o_numero_gigante():
+    x = np.arange(60, dtype=float)
+    tabela = pd.DataFrame({"massa": np.where(x == 5, 9e99, x), "alvo": x * 2})
+    parametros = modelos.parametros_padrao(modelos.ARVORE_DECISAO)
+    escolhas = (REGRESSAO, modelos.ARVORE_DECISAO, parametros, 42, 1)
+    with pytest.raises(ErroLaboratorio, match="como os de: massa"):
+        validar_cruzado(tabela, "alvo", ["massa"], *escolhas)

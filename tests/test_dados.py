@@ -474,6 +474,25 @@ def test_coluna_sem_nome_e_vazia_sai_da_tabela_com_aviso(conteudo):
     assert not any("aparece" in mudanca for mudanca in mudancas)
 
 
+@pytest.mark.parametrize(
+    ("cabecalho", "nomes"),
+    [
+        ("a; ;b", ["a", "coluna_2", "b"]),
+        (" ;  ;b", ["coluna_1", "coluna_2", "b"]),
+        (" ; ;b", ["coluna_1", "coluna_2", "b"]),
+        ("coluna_2; ;b", ["coluna_2", "coluna_2_", "b"]),
+    ],
+)
+def test_nome_so_com_espacos_vira_a_posicao_da_coluna(cabecalho, nomes):
+    conteudo = f"{cabecalho}\n1;01;x\n2;{'7' * 44};y\n".encode()  # um código gigante
+    tabela = dados.ler_csv(conteudo, ";", ",")
+    assert tabela.columns.tolist() == nomes
+    assert tabela[nomes[1]].tolist() == ["01", "7" * 44]
+    frases = dados.listar_mudancas_da_leitura(conteudo, ";", ",")
+    assert all("só espaços no nome" in frase for frase in frases)
+    assert len(frases) == cabecalho.split(";").count(" ") + cabecalho.count("  ")
+
+
 def test_coluna_sem_nome_com_valores_continua_na_tabela():
     conteudo = b"a;b;\n1;x;\n2;y;9\n"
     assert dados.ler_csv(conteudo, ";", ",").shape == (2, 3)

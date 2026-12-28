@@ -429,6 +429,25 @@ def test_numero_grande_demais_para_a_arvore_pequena_nao_impede_a_busca():
     assert resultado["tentativas"][0]["notas_teste"]["R²"] > 0.9
 
 
+def test_busca_explica_o_numero_gigante():
+    x = np.arange(60, dtype=float)
+    tabela = pd.DataFrame({"massa": np.where(x == 5, 9e99, x), "alvo": x * 2})
+    escolhas = {
+        "alvo": "alvo",
+        "colunas": ["massa"],
+        "tipo_problema": REGRESSAO,
+        "modelo": modelos.ARVORE_DECISAO,
+        "tamanho_teste": 0.2,
+        "semente": 42,
+        "preparacao": None,
+    }
+    fixos = {"minimo_por_folha": 1}
+    with pytest.raises(ErroLaboratorio, match="como os de: massa"):
+        busca.executar_busca(
+            tabela, escolhas, fixos, {"profundidade_maxima": [1, 2]}, "R²"
+        )
+
+
 def test_matriz_da_busca_conta_os_erros_de_verdade():
     tabela, escolhas = escolhas_do_iris()
     resultado = busca.executar_busca(
