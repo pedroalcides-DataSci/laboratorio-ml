@@ -475,6 +475,33 @@ def conferir_teste(
         )
 
 
+def preparar_e_dividir(
+    tabela: pd.DataFrame, escolhas: dict
+) -> tuple[tuple, list[str], dict[str, int]]:
+    """O começo igual do treino e da busca: limpa a tabela, separa o teste e confere.
+
+    "escolhas" traz alvo, colunas, tipo_problema, tamanho_teste, semente e (se houver)
+    divisao. Devolve as partes (entradas de treino e de teste, alvo de treino e de
+    teste), as classes e a contagem das linhas usadas e removidas.
+    """
+    tipo, divisao = escolhas["tipo_problema"], escolhas.get("divisao")
+    no_tempo = divisao_no_tempo(divisao)
+    entradas, saidas, classes, removidas = preparar_dados(
+        tabela, escolhas["alvo"], escolhas["colunas"], tipo, divisao
+    )
+    if tipo == CLASSIFICACAO:
+        validar_classes(saidas, classes, escolhas["tamanho_teste"])
+    partes = dividir_treino_teste(
+        entradas, saidas, tipo, escolhas["tamanho_teste"], escolhas["semente"], divisao
+    )
+    _, _, real_treino, real_teste = partes
+    if tipo == CLASSIFICACAO and no_tempo:
+        conferir_classes_no_passado(real_treino, classes)
+    conferir_teste(real_teste, saidas, tipo, classes, no_tempo)
+    linhas = {"linhas_usadas": len(entradas), "linhas_removidas": removidas}
+    return partes, classes, linhas
+
+
 def avisos_do_teste(
     real_teste: np.ndarray, tipo_problema: str, classes: list[str]
 ) -> list[str]:
@@ -742,24 +769,20 @@ def treinar_modelo(
     divisao: dict | None = None,
 ) -> dict:
     """Treina o modelo e devolve as notas, a importância das colunas e as previsões."""
-    entradas, saidas, classes, linhas_removidas = preparar_dados(
-        tabela, alvo, colunas, tipo_problema, divisao
-    )
-    if tipo_problema == CLASSIFICACAO:
-        validar_classes(saidas, classes, tamanho_teste)
-
-    entradas_treino, entradas_teste, real_treino, real_teste = dividir_treino_teste(
-        entradas, saidas, tipo_problema, tamanho_teste, semente, divisao
-    )
-    if tipo_problema == CLASSIFICACAO and divisao_no_tempo(divisao):
-        conferir_classes_no_passado(real_treino, classes)
-    conferir_teste(
-        real_teste, saidas, tipo_problema, classes, divisao_no_tempo(divisao)
-    )
+    escolhas = {
+        "alvo": alvo,
+        "colunas": colunas,
+        "tipo_problema": tipo_problema,
+        "tamanho_teste": tamanho_teste,
+        "semente": semente,
+        "divisao": divisao,
+    }
+    partes, classes, linhas = preparar_e_dividir(tabela, escolhas)
+    entradas_treino, entradas_teste, real_treino, real_teste = partes
 
     validar_parametros(modelo, parametros, len(entradas_treino))
     fluxo = criar_fluxo(
-        entradas, modelo, tipo_problema, parametros, semente, preparacao
+        entradas_treino, modelo, tipo_problema, parametros, semente, preparacao
     )
     with warnings.catch_warnings(record=True) as avisos_do_ajuste:
         warnings.simplefilter("always", ConvergenceWarning)
@@ -776,20 +799,11 @@ def treinar_modelo(
     notas_treino = calcular_notas(
         tipo_problema, real_treino, fluxo.predict(entradas_treino)
     )
-    reguas = calcular_reguas(
-        (entradas_treino, entradas_teste, real_treino, real_teste),
-        classes,
-        tipo_problema,
-        divisao_no_tempo(divisao),
-    )
+    reguas = calcular_reguas(partes, classes, tipo_problema, divisao_no_tempo(divisao))
     notas_referencia = (
         notas_teste
         if modelo == REFERENCIA
-        else calcular_notas_referencia(
-            (entradas_treino, entradas_teste, real_treino, real_teste),
-            tipo_problema,
-            preparacao,
-        )
+        else calcular_notas_referencia(partes, tipo_problema, preparacao)
     )
 
     resultado = {
@@ -806,8 +820,7 @@ def treinar_modelo(
         "fluxo": fluxo,
         "perfil": criar_perfil_das_colunas(entradas_treino),
         "classes": classes,
-        "linhas_usadas": len(entradas),
-        "linhas_removidas": linhas_removidas,
+        **linhas,
         "divisao": divisao or DIVISAO_PADRAO,
         "avisos": traduzir_avisos(avisos_do_ajuste)
         + avisos_do_teste(real_teste, tipo_problema, classes)

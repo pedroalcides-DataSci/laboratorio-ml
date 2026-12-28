@@ -13,6 +13,7 @@ from sklearn.model_selection import (
     TimeSeriesSplit,
     learning_curve,
 )
+from sklearn.pipeline import Pipeline
 
 from laboratorio_ml.motor.dados import CLASSIFICACAO, REGRESSAO, ErroLaboratorio
 from laboratorio_ml.motor.modelos import REFERENCIA, validar_parametros
@@ -61,7 +62,7 @@ def _escolher_dobras(
 
 
 def _frase_de_poucos_exemplos(
-    saidas: np.ndarray, tipo_problema: str, classes: list[str] | None
+    saidas: np.ndarray, tipo_problema: str, classes: list[str]
 ) -> str:
     """Explica por que não há dobras. Na classificação, diz qual classe é a rara."""
     if tipo_problema != CLASSIFICACAO:
@@ -109,18 +110,21 @@ def validar_cruzado(
     )
     if tipo_problema == CLASSIFICACAO:
         validar_classes(saidas, classes)
+    escolhas = {
+        "tipo_problema": tipo_problema,
+        "modelo": modelo,
+        "parametros": parametros,
+        "semente": semente,
+        "preparacao": preparacao,
+        "divisao": divisao,
+    }
     return validar_em_dobras(
         entradas,
         saidas,
-        tipo_problema,
-        modelo,
-        parametros,
-        semente,
-        repeticoes,
-        preparacao,
-        progresso=progresso,
-        divisao=divisao,
+        escolhas,
         classes=classes,
+        repeticoes=repeticoes,
+        progresso=progresso,
     )
 
 
@@ -136,35 +140,47 @@ def _criar_divisor(
     return divisor_classe(n_splits=dobras, n_repeats=repeticoes, random_state=semente)
 
 
+def _criar_fluxo_da_dobra(
+    entradas: pd.DataFrame, escolhas: dict, modelo: str
+) -> Pipeline:
+    """Cria o fluxo do modelo escolhido, ou o do chute (que não tem parâmetros)."""
+    return criar_fluxo(
+        entradas,
+        modelo,
+        escolhas["tipo_problema"],
+        escolhas["parametros"] if modelo == escolhas["modelo"] else {},
+        escolhas["semente"],
+        escolhas["preparacao"],
+    )
+
+
 def validar_em_dobras(
     entradas: pd.DataFrame,
     saidas: np.ndarray,
-    tipo_problema: str,
-    modelo: str,
-    parametros: dict,
-    semente: int,
-    repeticoes: int,
-    preparacao: dict | None = None,
+    escolhas: dict,
+    *,
+    classes: list[str],
+    repeticoes: int = 1,
     dobras_maximas: int = DOBRAS_PADRAO,
     progresso: Callable[[int, int], None] | None = None,
-    divisao: dict | None = None,
-    classes: list[str] | None = None,
     nome_do_total: str = "os dados todos têm",
 ) -> dict:
     """Faz a validação cruzada em dados já preparados (a busca usa só o treino).
 
-    No tempo, as linhas já vêm em ordem e cada janela testa o trecho seguinte ao treino.
-    "nome_do_total" começa a frase de erro que conta as linhas de "entradas".
+    "escolhas" traz tipo_problema, modelo, parametros, semente, preparacao e (se houver)
+    divisao. No tempo, as linhas já vêm em ordem e cada janela testa o trecho seguinte ao
+    treino. "nome_do_total" começa a frase de erro que conta as linhas de "entradas".
     """
-    no_tempo = divisao_no_tempo(divisao)
+    tipo_problema, modelo = escolhas["tipo_problema"], escolhas["modelo"]
+    no_tempo = divisao_no_tempo(escolhas.get("divisao"))
     if no_tempo:
         repeticoes = 1  # sem sorteio, repetir daria o mesmo resultado
     dobras = _escolher_dobras(saidas, tipo_problema, dobras_maximas, no_tempo)
-    if tipo_problema == CLASSIFICACAO and classes is None:
-        classes = [str(codigo) for codigo in range(int(saidas.max()) + 1)]
     if dobras < MINIMO_DOBRAS:
         raise ErroLaboratorio(_frase_de_poucos_exemplos(saidas, tipo_problema, classes))
-    divisor = _criar_divisor(tipo_problema, dobras, repeticoes, semente, no_tempo)
+    divisor = _criar_divisor(
+        tipo_problema, dobras, repeticoes, escolhas["semente"], no_tempo
+    )
 
     notas_modelo, notas_chute = [], []
     total = dobras * repeticoes
@@ -180,21 +196,14 @@ def validar_em_dobras(
         nome_da_parte = "a janela" if no_tempo else "a dobra"
         validar_parametros(
             modelo,
-            parametros,
+            escolhas["parametros"],
             len(indices_treino),
             parte=f"{nome_da_parte} {posicao + 1} de {total} da validação",
             total=f"{nome_do_total} {len(saidas)}",
         )
         notas = {}
         for nome in {modelo, REFERENCIA}:
-            fluxo = criar_fluxo(
-                entradas,
-                nome,
-                tipo_problema,
-                parametros if nome == modelo else {},
-                semente,
-                preparacao,
-            )
+            fluxo = _criar_fluxo_da_dobra(entradas, escolhas, nome)
             fluxo.fit(entradas.iloc[indices_treino], saidas[indices_treino])
             notas[nome] = calcular_notas(
                 tipo_problema,
@@ -252,17 +261,15 @@ def calcular_curva_aprendizado(
     )
     if tipo_problema == CLASSIFICACAO:
         validar_classes(saidas, classes)
+    escolhas = {
+        "tipo_problema": tipo_problema,
+        "modelo": modelo,
+        "parametros": parametros,
+        "semente": semente,
+        "preparacao": preparacao,
+    }
     if divisao_no_tempo(divisao):
-        return _calcular_curva_no_tempo(
-            entradas,
-            saidas,
-            classes,
-            tipo_problema,
-            modelo,
-            parametros,
-            semente,
-            preparacao,
-        )
+        return _calcular_curva_no_tempo(entradas, saidas, escolhas, classes=classes)
     dobras = _escolher_dobras(saidas, tipo_problema)
     if dobras < MINIMO_DOBRAS:
         raise ErroLaboratorio("Poucos exemplos para calcular a curva de aprendizado.")
@@ -290,12 +297,10 @@ def calcular_curva_aprendizado(
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")  # fitting com poucos dados avisa à toa
         tamanhos, notas_treino, notas_validacao = calcular_notas_da_curva(
-            criar_fluxo(
-                entradas, modelo, tipo_problema, parametros, semente, preparacao
-            )
+            _criar_fluxo_da_dobra(entradas, escolhas, modelo)
         )
         _, _, notas_do_chute = calcular_notas_da_curva(
-            criar_fluxo(entradas, REFERENCIA, tipo_problema, {}, 0, preparacao)
+            _criar_fluxo_da_dobra(entradas, escolhas, REFERENCIA)
         )
     curva = pd.DataFrame(
         {
@@ -320,18 +325,16 @@ def calcular_curva_aprendizado(
 def _calcular_curva_no_tempo(
     entradas: pd.DataFrame,
     saidas: np.ndarray,
+    escolhas: dict,
+    *,
     classes: list[str],
-    tipo_problema: str,
-    modelo: str,
-    parametros: dict,
-    semente: int,
-    preparacao: dict | None,
 ) -> pd.DataFrame:
     """Curva de aprendizado no tempo: o fim dos dados testa, o passado treina.
 
     Cada tamanho usa as linhas mais recentes do passado (as mais perto do teste). Como
     há uma divisão só, não há desvio entre dobras (a coluna vem zerada).
     """
+    tipo_problema, modelo = escolhas["tipo_problema"], escolhas["modelo"]
     minimo_teste = max(2, round(len(saidas) * FRACAO_DO_TESTE_NA_CURVA))
     corte = len(saidas) - minimo_teste
     if corte < MINIMO_DOBRAS:
@@ -339,15 +342,17 @@ def _calcular_curva_no_tempo(
     if tipo_problema == CLASSIFICACAO:
         conferir_classes_no_passado(saidas[:corte], classes)
     menor_treino = int(TAMANHOS_DA_CURVA[0] * corte)
-    _validar_menor_treino_da_curva(modelo, parametros, menor_treino, len(saidas))
+    _validar_menor_treino_da_curva(
+        modelo, escolhas["parametros"], menor_treino, len(saidas)
+    )
     nota = NOTA_PRINCIPAL[tipo_problema]
     entradas_teste, real_teste = entradas.iloc[corte:], saidas[corte:]
 
-    def medir(nome: str, opcoes: dict, quantas: int) -> tuple[float, float]:
+    def medir(nome: str, quantas: int) -> tuple[float, float]:
         """Nota (treino, teste) de um modelo treinado com as últimas "quantas" linhas."""
         inicio = corte - quantas
         entradas_treino, real_treino = entradas.iloc[inicio:corte], saidas[inicio:corte]
-        fluxo = criar_fluxo(entradas, nome, tipo_problema, opcoes, semente, preparacao)
+        fluxo = _criar_fluxo_da_dobra(entradas, escolhas, nome)
         try:
             fluxo.fit(entradas_treino, real_treino)
         except ValueError:  # um tamanho pequeno pode perder uma classe
@@ -365,8 +370,8 @@ def _calcular_curva_no_tempo(
         warnings.simplefilter("ignore")
         for fracao in TAMANHOS_DA_CURVA:
             quantas = int(fracao * corte)
-            treino, validacao = medir(modelo, parametros, quantas)
-            chute = medir(REFERENCIA, {}, quantas)[1]
+            treino, validacao = medir(modelo, quantas)
+            chute = medir(REFERENCIA, quantas)[1]
             linhas.append((quantas, treino, validacao, chute))
     curva = pd.DataFrame(
         linhas, columns=["Exemplos de treino", "Treino", "Validação", "Chute"]

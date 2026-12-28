@@ -19,17 +19,13 @@ from laboratorio_ml.motor.treino import (
     calcular_notas,
     calcular_notas_referencia,
     calcular_reguas,
-    conferir_classes_no_passado,
-    conferir_teste,
     criar_fluxo,
-    dividir_treino_teste,
     divisao_no_tempo,
     explicar_numeros_gigantes,
     medir_o_treino,
     montar_matriz_confusao,
-    preparar_dados,
+    preparar_e_dividir,
     traduzir_avisos,
-    validar_classes,
 )
 from laboratorio_ml.motor.validacao import validar_em_dobras
 
@@ -107,15 +103,9 @@ def _testar_combinacao(
     validacao = validar_em_dobras(
         entradas_treino,
         real_treino,
-        tipo,
-        modelo,
-        parametros,
-        escolhas["semente"],
-        1,
-        escolhas["preparacao"],
-        DOBRAS_BUSCA,
-        divisao=escolhas.get("divisao"),
+        escolhas | {"parametros": parametros},
         classes=classes,
+        dobras_maximas=DOBRAS_BUSCA,
         nome_do_total="o treino todo tem",
     )
     fluxo = criar_fluxo(
@@ -165,29 +155,11 @@ def executar_busca(
         raise ErroLaboratorio(f"A nota {nota_principal} não existe neste problema.")
     maior_e_melhor = METRICAS[tipo][nota_principal][2]
 
-    divisao_escolhida = escolhas.get("divisao")
-    entradas, saidas, classes, removidas = preparar_dados(
-        tabela, escolhas["alvo"], escolhas["colunas"], tipo, divisao_escolhida
-    )
-    if tipo == CLASSIFICACAO:
-        validar_classes(saidas, classes, escolhas["tamanho_teste"])
-    divisao = dividir_treino_teste(
-        entradas,
-        saidas,
-        tipo,
-        escolhas["tamanho_teste"],
-        escolhas["semente"],
-        divisao_escolhida,
-    )
-    entradas_treino, entradas_teste, real_treino, real_teste = divisao
-    if tipo == CLASSIFICACAO and divisao_no_tempo(divisao_escolhida):
-        conferir_classes_no_passado(real_treino, classes)
-    conferir_teste(
-        real_teste, saidas, tipo, classes, divisao_no_tempo(divisao_escolhida)
-    )
-    notas_chute = calcular_notas_referencia(divisao, tipo, escolhas["preparacao"])
+    partes, classes, linhas = preparar_e_dividir(tabela, escolhas)
+    entradas_treino, entradas_teste, real_treino, real_teste = partes
+    notas_chute = calcular_notas_referencia(partes, tipo, escolhas["preparacao"])
     reguas = calcular_reguas(
-        divisao, classes, tipo, divisao_no_tempo(divisao_escolhida)
+        partes, classes, tipo, divisao_no_tempo(escolhas.get("divisao"))
     )
 
     tentativas = []
@@ -216,7 +188,6 @@ def executar_busca(
         "maior_e_melhor": maior_e_melhor,
         "reguas": reguas,
         "dobras": tentativas[0]["validacao"]["dobras"],
-        "linhas_usadas": len(entradas),
-        "linhas_removidas": removidas,
+        **linhas,
         "avisos": traduzir_avisos(avisos) + avisos_do_teste(real_teste, tipo, classes),
     }
