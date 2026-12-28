@@ -377,3 +377,26 @@ def test_texto_de_varias_linhas_entre_aspas_nao_gera_aviso():
     linhas[3] = '3;6;"bom dia\ntudo; certo\nate logo";s'
     conteudo = "\n".join(["a;b;c;d", *linhas]).encode()
     assert dados.listar_mudancas_da_leitura(conteudo, ";", ",") == []
+
+
+def test_inteiros_gigantes_sao_lidos_como_texto():
+    chave = "0" + "35" * 21 + "7"  # 44 algarismos, como a chave de uma nota fiscal
+    conteudo = f"chave;valor\n{chave};1,5\n;2,5\n".encode()
+    tabela = dados.ler_csv(conteudo, ";", ",")
+    assert tabela["chave"].iloc[0] == chave  # o zero da frente continua
+    assert pd.isna(tabela["chave"].iloc[1])
+    assert tabela["valor"].tolist() == [1.5, 2.5]
+
+
+@pytest.mark.parametrize("quebra", ["\r", "\r\n", "\n"])
+def test_qualquer_quebra_de_linha_e_aceita(quebra):
+    conteudo = quebra.join(["a;b", "1,5;x", "2,5;y", ""]).encode()
+    separador = dados.detectar_separador_csv(conteudo)
+    tabela = dados.ler_csv(conteudo, separador, ",")
+    assert tabela.to_dict("list") == {"a": [1.5, 2.5], "b": ["x", "y"]}
+    assert dados.listar_mudancas_da_leitura(conteudo, separador, ",") == []
+
+
+def test_celula_com_texto_enorme_e_lida():
+    conteudo = f"a;b\n1;{'x' * 200_000}\n2;y\n".encode()
+    assert dados.ler_csv(conteudo, ";", ",").shape == (2, 2)

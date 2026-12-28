@@ -2289,3 +2289,19 @@ def test_o_menu_lateral_abre_a_documentacao_em_outra_aba(tela):
     assert [(b.proto.label, b.proto.url) for b in botoes] == [
         ("Documentação em nova aba", "documentacao")
     ]
+
+
+def test_numero_de_44_algarismos_nao_derruba_as_paginas(tela_csv):
+    linhas = [
+        f"{'35' * 20}{i + 1000};{i % 7};{'a' if i % 2 else 'b'}" for i in range(40)
+    ]
+    colunas = _enviar_csv(tela_csv, "chave;x;classe", linhas)
+    assert not tela_csv.exception
+    colunas.set_value(["x"]).run()
+    salvar_um_modelo(tela_csv)
+    pagina = abrir_pagina_prever()
+    pagina.file_uploader(key="prever_arquivo").set_value(
+        ("n.csv", "\n".join(["chave;x;classe", *linhas]).encode(), "text/csv")
+    ).run()
+    pagina.button(key="prever").click().run()
+    assert not pagina.exception and not pagina.error

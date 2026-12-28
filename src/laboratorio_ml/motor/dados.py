@@ -8,7 +8,12 @@ from collections import Counter
 from io import StringIO
 
 import pandas as pd
-from pandas.api.types import is_bool_dtype, is_numeric_dtype
+from pandas.api.types import (
+    infer_dtype,
+    is_bool_dtype,
+    is_numeric_dtype,
+    is_object_dtype,
+)
 
 CLASSIFICACAO = "Classificação"
 REGRESSAO = "Regressão"
@@ -52,6 +57,10 @@ PROVA_DE_MILHAR = (
     r"[-+]?\d{1,3}(?:(?:\.\d{3})+,\d+|(?:\.\d{3}){2,})|" + MILHAR_SEM_VIRGULA
 )
 DECIMAL_COM_ZERO = r"[-+]?0\.\d+"
+# Quebra de linha dos Macs antigos ("\r" sozinho): o pandas entende, o csv do Python não.
+QUEBRA_DE_LINHA_ANTIGA = r"\r(?!\n)"
+# O limite do Python (131 mil letras por célula) recusaria textos que o pandas lê.
+csv.field_size_limit(2**31 - 1)
 
 
 class ErroLaboratorio(Exception):
@@ -61,9 +70,10 @@ class ErroLaboratorio(Exception):
 def _decodificar_texto(conteudo: bytes) -> str:
     """Tenta UTF-8 e depois o padrão do Excel no Windows em português."""
     try:
-        return conteudo.decode("utf-8-sig")
+        texto = conteudo.decode("utf-8-sig")
     except UnicodeDecodeError:
-        return conteudo.decode("cp1252", errors="replace")
+        texto = conteudo.decode("cp1252", errors="replace")
+    return re.sub(QUEBRA_DE_LINHA_ANTIGA, "\n", texto)
 
 
 def _linhas_da_amostra(conteudo: bytes) -> list[str]:
@@ -218,6 +228,18 @@ def _tipos_das_colunas_de_texto(
     return {nome: str for nome in nomes if str(nome).strip() in procuradas}
 
 
+def _achar_inteiros_gigantes(tabela: pd.DataFrame) -> tuple[str, ...]:
+    """Colunas com inteiros de 20 algarismos ou mais, como a chave de uma nota fiscal.
+
+    Eles não cabem nos números do pandas, e a tela não sabe mostrá-los.
+    """
+    return tuple(
+        str(coluna)
+        for coluna, valores in tabela.items()
+        if is_object_dtype(valores) and infer_dtype(valores) == "integer"
+    )
+
+
 def ler_csv(
     conteudo: bytes,
     separador: str,
@@ -236,7 +258,7 @@ def ler_csv(
         texto = _decodificar_texto(conteudo)
         tipos = _tipos_das_colunas_de_texto(texto, separador, colunas_de_texto)
         tabela, _ = _ler_tabela(texto, separador, decimal=decimal, dtype=tipos)
-    except (pd.errors.EmptyDataError, pd.errors.ParserError) as erro:
+    except (pd.errors.EmptyDataError, pd.errors.ParserError, csv.Error) as erro:
         raise ErroLaboratorio(
             "Não consegui ler o CSV. Confira se o arquivo não está vazio e se o "
             "separador está certo."
@@ -247,6 +269,9 @@ def ler_csv(
         raise ErroLaboratorio(
             "Só encontrei uma coluna no CSV. O separador provavelmente é outro."
         )
+    gigantes = _achar_inteiros_gigantes(tabela)
+    if gigantes:  # são códigos, e não quantidades: lê de novo, agora como texto
+        return ler_csv(conteudo, separador, decimal, (*colunas_de_texto, *gigantes))
     tabela.columns = _nomes_sem_espacos_nas_pontas([str(c) for c in tabela.columns])
     if decimal == ",":
         tabela = _converter_numeros_com_milhar(tabela, colunas_de_texto)

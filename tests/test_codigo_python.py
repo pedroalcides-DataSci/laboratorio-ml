@@ -296,6 +296,7 @@ def test_script_le_o_ponto_de_milhar_como_o_app_e_nao_estraga_as_datas(tmp_path)
         ("a; a;alvo\n" + "1;x;sim\n2;y;não\n3;x;sim\n" * 20).encode("utf-8"),
         b"a;cidade;alvo\n" + b"1;S\x81o;sim\n2;Bel\xe9m;n\xe3o\n3;Rio;sim\n" * 20,
         b"a;cidade;alvo\n" + b"1;x;sim;\n2;y;nao;\n3;x;sim;\n" * 20,
+        b"a;cidade;alvo\r" + b"1;x;sim\r2;y;nao\r3;x;sim\r" * 20,
         b"a;alvo\n"
         + b"".join(b"l%d;%d;%s\n" % (i, i % 3, b"sn"[i % 2 :][:1]) for i in range(60)),
     ],
@@ -303,6 +304,7 @@ def test_script_le_o_ponto_de_milhar_como_o_app_e_nao_estraga_as_datas(tmp_path)
         "nomes-iguais-sem-o-espaço",
         "byte-sem-letra",
         "separador-sobrando",
+        "quebra-de-linha-antiga",
         "nome-da-linha-sem-titulo",
     ],
 )

@@ -17,6 +17,7 @@ from laboratorio_ml.motor.dados import (
     DECIMAL_COM_ZERO,
     NUMERO_BRASILEIRO,
     PROVA_DE_MILHAR,
+    QUEBRA_DE_LINHA_ANTIGA,
     ErroLaboratorio,
 )
 from laboratorio_ml.motor.treino import TEXTO_VAZIO, divisao_no_tempo
@@ -102,6 +103,7 @@ def _importacoes(experimento: dict) -> list[str]:
     )
     linhas = [
         "import csv",
+        "import re",
         "from io import StringIO",
         "from pathlib import Path",
         "",
@@ -176,6 +178,7 @@ LER_DADOS = f"""
 NUMERO_BRASILEIRO = r"{NUMERO_BRASILEIRO}"
 PROVA_DE_MILHAR = r"{PROVA_DE_MILHAR}"
 DECIMAL_COM_ZERO = r"{DECIMAL_COM_ZERO}"
+QUEBRA_DE_LINHA_ANTIGA = r"{QUEBRA_DE_LINHA_ANTIGA}"
 
 
 def eh_numero(valores):
@@ -226,6 +229,7 @@ def ler_dados():
         texto = conteudo.decode("utf-8-sig")
     except UnicodeDecodeError:  # o padrão do Excel no Windows em português
         texto = conteudo.decode("cp1252", errors="replace")
+    texto = re.sub(QUEBRA_DE_LINHA_ANTIGA, "\\n", texto)
     tabela = ler_tabela(texto)
     tabela.columns = tirar_espacos([str(nome) for nome in tabela.columns])
     for coluna in tabela.columns:
