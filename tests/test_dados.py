@@ -422,3 +422,40 @@ def test_utf16_grande_tem_o_formato_descoberto_pela_amostra():
     assert len(conteudo) > dados.AMOSTRA_CSV_BYTES
     assert dados.detectar_separador_csv(conteudo) == "\t"
     assert dados.detectar_decimal_csv(conteudo, "\t") == ","
+
+
+@pytest.mark.parametrize(
+    ("conteudo", "trecho"),
+    [
+        (b"PK\x03\x04" + bytes(range(256)) * 20, "planilha do Excel"),
+        (b"\xd0\xcf\x11\xe0" + bytes(range(256)) * 20, "planilha do Excel"),
+        (b"\x89PNG\r\n\x1a\n" + bytes(range(256)) * 20, "não é texto"),
+        (b"%PDF-1.7\na;b\n1;2\n3;4\n", "não é texto"),
+        ("a;b\n1;2\n".encode("utf-16-le"), "não é texto"),  # sem a marca do UTF-16
+    ],
+    ids=["xlsx", "xls", "imagem", "pdf", "utf16_sem_marca"],
+)
+def test_arquivo_de_outro_tipo_gera_erro_claro(conteudo, trecho):
+    separador = dados.detectar_separador_csv(conteudo)
+    decimal = dados.detectar_decimal_csv(conteudo, separador)
+    with pytest.raises(dados.ErroLaboratorio, match=trecho):
+        dados.ler_csv(conteudo, separador, decimal)
+
+
+def test_analise_diz_quais_textos_tem_valores_demais_e_da_um_exemplo():
+    tabela = pd.DataFrame(
+        {
+            "idade": [*(f"{i},5" for i in range(29)), "Total"],
+            "peso": [f"{i}.5" for i in range(30)],
+            "frase": ["x" * 50 + str(i) for i in range(30)],
+            "util": [1, 2, 3] * 10,
+            "alvo": ["a", "b"] * 15,
+        }
+    )
+    analise = dados.analisar_colunas(tabela, "alvo")
+    assert analise["sugeridas"] == ["util"]
+    assert analise["variadas"] == {
+        "idade": "Total",
+        "peso": "0.5",
+        "frase": "x" * dados.MAIOR_EXEMPLO_DE_TEXTO + "…",
+    }

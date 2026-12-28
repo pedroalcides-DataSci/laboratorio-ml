@@ -63,6 +63,10 @@ QUEBRA_DE_LINHA_ANTIGA = r"\r(?!\n)"
 LINHA_DO_SEPARADOR = r"\A\"?[sS][eE][pP]=.\"?[;,\t]*\r?\n"
 # O começo de um arquivo UTF-16, como o "Texto Unicode" do Excel.
 MARCAS_DE_UTF16 = (b"\xff\xfe", b"\xfe\xff")
+# O começo dos arquivos do Excel (.xlsx, que é um .zip, e .xls).
+MARCAS_DE_PLANILHA = (b"PK\x03\x04", b"\xd0\xcf\x11\xe0")
+MARCA_DE_PDF = b"%PDF"
+MAIOR_EXEMPLO_DE_TEXTO = 30  # letras mostradas de um valor do arquivo
 # O limite do Python (131 mil letras por célula) recusaria textos que o pandas lê.
 csv.field_size_limit(2**31 - 1)
 
@@ -239,6 +243,21 @@ def _tipos_das_colunas_de_texto(
     return {nome: str for nome in nomes if str(nome).strip() in procuradas}
 
 
+def _conferir_que_e_texto(conteudo: bytes) -> None:
+    """Gera ErroLaboratorio se o arquivo é de outro tipo, só com o nome trocado."""
+    if conteudo.startswith(MARCAS_DE_PLANILHA):
+        raise ErroLaboratorio(
+            "Este arquivo é uma planilha do Excel (ou um .zip), e não um CSV. Abra-o no "
+            "Excel, use Salvar como e escolha o tipo CSV."
+        )
+    # Um texto não tem o caractere de código zero; imagens e programas têm.
+    if conteudo.startswith(MARCA_DE_PDF) or "\0" in _decodificar_texto(conteudo):
+        raise ErroLaboratorio(
+            "Este arquivo não parece ser um CSV: o conteúdo dele não é texto. Salve os "
+            "dados de novo como CSV (UTF-8) no programa de onde eles vieram."
+        )
+
+
 def _achar_inteiros_gigantes(tabela: pd.DataFrame) -> tuple[str, ...]:
     """Colunas com inteiros de 20 algarismos ou mais, como a chave de uma nota fiscal.
 
@@ -265,6 +284,7 @@ def ler_csv(
         raise ErroLaboratorio(
             "O separador e o símbolo decimal precisam ser diferentes."
         )
+    _conferir_que_e_texto(conteudo)
     try:
         texto = _decodificar_texto(conteudo)
         tipos = _tipos_das_colunas_de_texto(texto, separador, colunas_de_texto)
@@ -499,6 +519,17 @@ def _achar_colunas_candidatas(tabela: pd.DataFrame, alvo: str) -> list[str]:
     ]
 
 
+def _exemplo_de_texto(valores: pd.Series) -> str:
+    """O primeiro valor que não é um número (ou o primeiro de todos), encurtado."""
+    textos = valores.dropna().astype(str).str.strip()
+    parece_numero = textos.str.fullmatch(rf"{NUMERO_BRASILEIRO}|[-+]?\d+\.\d+")
+    outros = textos[~parece_numero]
+    exemplo = (outros if len(outros) else textos).iloc[0]
+    if len(exemplo) <= MAIOR_EXEMPLO_DE_TEXTO:
+        return exemplo
+    return exemplo[:MAIOR_EXEMPLO_DE_TEXTO] + "…"
+
+
 def sugerir_colunas(tabela: pd.DataFrame, alvo: str) -> list[str]:
     """Devolve as colunas úteis, sem o alvo, sem cópias dele e sem identificadores."""
     return analisar_colunas(tabela, alvo)["sugeridas"]
@@ -508,23 +539,27 @@ def analisar_colunas(tabela: pd.DataFrame, alvo: str) -> dict:
     """Roda os detectores uma vez só e junta o que a tela de treino precisa saber.
 
     Devolve as colunas "copia" do alvo, com "vazio" que entrega o alvo e de
-    "identificador", as "sugeridas" (as úteis) e quantas linhas "repetidas" há.
+    "identificador", as "sugeridas" (as úteis) e quantas linhas "repetidas" há. As
+    "variadas" são os textos com valores demais, cada um com um exemplo do que tem.
     """
     todas = [coluna for coluna in tabela.columns if coluna != alvo]
     copia = achar_colunas_copia_do_alvo(tabela, alvo, todas)
     vazio = achar_colunas_com_vazio_suspeito(tabela, alvo, todas)
     identificador = achar_colunas_identificador(tabela, todas)
     suspeitas = {*copia, *vazio, *identificador}
-    sugeridas = [
-        coluna
-        for coluna in _achar_colunas_candidatas(tabela, alvo)
-        if coluna not in suspeitas
-    ]
+    candidatas = _achar_colunas_candidatas(tabela, alvo)
+    sugeridas = [coluna for coluna in candidatas if coluna not in suspeitas]
+    variadas = {
+        coluna: _exemplo_de_texto(tabela[coluna])
+        for coluna in todas
+        if coluna not in candidatas and coluna not in suspeitas
+    }
     return {
         "copia": copia,
         "vazio": vazio,
         "identificador": identificador,
         "sugeridas": sugeridas,
+        "variadas": variadas,
         "repetidas": contar_linhas_repetidas(tabela),
     }
 

@@ -2305,3 +2305,19 @@ def test_numero_de_44_algarismos_nao_derruba_as_paginas(tela_csv):
     ).run()
     pagina.button(key="prever").click().run()
     assert not pagina.exception and not pagina.error
+
+
+def test_tela_explica_por_que_a_coluna_de_texto_ficou_de_fora(tela_csv):
+    linhas = [f"{i};R$ {i},50;{'a' if i % 3 else 'b'}" for i in range(20, 60)]
+    colunas = _enviar_csv(
+        tela_csv, "idade;preco;classe", [*linhas, *linhas, "Total;R$ 9;"]
+    )
+    assert colunas.value == []
+
+    def legendas():
+        return " ".join(c.value for c in tela_csv.caption if "mais de 20" in c.value)
+
+    assert 'idade (por exemplo, "Total")' in legendas()
+    assert "preco (por exemplo" in legendas()
+    colunas.set_value(["preco"]).run()
+    assert "idade" in legendas() and "preco" not in legendas()

@@ -740,6 +740,19 @@ def _avisar_colunas_suspeitas(analise: dict, alvo: str, colunas: list[str]) -> N
         if fora:
             frase = f"Deixadas de fora porque {motivo}: {', '.join(fora)}."
             st.caption(formato.proteger_markdown(frase))
+    variadas = [
+        f'{nome} (por exemplo, "{exemplo}")'
+        for nome, exemplo in analise["variadas"].items()
+        if nome not in colunas
+    ]
+    if variadas:
+        frase = (
+            f"Deixadas de fora por serem textos com mais de "
+            f"{dados.MAXIMO_VALORES_COLUNA_TEXTO} valores diferentes: "
+            f"{', '.join(variadas)}. Se alguma devia ser de números, corrija no arquivo "
+            "os valores que não são números."
+        )
+        st.caption(formato.proteger_markdown(frase))
 
 
 def _avisar_linhas_repetidas(repetidas: int, total_de_linhas: int) -> None:
