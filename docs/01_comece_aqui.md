@@ -20,6 +20,8 @@ O laboratório ensina um modelo a prever algo a partir de uma tabela e mostra se
 | **Prever** | Usar um modelo salvo em um arquivo novo. |
 | **Documentação** | Esta página. |
 
+**Consultar durante um treino:** o botão **Documentação em nova aba**, no menu lateral, abre esta página em outra aba do navegador. Assim você não perde o que escolheu.
+
 **Tema claro ou escuro:** clique no menu **⋮** (três pontinhos, no canto de cima à direita), e escolha **Light** (claro), **Dark** (escuro) ou **System** (segue o tema do seu Windows).
 
 ## Seu primeiro treino
@@ -51,3 +53,4 @@ Siga o roteiro **Primeiro treino, em 5 minutos**, na aba **Exemplos e roteiros**
 - O que cada parâmetro faz: aba **Modelos**.
 - Como preparar o CSV: aba **Formato dos dados**.
 - Erros comuns: aba **Boas práticas**.
+- O que o app ainda não faz: aba **Limitações**.

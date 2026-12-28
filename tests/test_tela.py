@@ -2243,3 +2243,11 @@ def test_numeros_grandes_tem_o_mesmo_formato_na_frase_na_tabela_e_na_regra(tela_
     assert re.search(com_milhar, frase)
     regra = historico.listar_experimentos()[0]["reguas"]["arvore"]["regra"]
     assert re.search(com_milhar, " ".join(regra))
+
+
+def test_o_menu_lateral_abre_a_documentacao_em_outra_aba(tela):
+    # Trocar de página volta as escolhas ao padrão; o link abre sem sair do treino.
+    botoes = tela.sidebar.get("link_button")
+    assert [(b.proto.label, b.proto.url) for b in botoes] == [
+        ("Documentação em nova aba", "documentacao")
+    ]

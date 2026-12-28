@@ -9,12 +9,14 @@ from laboratorio_ml.motor import (
     busca,
     dados,
     exemplos,
+    exploracao,
+    guardados,
     modelos,
     preparacao,
     treino,
     validacao,
 )
-from laboratorio_ml.tela import pagina_documentacao
+from laboratorio_ml.tela import graficos, pagina_documentacao
 
 
 @pytest.fixture(scope="module")
@@ -35,10 +37,10 @@ def pagina_de_documentacao() -> AppTest:
     return AppTest.from_function(pagina, default_timeout=30).run()
 
 
-def test_ha_nove_secoes_em_ordem_e_cada_uma_tem_titulo():
+def test_ha_dez_secoes_em_ordem_e_cada_uma_tem_titulo():
     secoes = pagina_documentacao.listar_secoes()
     arquivos = sorted(p.name for p in config.CAMINHO_DOCS.glob("*.md"))
-    assert len(secoes) == 9
+    assert len(secoes) == 10
     assert arquivos == sorted(arquivos) and arquivos[0].startswith("01_")
     assert all(texto.startswith("# ") for _, texto in secoes)
     assert [titulo for titulo, _ in secoes][:3] == [
@@ -56,7 +58,7 @@ def test_pagina_abre_sem_erro_e_mostra_uma_aba_por_secao():
 
     app = AppTest.from_function(pagina, default_timeout=30).run()
     assert not app.exception
-    assert len(app.tabs) == 9
+    assert len(app.tabs) == 10
 
 
 def test_documentacao_e_a_ultima_pagina_do_menu():
@@ -247,3 +249,22 @@ def test_o_botao_do_modelo_mostra_a_ficha_dele():
 def test_a_aba_dos_modelos_existe_com_o_titulo_que_a_tela_procura():
     titulos = [titulo for titulo, _ in pagina_documentacao.listar_secoes()]
     assert pagina_documentacao.ABA_DOS_MODELOS in titulos
+
+
+def texto_das_limitacoes() -> str:
+    return dict(pagina_documentacao.listar_secoes())["Limitações"]
+
+
+def test_a_aba_de_limitacoes_avisa_o_que_se_perde_ao_trocar_de_pagina():
+    texto = texto_das_limitacoes()
+    assert "Trocar de página" in texto and "Os controles mudaram" in texto
+    assert "F5" in texto and "Documentação em nova aba" in texto
+
+
+def test_os_numeros_das_limitacoes_sao_os_do_codigo():
+    texto = texto_das_limitacoes()
+    assert f"{busca.LIMITE_COMBINACOES} combinações" in texto
+    assert f"mais de {dados.MAXIMO_VALORES_COLUNA_TEXTO} valores" in texto
+    assert f"até {exploracao.MAXIMO_COLUNAS_CORRELACAO} colunas" in texto
+    assert f"{graficos.MAXIMO_COLUNAS_NO_GRAFICO} valores mais comuns" in texto
+    assert f"até {guardados.MAXIMO_CLASSES_GUARDADAS} classes" in texto

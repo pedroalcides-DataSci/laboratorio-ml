@@ -153,7 +153,7 @@ Tudo o que você faz fica **só no seu computador**, dentro da pasta do projeto,
   - **Ver como código Python:** um script que repete o experimento fora do app, só com pandas, scikit-learn e XGBoost, para estudar ou levar para outro projeto.
   - **Backup:** em "Backup do histórico" você baixa o histórico inteiro (arquivo `.db`) e pode enviar um backup depois. O envio só junta: não apaga nem troca nada, e pula o que já existe.
   - **Baixar:** exporta a tabela em CSV (abre direto no Excel em português).
-- **Documentação:** a página **Documentação** do menu explica como usar cada ferramenta, traz um roteiro de treino para cada exemplo, diz o que cada parâmetro faz e mostra as boas práticas e o formato dos dados de cada tela. Os textos ficam em `docs/` (um arquivo `.md` por aba, e as fichas dos modelos em `docs/modelos/`).
+- **Documentação:** a página **Documentação** do menu explica como usar cada ferramenta, traz um roteiro de treino para cada exemplo, diz o que cada parâmetro faz, mostra as boas práticas e o formato dos dados de cada tela e lista as limitações do app. O botão **Documentação em nova aba**, no menu lateral, abre essa página sem você sair do treino. Os textos ficam em `docs/` (um arquivo `.md` por aba, e as fichas dos modelos em `docs/modelos/`).
 
 O CSV enviado é usado só na memória. O histórico guarda apenas o nome do arquivo, uma "impressão digital" dele (um código curto que muda se o conteúdo mudar), os nomes das colunas e das classes, os resultados (notas, réguas, matriz de confusão, importância) e as versões das bibliotecas.
 
