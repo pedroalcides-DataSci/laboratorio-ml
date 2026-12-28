@@ -755,6 +755,66 @@ def avisos_das_reguas(
     return avisos
 
 
+def _medir_modelo_e_reguas(
+    fluxo: Pipeline, partes: tuple, previsto_teste, classes: list[str], escolhas: dict
+) -> dict:
+    """Notas do modelo no treino e no teste, e as do chute e das réguas no teste."""
+    entradas_treino, _, real_treino, real_teste = partes
+    tipo = escolhas["tipo_problema"]
+    notas_teste = calcular_notas(tipo, real_teste, previsto_teste)
+    if escolhas["modelo"] == REFERENCIA:
+        notas_referencia = notas_teste
+    else:
+        notas_referencia = calcular_notas_referencia(
+            partes, tipo, escolhas["preparacao"]
+        )
+    return {
+        "notas_treino": calcular_notas(
+            tipo, real_treino, fluxo.predict(entradas_treino)
+        ),
+        "notas_teste": notas_teste,
+        "notas_referencia": notas_referencia,
+        "reguas": calcular_reguas(
+            partes, classes, tipo, divisao_no_tempo(escolhas["divisao"])
+        ),
+    }
+
+
+def _juntar_avisos(
+    escolhas: dict, medidas: dict, avisos_do_ajuste: list, avisos_das_linhas: list[str]
+) -> list[str]:
+    """Todos os avisos do treino, na ordem em que aparecem na tela."""
+    modelo, tipo = escolhas["modelo"], escolhas["tipo_problema"]
+    notas_teste, notas_chute = medidas["notas_teste"], medidas["notas_referencia"]
+    return [
+        *traduzir_avisos(avisos_do_ajuste),
+        *avisos_das_linhas,
+        *avisos_do_resultado(
+            modelo, tipo, medidas["notas_treino"], notas_teste, notas_chute
+        ),
+        *avisos_das_reguas(
+            modelo,
+            escolhas["parametros"],
+            tipo,
+            notas_teste,
+            notas_chute,
+            medidas["reguas"],
+        ),
+    ]
+
+
+def _detalhar_previsoes(
+    fluxo: Pipeline, entradas_teste: pd.DataFrame, real, previsto, classes: list[str]
+) -> dict:
+    """Os dados dos gráficos do resultado (na regressão, a lista de classes é vazia)."""
+    if not classes:
+        return {"previsoes": pd.DataFrame({"Real": real, "Previsto": previsto})}
+    return {
+        "matriz_confusao": montar_matriz_confusao(real, previsto, classes),
+        "curva_roc": _calcular_curva_roc(fluxo, entradas_teste, real, classes),
+    }
+
+
 @explicar_numeros_gigantes
 def treinar_modelo(
     tabela: pd.DataFrame,
@@ -773,13 +833,15 @@ def treinar_modelo(
         "alvo": alvo,
         "colunas": colunas,
         "tipo_problema": tipo_problema,
+        "modelo": modelo,
+        "parametros": parametros,
         "tamanho_teste": tamanho_teste,
         "semente": semente,
+        "preparacao": preparacao,
         "divisao": divisao,
     }
     partes, classes, linhas = preparar_e_dividir(tabela, escolhas)
     entradas_treino, entradas_teste, real_treino, real_teste = partes
-
     validar_parametros(modelo, parametros, len(entradas_treino))
     fluxo = criar_fluxo(
         entradas_treino, modelo, tipo_problema, parametros, semente, preparacao
@@ -788,31 +850,18 @@ def treinar_modelo(
         warnings.simplefilter("always", ConvergenceWarning)
         segundos = medir_o_treino(fluxo, entradas_treino, real_treino)
     previsto_teste = fluxo.predict(entradas_teste)
-    notas_teste = calcular_notas(tipo_problema, real_teste, previsto_teste)
+    medidas = _medir_modelo_e_reguas(fluxo, partes, previsto_teste, classes, escolhas)
     if modelo == REFERENCIA:
         importancia, desvio = pd.Series(dtype=float), pd.Series(dtype=float)
     else:
         importancia, desvio = _calcular_importancia(
             fluxo, entradas_teste, real_teste, tipo_problema, semente
         )
-
-    notas_treino = calcular_notas(
-        tipo_problema, real_treino, fluxo.predict(entradas_treino)
-    )
-    reguas = calcular_reguas(partes, classes, tipo_problema, divisao_no_tempo(divisao))
-    notas_referencia = (
-        notas_teste
-        if modelo == REFERENCIA
-        else calcular_notas_referencia(partes, tipo_problema, preparacao)
-    )
-
-    resultado = {
+    avisos_das_linhas = avisos_do_teste(real_teste, tipo_problema, classes)
+    return {
         "modelo": modelo,
         "tipo_problema": tipo_problema,
-        "notas_treino": notas_treino,
-        "notas_teste": notas_teste,
-        "notas_referencia": notas_referencia,
-        "reguas": reguas,
+        **medidas,
         "segundos_treino": segundos,
         "importancia": importancia,
         "importancia_desvio": desvio,
@@ -822,24 +871,10 @@ def treinar_modelo(
         "classes": classes,
         **linhas,
         "divisao": divisao or DIVISAO_PADRAO,
-        "avisos": traduzir_avisos(avisos_do_ajuste)
-        + avisos_do_teste(real_teste, tipo_problema, classes)
-        + avisos_do_resultado(
-            modelo, tipo_problema, notas_treino, notas_teste, notas_referencia
-        )
-        + avisos_das_reguas(
-            modelo, parametros, tipo_problema, notas_teste, notas_referencia, reguas
+        "avisos": _juntar_avisos(
+            escolhas, medidas, avisos_do_ajuste, avisos_das_linhas
+        ),
+        **_detalhar_previsoes(
+            fluxo, entradas_teste, real_teste, previsto_teste, classes
         ),
     }
-    if tipo_problema == CLASSIFICACAO:
-        resultado["matriz_confusao"] = montar_matriz_confusao(
-            real_teste, previsto_teste, classes
-        )
-        resultado["curva_roc"] = _calcular_curva_roc(
-            fluxo, entradas_teste, real_teste, classes
-        )
-    else:
-        resultado["previsoes"] = pd.DataFrame(
-            {"Real": real_teste, "Previsto": previsto_teste}
-        )
-    return resultado
