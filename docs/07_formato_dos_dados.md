@@ -10,12 +10,14 @@ O que enviar em cada tela. Em todos os casos os dados são uma **tabela**: uma l
 | **Linhas** | Cada linha é um exemplo (um dia, um cliente, uma venda). |
 | **Separador** | `;` (ponto e vírgula), `,` (vírgula) ou tabulação. O app descobre sozinho (**Automático**), e você pode escolher na mão. |
 | **Símbolo decimal** | Vírgula (`1,5`) ou ponto (`1.5`). Também **Automático**. Precisa ser diferente do separador. |
-| **Codificação** | UTF-8, ou o padrão do Excel no Windows. O app tenta os dois. |
+| **Codificação** | UTF-8, o padrão do Excel no Windows ou o "Texto Unicode" dele (UTF-16). O app descobre sozinho. |
 | **Tamanho mínimo** | 2 colunas e 10 linhas com o alvo preenchido. |
 | **Nomes das colunas** | Curtos e sem repetição. Evite acentos se puder. Espaços no começo e no fim são tirados; nomes repetidos ganham `.1`, `.2`. |
 | **Valores vazios** | Deixe a célula vazia. Textos como `NA`, `N/A`, `None` e `null` também são lidos como vazio (o app avisa). Já `-` ou `sem dados` fazem a coluna virar texto. |
 | **Números** | Sem unidade e sem símbolo: `12,5`, e não `R$ 12,50` nem `12,5 kg`. De preferência sem separador de milhar. `1.234,5` (com vírgula decimal) é entendido e avisado; `1.234` sozinho é ambíguo (milhar ou decimal?) e não é convertido. |
 | **Uma informação por célula** | Não junte duas coisas na mesma célula (como `SP-12`). |
+
+Uma primeira linha `sep=;`, que alguns programas gravam para o Excel, é ignorada.
 
 Uma aspa (`"`) que abre e não fecha junta várias linhas numa célula só. O app avisa quando parece que isso aconteceu.
 

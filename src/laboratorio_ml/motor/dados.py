@@ -59,6 +59,10 @@ PROVA_DE_MILHAR = (
 DECIMAL_COM_ZERO = r"[-+]?0\.\d+"
 # Quebra de linha dos Macs antigos ("\r" sozinho): o pandas entende, o csv do Python não.
 QUEBRA_DE_LINHA_ANTIGA = r"\r(?!\n)"
+# Primeira linha "sep=;", que alguns programas gravam só para o Excel: não é cabeçalho.
+LINHA_DO_SEPARADOR = r"\A\"?[sS][eE][pP]=.\"?[;,\t]*\r?\n"
+# O começo de um arquivo UTF-16, como o "Texto Unicode" do Excel.
+MARCAS_DE_UTF16 = (b"\xff\xfe", b"\xfe\xff")
 # O limite do Python (131 mil letras por célula) recusaria textos que o pandas lê.
 csv.field_size_limit(2**31 - 1)
 
@@ -68,17 +72,24 @@ class ErroLaboratorio(Exception):
 
 
 def _decodificar_texto(conteudo: bytes) -> str:
-    """Tenta UTF-8 e depois o padrão do Excel no Windows em português."""
+    """Tenta UTF-8 e depois o padrão do Excel no Windows em português.
+
+    UTF-16 só se o arquivo começa com a marca dele. Tira também o que não é da tabela.
+    """
     try:
-        texto = conteudo.decode("utf-8-sig")
+        if conteudo.startswith(MARCAS_DE_UTF16):
+            texto = conteudo.decode("utf-16", errors="replace")
+        else:
+            texto = conteudo.decode("utf-8-sig")
     except UnicodeDecodeError:
         texto = conteudo.decode("cp1252", errors="replace")
-    return re.sub(QUEBRA_DE_LINHA_ANTIGA, "\n", texto)
+    texto = re.sub(QUEBRA_DE_LINHA_ANTIGA, "\n", texto)
+    return re.sub(LINHA_DO_SEPARADOR, "", texto)
 
 
 def _linhas_da_amostra(conteudo: bytes) -> list[str]:
     """As primeiras linhas com texto do arquivo, para descobrir o formato dele."""
-    texto = conteudo[:AMOSTRA_CSV_BYTES].decode("utf-8-sig", errors="ignore")
+    texto = _decodificar_texto(conteudo[:AMOSTRA_CSV_BYTES])
     linhas = [linha for linha in texto.splitlines() if linha.strip()]
     if len(conteudo) > AMOSTRA_CSV_BYTES:
         linhas = linhas[:-1]  # a última pode ter sido cortada no meio

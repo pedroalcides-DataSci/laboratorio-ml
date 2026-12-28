@@ -400,3 +400,25 @@ def test_qualquer_quebra_de_linha_e_aceita(quebra):
 def test_celula_com_texto_enorme_e_lida():
     conteudo = f"a;b\n1;{'x' * 200_000}\n2;y\n".encode()
     assert dados.ler_csv(conteudo, ";", ",").shape == (2, 2)
+
+
+@pytest.mark.parametrize("codificacao", ["utf-16", "utf-8", "utf-8-sig", "cp1252"])
+@pytest.mark.parametrize("primeira", ["", "sep=;\n", '"sep=;"\r\n', "SEP=;\n"])
+def test_utf16_e_linha_do_separador_nao_estragam_a_tabela(codificacao, primeira):
+    texto = primeira + "região;preço\nSão Paulo;1,5\nBelém;2,5\n"
+    conteudo = texto.encode(codificacao)
+    separador = dados.detectar_separador_csv(conteudo)
+    decimal = dados.detectar_decimal_csv(conteudo, separador)
+    tabela = dados.ler_csv(conteudo, separador, decimal)
+    assert tabela.to_dict("list") == {
+        "região": ["São Paulo", "Belém"],
+        "preço": [1.5, 2.5],
+    }
+    assert dados.listar_mudancas_da_leitura(conteudo, separador, decimal) == []
+
+
+def test_utf16_grande_tem_o_formato_descoberto_pela_amostra():
+    conteudo = ("a\tb\n" + "1,5\tx\n" * 20_000).encode("utf-16")
+    assert len(conteudo) > dados.AMOSTRA_CSV_BYTES
+    assert dados.detectar_separador_csv(conteudo) == "\t"
+    assert dados.detectar_decimal_csv(conteudo, "\t") == ","

@@ -15,6 +15,8 @@ from laboratorio_ml.motor import exemplos, modelos, preparacao
 from laboratorio_ml.motor.dados import (
     CLASSIFICACAO,
     DECIMAL_COM_ZERO,
+    LINHA_DO_SEPARADOR,
+    MARCAS_DE_UTF16,
     NUMERO_BRASILEIRO,
     PROVA_DE_MILHAR,
     QUEBRA_DE_LINHA_ANTIGA,
@@ -179,6 +181,8 @@ NUMERO_BRASILEIRO = r"{NUMERO_BRASILEIRO}"
 PROVA_DE_MILHAR = r"{PROVA_DE_MILHAR}"
 DECIMAL_COM_ZERO = r"{DECIMAL_COM_ZERO}"
 QUEBRA_DE_LINHA_ANTIGA = r"{QUEBRA_DE_LINHA_ANTIGA}"
+LINHA_DO_SEPARADOR = {LINHA_DO_SEPARADOR!r}  # "sep=;", que só serve ao Excel
+MARCAS_DE_UTF16 = {MARCAS_DE_UTF16!r}
 
 
 def eh_numero(valores):
@@ -226,10 +230,12 @@ def ler_tabela(texto):
 def ler_dados():
     conteudo = Path(CAMINHO_DADOS).read_bytes()
     try:
-        texto = conteudo.decode("utf-8-sig")
+        utf16 = conteudo.startswith(MARCAS_DE_UTF16)
+        texto = conteudo.decode("utf-16" if utf16 else "utf-8-sig")
     except UnicodeDecodeError:  # o padrão do Excel no Windows em português
         texto = conteudo.decode("cp1252", errors="replace")
     texto = re.sub(QUEBRA_DE_LINHA_ANTIGA, "\\n", texto)
+    texto = re.sub(LINHA_DO_SEPARADOR, "", texto)
     tabela = ler_tabela(texto)
     tabela.columns = tirar_espacos([str(nome) for nome in tabela.columns])
     for coluna in tabela.columns:
