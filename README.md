@@ -199,7 +199,7 @@ A suíte inteira leva cerca de 5 minutos. No dia a dia, dá para rodar só os te
 uv run pytest --ignore=tests/test_tela.py
 ```
 
-Antes de cada commit, rode a suíte inteira.
+Antes de cada commit, rode a suíte inteira. A cada envio (`git push`), o GitHub roda os mesmos fiscais e testes num Windows limpo: o resultado aparece na aba **Actions** do repositório.
 
 ## Identidade visual
 

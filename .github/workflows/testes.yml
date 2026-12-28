@@ -1,0 +1,43 @@
+# Roda os fiscais de qualidade e todos os testes no GitHub, a cada envio (git push).
+# O resultado aparece na aba "Actions" do repositório.
+name: Testes
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+# Só pode ler o código: não altera nada no repositório.
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: ${{ matrix.nome }}
+    runs-on: windows-latest # o app é feito para Windows
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false # se uma metade falhar, a outra termina assim mesmo
+      matrix:
+        include:
+          - nome: Telas
+            arquivos: tests/test_tela.py
+          - nome: Resto
+            arquivos: --ignore=tests/test_tela.py
+    steps:
+      # As ações ficam presas ao código exato de uma versão (o número longo), para uma
+      # mudança feita por outra pessoa não entrar aqui sem ninguém ver.
+      - name: Baixar o código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Instalar o uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Instalar o Python e as bibliotecas
+        run: uv sync --locked
+      - name: Procurar erros comuns
+        run: uv run ruff check .
+      - name: Conferir a formatação
+        run: uv run ruff format --check .
+      - name: Rodar os testes
+        run: uv run pytest ${{ matrix.arquivos }}

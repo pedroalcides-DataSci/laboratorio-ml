@@ -1395,7 +1395,7 @@ def test_prever_recusa_modelo_que_ficou_no_numero_de_outro_experimento(tela):
     guardado, impressao = modelo.read_bytes(), modelo.with_suffix(".sha256")
     texto = impressao.read_text()
     assert historico.importar_banco(backup)["novos"] == 2  # agora são o Nº 1 e o Nº 2
-    modelo.parent.mkdir()
+    modelo.parent.mkdir(exist_ok=True)
     modelo.write_bytes(guardado)
     impressao.write_text(texto)
     # No teste os treinos acontecem no mesmo segundo: aqui o novo Nº 2 ganha outra data.
