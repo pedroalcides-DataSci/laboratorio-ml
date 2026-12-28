@@ -221,7 +221,9 @@ def mostrar() -> None:
         pacote = _abrir_modelo_guardado(numero, modelos_salvos.marca_do_arquivo(numero))
         _mostrar_resumo(pacote)
         escolha = escolha_dados.escolher_csv(
-            "prever_", "Envie o CSV com os dados novos para o modelo prever."
+            "prever_",
+            "Envie o CSV com os dados novos para o modelo prever.",
+            modelos_salvos.colunas_de_texto(pacote),
         )
         if escolha is not None:
             _, nome_arquivo, tabela = escolha

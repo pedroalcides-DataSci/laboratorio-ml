@@ -394,3 +394,17 @@ def test_previsao_guarda_o_nome_da_coluna_de_probabilidade():
     tabela, pacote = treinar_e_salvar(IRIS, CLASSIFICACAO)
     previsoes = modelos_salvos.prever(pacote, tabela.drop(columns="alvo"))
     assert previsoes.attrs["coluna_probabilidade"] == "probabilidade"
+
+
+def test_colunas_de_texto_deixa_de_fora_verdadeiro_falso_e_modelo_antigo():
+    pacote = {
+        "tipos": {"codigo": "texto", "ativo": "texto", "area": "numero"},
+        "perfil": {
+            "codigo": {"categorias": ["1", "A"]},
+            "ativo": {"categorias": ["(vazio)", "False", "True"]},
+            "area": {"minimo": 1.0, "maximo": 2.0},
+        },
+    }
+    assert modelos_salvos.colunas_de_texto(pacote) == ("codigo",)
+    del pacote["perfil"]
+    assert modelos_salvos.colunas_de_texto(pacote) == ()

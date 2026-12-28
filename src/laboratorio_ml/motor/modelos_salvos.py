@@ -156,6 +156,23 @@ def carregar_modelo(numero: int) -> dict:
     return pacote
 
 
+def colunas_de_texto(pacote: dict) -> tuple[str, ...]:
+    """As colunas que o treino viu como texto, para ler o arquivo novo do mesmo jeito.
+
+    Sem isto, o código "1" pode ser lido como 1.0 (basta uma célula vazia na coluna) e
+    parecer uma categoria nova. Ficam de fora as colunas de verdadeiro/falso, que o
+    pandas reconhece sozinho, e os modelos antigos, que não guardaram as categorias.
+    """
+    verdadeiro_ou_falso = {"True", "False", TEXTO_VAZIO}
+    perfil = pacote.get("perfil", {})
+    return tuple(
+        coluna
+        for coluna, tipo in pacote["tipos"].items()
+        if tipo == "texto"
+        and not set(perfil.get(coluna, {}).get("categorias", [])) <= verdadeiro_ou_falso
+    )
+
+
 def _conferir_colunas(pacote: dict, tabela: pd.DataFrame) -> pd.DataFrame:
     """Confere se o arquivo novo tem as colunas do modelo, com o mesmo tipo."""
     # Modelos antigos podem ter nomes com espaço nas pontas, que a leitura agora tira.

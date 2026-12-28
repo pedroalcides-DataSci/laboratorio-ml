@@ -138,12 +138,16 @@ def _tem_numeros_com_milhar(valores: pd.Series) -> bool:
     return bool(textos.str.fullmatch(PROVA_DE_MILHAR).any())
 
 
-def _converter_numeros_com_milhar(tabela: pd.DataFrame) -> pd.DataFrame:
+def _converter_numeros_com_milhar(
+    tabela: pd.DataFrame, colunas_de_texto: tuple[str, ...] = ()
+) -> pd.DataFrame:
     """Transforma colunas como "1.234,5" em números (o pandas as deixa como texto).
 
     Não usamos a opção thousands="." do pandas: ela troca "1.5" por 15 sem avisar.
     """
     for coluna in tabela.columns:
+        if coluna in colunas_de_texto:
+            continue
         if _tem_numeros_com_milhar(tabela[coluna]):
             textos = tabela[coluna].str.strip().str.replace(".", "", regex=False)
             tabela[coluna] = pd.to_numeric(textos.str.replace(",", ".", regex=False))
@@ -203,16 +207,35 @@ def _ler_tabela(texto: str, separador: str, **opcoes) -> tuple[pd.DataFrame, lis
     )
 
 
-def ler_csv(conteudo: bytes, separador: str, decimal: str) -> pd.DataFrame:
-    """Transforma o conteúdo de um CSV em tabela. Gera ErroLaboratorio se não der."""
+def _tipos_das_colunas_de_texto(
+    texto: str, separador: str, colunas_de_texto: tuple[str, ...]
+) -> dict[str, type]:
+    """Diz ao pandas quais colunas do arquivo ler como texto, do jeito que estão."""
+    if not colunas_de_texto:
+        return {}
+    procuradas = {nome.strip() for nome in colunas_de_texto}
+    nomes = pd.read_csv(StringIO(texto), sep=separador, nrows=0).columns
+    return {nome: str for nome in nomes if str(nome).strip() in procuradas}
+
+
+def ler_csv(
+    conteudo: bytes,
+    separador: str,
+    decimal: str,
+    colunas_de_texto: tuple[str, ...] = (),
+) -> pd.DataFrame:
+    """Transforma o conteúdo de um CSV em tabela. Gera ErroLaboratorio se não der.
+
+    As colunas_de_texto ficam como estão escritas: "01" não vira 1.
+    """
     if separador == decimal:
         raise ErroLaboratorio(
             "O separador e o símbolo decimal precisam ser diferentes."
         )
     try:
-        tabela, _ = _ler_tabela(
-            _decodificar_texto(conteudo), separador, decimal=decimal
-        )
+        texto = _decodificar_texto(conteudo)
+        tipos = _tipos_das_colunas_de_texto(texto, separador, colunas_de_texto)
+        tabela, _ = _ler_tabela(texto, separador, decimal=decimal, dtype=tipos)
     except (pd.errors.EmptyDataError, pd.errors.ParserError) as erro:
         raise ErroLaboratorio(
             "Não consegui ler o CSV. Confira se o arquivo não está vazio e se o "
@@ -226,12 +249,15 @@ def ler_csv(conteudo: bytes, separador: str, decimal: str) -> pd.DataFrame:
         )
     tabela.columns = _nomes_sem_espacos_nas_pontas([str(c) for c in tabela.columns])
     if decimal == ",":
-        tabela = _converter_numeros_com_milhar(tabela)
+        tabela = _converter_numeros_com_milhar(tabela, colunas_de_texto)
     return tabela
 
 
 def listar_mudancas_da_leitura(
-    conteudo: bytes, separador: str, decimal: str
+    conteudo: bytes,
+    separador: str,
+    decimal: str,
+    colunas_de_texto: tuple[str, ...] = (),
 ) -> list[str]:
     """Frases sobre o que a leitura mudou no arquivo, para a pessoa não ser surpreendida."""
     texto = _decodificar_texto(conteudo)
@@ -266,7 +292,8 @@ def listar_mudancas_da_leitura(
         convertidas = [
             coluna.strip()
             for coluna in como_texto.columns
-            if _tem_numeros_com_milhar(como_texto[coluna].replace("", None))
+            if coluna.strip() not in colunas_de_texto
+            and _tem_numeros_com_milhar(como_texto[coluna].replace("", None))
         ]
         if convertidas:
             mudancas.append(

@@ -346,3 +346,12 @@ def test_arquivo_grande_com_milhar_so_no_fim_nao_perde_numeros():
     nomes = ";".join(["vendas", *(f"c{i}" for i in range(10))])
     tabela = dados.ler_csv(f"{nomes}\n{linhas}\n".encode(), ";", ",")
     assert tabela["vendas"].tolist() == valores
+
+
+def test_colunas_de_texto_ficam_como_estao_no_arquivo():
+    conteudo = b"codigo ;valor\n01;1.500\n;2.000\n"
+    tabela = dados.ler_csv(conteudo, ";", ",", colunas_de_texto=("codigo",))
+    assert tabela["codigo"].iloc[0] == "01" and tabela["codigo"].isna().tolist()[1]
+    assert tabela["valor"].tolist() == [1500, 2000]
+    como_texto = dados.ler_csv(conteudo, ";", ",", colunas_de_texto=("valor",))
+    assert como_texto["valor"].tolist() == ["1.500", "2.000"]

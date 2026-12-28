@@ -118,6 +118,21 @@ def test_tela_de_treino_nao_refaz_as_analises_a_cada_clique(monkeypatch):
     assert sorted(chamadas) == ["colunas", "resumo"]  # uma vez cada, nos 3 cliques
 
 
+def test_csv_grande_corrigido_e_reenviado_refaz_o_resumo(tela_csv):
+    # Com 50 mil linhas ou mais, o Streamlit compara só uma amostra da tabela.
+    linhas = [f"{i % 60};{i % 8000};{'a' if i % 3 else 'b'}" for i in range(55_000)]
+    maximos = []
+    for posicao in range(4):
+        erradas = linhas.copy()
+        erradas[10_000 * posicao + 7] = "5;999999999;a"
+        for versao in (erradas, linhas):
+            _enviar_csv(tela_csv, "idade;renda;classe", versao)
+            resumo = tela_csv.dataframe[1].value.set_index("Coluna")
+            maximos.append(resumo.loc["renda", "Máximo"].replace(".", ""))
+    assert not tela_csv.exception
+    assert maximos == ["999999999", "7999"] * 4
+
+
 def test_analisar_colunas_junta_os_detectores_e_a_sugestao():
     tabela = pd.DataFrame(
         {
@@ -1304,6 +1319,29 @@ def test_prever_nao_avisa_quando_as_linhas_sao_como_as_do_treino(tela):
     pagina.button(key="prever").click().run()
     assert not pagina.exception
     assert not any("fora do que o modelo viu" in w.value for w in pagina.warning)
+
+
+def test_celula_vazia_nao_muda_a_previsao_das_outras_linhas(tela_csv):
+    quartos = ["01", "02", "03", "4 ou mais"]
+    linhas = [f"{quartos[i % 4]};{i % 9};{(i % 4) * 500 + i % 9}" for i in range(80)]
+    colunas = _enviar_csv(tela_csv, "quartos;andar;preco", linhas)
+    colunas.set_value(["quartos", "andar"]).run()
+    numero = salvar_um_modelo(tela_csv)
+    previsoes = {}
+    for nome, meio in {"cheio": "02", "vazio": ""}.items():
+        pagina = abrir_pagina_prever()
+        conteudo = f"quartos;andar\n01;3\n{meio};3\n03;3\n".encode()
+        pagina.file_uploader(key="prever_arquivo").set_value(
+            ("novos.csv", conteudo, "text/csv")
+        ).run()
+        pagina.button(key="prever").click().run()
+        assert not pagina.exception and not pagina.error
+        previsoes[nome] = pagina.dataframe[-1].value
+    assert numero and "aviso" not in previsoes["cheio"]
+    for linha in (0, 2):
+        cheio, vazio = (previsoes[n].iloc[linha] for n in ("cheio", "vazio"))
+        assert cheio["previsao"] == vazio["previsao"]
+        assert vazio["quartos"] in ("01", "03") and vazio["aviso"] == ""
 
 
 def test_modelo_salvo_sem_perfil_avisa_que_nao_confere_dados_estranhos(tela):

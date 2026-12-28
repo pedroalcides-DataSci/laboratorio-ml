@@ -111,7 +111,7 @@ Apagar o experimento inteiro no Histórico também apaga o modelo dele.
 | Valores vazios | Preenchidos como no treino. |
 | Categoria nova em uma coluna de texto | Aceita, com aviso: o modelo nunca viu, então a previsão tem muito menos base. |
 | Número fora da faixa do treino | Aceito, com aviso: o modelo está chutando além do que viu. |
-| Códigos numéricos onde o treino tinha texto | Comparados como texto. Se não baterem, aparece o aviso de categoria nova. |
+| Códigos numéricos onde o treino tinha texto | Lidos como texto, do jeito que estão no arquivo (`01` não vira `1`). Se não baterem, aparece o aviso de categoria nova. |
 | Arquivo sem linhas | Erro. |
 
 ### Aviso de versão

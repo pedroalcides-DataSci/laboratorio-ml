@@ -37,11 +37,14 @@ def descobrir_formato(
 
 
 def escolher_csv(
-    prefixo: str, mensagem_sem_arquivo: str
+    prefixo: str,
+    mensagem_sem_arquivo: str,
+    colunas_de_texto: tuple[str, ...] = (),
 ) -> tuple[str, str, pd.DataFrame] | None:
     """Pede separador, símbolo decimal e arquivo. Devolve (id, nome, tabela) ou None.
 
-    O prefixo separa as chaves dos controles de cada página.
+    O prefixo separa as chaves dos controles de cada página. O id muda com o arquivo e
+    com o formato usado, porque os dois mudam a tabela.
     """
     coluna_separador, coluna_decimal = st.columns(2)
     nome_separador = coluna_separador.selectbox(
@@ -65,10 +68,11 @@ def escolher_csv(
             f"{_nome_do_simbolo(DECIMAIS, decimal)}. Se a tabela sair errada, escolha "
             "o formato certo nas caixas acima."
         )
-    tabela = ler_csv_guardado(conteudo, separador, decimal)
-    mudancas = listar_mudancas_guardado(conteudo, separador, decimal)
+    leitura = (conteudo, separador, decimal, colunas_de_texto)
+    tabela = ler_csv_guardado(*leitura)
+    mudancas = listar_mudancas_guardado(*leitura)
     if mudancas:
         # Item por item: as frases citam nomes do arquivo, e a lista continua lista.
         lista = "\n".join(f"- {formato.proteger_markdown(m)}" for m in mudancas)
         st.info("Na leitura do CSV:\n\n" + lista)
-    return arquivo.file_id, arquivo.name, tabela
+    return f"{arquivo.file_id}{separador}{decimal}", arquivo.name, tabela

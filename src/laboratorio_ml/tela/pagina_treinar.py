@@ -614,22 +614,30 @@ def _aplicar_repeticao_aos_dados(
 
 
 @st.cache_data(show_spinner=False, max_entries=ANALISES_GUARDADAS)
-def _explorar_guardado(tabela: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Resumo e correlação da tabela, guardados para não refazer a cada clique."""
-    return exploracao.resumir_colunas(tabela), exploracao.calcular_correlacao(tabela)
+def _explorar_guardado(
+    identificacao: str, _tabela: pd.DataFrame
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Resumo e correlação da tabela, guardados para não refazer a cada clique.
+
+    Quem diz se os dados mudaram é a identificação. O Streamlit não olha a _tabela (por
+    causa do "_"): nas grandes ele compara só uma amostra, e uma correção passava batida.
+    """
+    return exploracao.resumir_colunas(_tabela), exploracao.calcular_correlacao(_tabela)
 
 
 @st.cache_data(show_spinner=False, max_entries=ANALISES_GUARDADAS)
-def _analisar_colunas_guardado(tabela: pd.DataFrame, alvo: str) -> dict:
-    """Suspeitas, colunas sugeridas e linhas repetidas, guardadas por tabela e alvo."""
-    return dados.analisar_colunas(tabela, alvo)
+def _analisar_colunas_guardado(
+    identificacao: str, alvo: str, _tabela: pd.DataFrame
+) -> dict:
+    """Suspeitas, colunas sugeridas e linhas repetidas, guardadas por dados e alvo."""
+    return dados.analisar_colunas(_tabela, alvo)
 
 
 def _mostrar_exploracao(identificacao: str, tabela: pd.DataFrame) -> None:
     """Resumo das colunas, distribuição de uma coluna e correlação entre os números."""
     with st.expander("Explorar os dados"):
         st.markdown("**Resumo das colunas**")
-        resumo, correlacao = _explorar_guardado(tabela)
+        resumo, correlacao = _explorar_guardado(identificacao, tabela)
         st.dataframe(
             exploracao.formatar_resumo(resumo),
             hide_index=True,
@@ -778,7 +786,7 @@ def _mostrar_escolhas(fonte: str) -> dict | None:
     )
     if tipo_problema == dados.CLASSIFICACAO:
         _mostrar_balanco_das_classes(tabela[alvo])
-    analise = _analisar_colunas_guardado(tabela, alvo)
+    analise = _analisar_colunas_guardado(identificacao, alvo, tabela)
     colunas = st.multiselect(
         "Colunas que o modelo pode usar",
         [nome for nome in nomes if nome != alvo],
