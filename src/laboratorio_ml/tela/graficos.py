@@ -896,7 +896,11 @@ def criar_grafico_classes(contagem: pd.DataFrame) -> alt.Chart:
         alt.Chart(tabela)
         .mark_bar(color=cores["forte"], opacity=0.85, cornerRadiusEnd=4)
         .encode(
-            x=alt.X("Exemplos:Q", title="Quantidade de exemplos"),
+            x=alt.X(
+                "Exemplos:Q",
+                title="Quantidade de exemplos",
+                axis=alt.Axis(tickMinStep=1),  # sem "0,5 exemplo"
+            ),
             y=alt.Y(
                 "Classe:N",
                 sort=None,

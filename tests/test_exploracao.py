@@ -128,3 +128,17 @@ def test_infinito_na_coluna_nao_zera_os_outros_numeros_do_resumo():
     tabela = pd.DataFrame({"a": [5.0, 7.0, np.inf]})
     pronto = exploracao.formatar_resumo(exploracao.resumir_colunas(tabela))
     assert pronto.loc[0, "Mínimo"] == "5"
+
+
+def test_resumo_para_a_tela_nao_poe_milhar_em_coluna_de_inteiros():
+    tabela = pd.DataFrame(
+        {
+            "ano": [2019, 2020, 2022],
+            "ano_com_vazio": [2019.0, None, float("inf")],
+            "preco": [2019.0, 2020.5, 2022.0],
+        }
+    )
+    pronto = exploracao.formatar_resumo(exploracao.resumir_colunas(tabela))
+    assert pronto["Mínimo"].tolist() == ["2019", "2019", "2.019"]
+    assert pronto["Média"].iloc[0] == "2020,333"
+    assert pronto["Máximo"].iloc[2] == "2.022"

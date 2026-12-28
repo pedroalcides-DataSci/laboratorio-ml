@@ -950,3 +950,9 @@ def test_titulo_do_eixo_fica_acima_das_barras_e_nao_sobre_os_nomes(nome):
     assert eixo["titleAngle"] == 0
     assert eixo["titleY"] < 0
     assert eixo["titleAlign"] == "left"
+
+
+def test_balanco_das_classes_nao_mostra_pedacos_de_exemplo():
+    # Com poucas linhas, o eixo mostrava 0,2, 0,4... exemplo.
+    grafico = _montar_graficos_de_categorias()["classes"].to_dict()
+    assert grafico["encoding"]["x"]["axis"]["tickMinStep"] == 1
