@@ -272,6 +272,26 @@ def formatar_tabela_com_casas_iguais(tabela: pd.DataFrame) -> pd.DataFrame:
     return pronta
 
 
+def formatar_previsoes(previsto: pd.Series) -> list[str]:
+    """Escreve os números previstos com 3 casas (ou mais, se todos são muito pequenos).
+
+    O modelo devolve casas demais (417,2150202), que não querem dizer mais precisão.
+    """
+    casas = casas_para_o_tamanho(previsto.abs().max())
+    return [formatar_numero(valor, casas) for valor in previsto]
+
+
+def formatar_real_e_previsto(tabela: pd.DataFrame) -> pd.DataFrame:
+    """As duas colunas com ponto de milhar, e o real com as casas que ele tem."""
+    casas = _casas_da_coluna(tabela["Real"])
+    return pd.DataFrame(
+        {
+            "Real": [formatar_numero(valor, casas) for valor in tabela["Real"]],
+            "Previsto": formatar_previsoes(tabela["Previsto"]),
+        }
+    )
+
+
 def alinhar_numeros_a_direita(
     tabela: pd.DataFrame,
     colunas_extras: tuple[str, ...] = (),

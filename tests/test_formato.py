@@ -175,3 +175,17 @@ def test_tabela_de_notas_arredondadas_mostra_as_casas_que_cada_nota_tem():
     tabela = pd.DataFrame({"MAE": [0.0000341, 5.2, 1234.5, None]})
     pronta = formato.formatar_tabela_de_notas_arredondadas(tabela)["MAE"].tolist()
     assert pronta == ["0,0000341", "5,200", "1.234,500", "—"]
+
+
+def test_real_e_previsto_tem_ponto_de_milhar_e_poucas_casas():
+    tabela = pd.DataFrame(
+        {"Real": [1200.0, 417.0], "Previsto": np.float32([1417.2150202, -0.00001])}
+    )
+    pronta = formato.formatar_real_e_previsto(tabela)
+    assert pronta["Real"].tolist() == ["1.200", "417"]
+    assert pronta["Previsto"].tolist() == ["1.417,215", "0,000"]
+
+
+def test_previsoes_muito_pequenas_nao_viram_zero():
+    previsto = pd.Series([0.0000312345, 0.000021])
+    assert formato.formatar_previsoes(previsto) == ["0,0000312", "0,0000210"]

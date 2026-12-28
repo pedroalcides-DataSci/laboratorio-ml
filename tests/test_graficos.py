@@ -941,3 +941,12 @@ def test_nomes_do_topo_da_matriz_ficam_em_pe_quando_nao_cabem_deitados(classes, 
 def test_eixo_com_diferenca_quase_zero_nao_quebra():
     # Um backup adulterado pode trazer uma importância menor que qualquer conta.
     assert graficos._marcas_redondas(0.0, 5e-324) == [0.0]
+
+
+@pytest.mark.parametrize("nome", ["distribuição de texto", "classes"])
+def test_titulo_do_eixo_fica_acima_das_barras_e_nao_sobre_os_nomes(nome):
+    # De pé, à esquerda, o título ficava por cima dos nomes compridos.
+    eixo = _montar_graficos_de_categorias()[nome].to_dict()["encoding"]["y"]["axis"]
+    assert eixo["titleAngle"] == 0
+    assert eixo["titleY"] < 0
+    assert eixo["titleAlign"] == "left"

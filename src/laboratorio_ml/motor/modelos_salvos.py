@@ -302,6 +302,7 @@ def prever(pacote: dict, tabela: pd.DataFrame) -> pd.DataFrame:
     nome = COLUNA_PREVISAO
     while nome in resultado.columns:
         nome += "_modelo"
+    resultado.attrs["coluna_previsao"] = nome
     if pacote["tipo_problema"] == CLASSIFICACAO:
         classes = np.array(pacote["classes"], dtype=object)
         resultado[nome] = classes[np.asarray(previsto, dtype=int)]

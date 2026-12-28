@@ -480,7 +480,7 @@ def _mostrar_numeros_dos_graficos(detalhes: pd.DataFrame, resultado: dict) -> No
         st.dataframe(detalhes)  # só contagens inteiras
     else:
         st.dataframe(
-            formato.formatar_tabela_com_casas_iguais(detalhes),
+            formato.formatar_real_e_previsto(detalhes),
             hide_index=True,  # o índice é a posição da linha no arquivo original
             column_config=formato.alinhar_numeros_a_direita(detalhes),
         )

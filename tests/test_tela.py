@@ -1337,6 +1337,8 @@ def test_celula_vazia_nao_muda_a_previsao_das_outras_linhas(tela_csv):
         pagina.button(key="prever").click().run()
         assert not pagina.exception and not pagina.error
         previsoes[nome] = pagina.dataframe[-1].value
+        escritas = previsoes[nome]["previsao"]
+        assert escritas.str.fullmatch(r"[\d.]+,\d{3}").all()  # e não 417,2150202
     assert numero and "aviso" not in previsoes["cheio"]
     for linha in (0, 2):
         cheio, vazio = (previsoes[n].iloc[linha] for n in ("cheio", "vazio"))

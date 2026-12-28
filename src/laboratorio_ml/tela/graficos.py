@@ -125,6 +125,18 @@ def _eixo_com_todos_os_nomes(**opcoes) -> alt.Axis:
     return alt.Axis(labelOverlap=False, **opcoes)
 
 
+# O título do eixo fica deitado, acima das barras. De pé, à esquerda, ele aparecia por cima
+# dos nomes compridos.
+TITULO_ACIMA_DOS_NOMES = {
+    "titleAngle": 0,
+    "titleAnchor": "end",
+    "titleAlign": "left",
+    "titleBaseline": "bottom",
+    "titleX": 0,
+    "titleY": -6,
+}
+
+
 # Números no jeito brasileiro: 1.000,5 (e não 1,000.5).
 FORMATO_NUMEROS = {
     "decimal": ",",
@@ -771,7 +783,7 @@ def _criar_barras_por_valor(contagem: pd.Series, nome: str) -> alt.Chart:
                 "Valor:N",
                 sort=None,
                 title=nome,
-                axis=_eixo_com_todos_os_nomes(labelLimit=220),
+                axis=_eixo_com_todos_os_nomes(labelLimit=220, **TITULO_ACIMA_DOS_NOMES),
             ),
             tooltip=["Valor:N", "Exemplos:Q"],
         )
@@ -889,7 +901,7 @@ def criar_grafico_classes(contagem: pd.DataFrame) -> alt.Chart:
                 "Classe:N",
                 sort=None,
                 title="Classe",
-                axis=_eixo_com_todos_os_nomes(labelLimit=220),
+                axis=_eixo_com_todos_os_nomes(labelLimit=220, **TITULO_ACIMA_DOS_NOMES),
             ),
             tooltip=[
                 "Classe:N",
