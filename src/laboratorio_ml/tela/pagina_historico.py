@@ -772,12 +772,6 @@ def formatar_resultado_da_importacao(resultado: dict[str, int]) -> str:
             "já existia e foi pulado",
             "já existiam e foram pulados",
         )
-    if resultado["antigos"]:
-        texto += ", " + formato.pluralizar(
-            resultado["antigos"],
-            "ficou de fora por ser de antes da versão 0.7.6",
-            "ficaram de fora por serem de antes da versão 0.7.6",
-        )
     if resultado["ignorados"]:
         texto += ", " + formato.pluralizar(
             resultado["ignorados"],
@@ -821,18 +815,6 @@ def _mostrar_backup() -> None:
             )
             st.session_state["contador_backup"] = contador + 1  # esvazia o envio
             st.rerun()
-
-
-def _avisar_de_versoes_antigas() -> None:
-    """Diz quantos experimentos o arquivo tem que esta versão não mostra mais."""
-    antigos = historico.contar_de_versoes_antigas()
-    if antigos:
-        quantos = formato.pluralizar(
-            antigos,
-            "experimento é de antes da versão 0.7.6 e não aparece",
-            "experimentos são de antes da versão 0.7.6 e não aparecem",
-        )
-        st.caption(f"{quantos} aqui. Nada foi apagado do arquivo do histórico.")
 
 
 def _mostrar_lista(experimentos: list[dict]) -> list[dict]:
@@ -915,7 +897,6 @@ def mostrar() -> None:
     if mensagem_apagar:
         st.success(mensagem_apagar)
     _mostrar_backup()
-    _avisar_de_versoes_antigas()
     todos = historico.listar_experimentos()
     if not todos:
         st.info(

@@ -343,7 +343,7 @@ def backup_com_tres_experimentos(monkeypatch, tmp_path):
 
 def test_backup_exportado_e_importado_traz_tudo_de_volta(backup_com_tres_experimentos):
     resultado = historico.importar_banco(backup_com_tres_experimentos)
-    assert resultado == {"novos": 3, "repetidos": 0, "antigos": 0, "ignorados": 0}
+    assert resultado == {"novos": 3, "repetidos": 0, "ignorados": 0}
     por_dados = {e["dados"]: e for e in historico.listar_experimentos()}
     assert por_dados["a"]["anotacao"] == "nota do a"
     assert por_dados["a"]["etiquetas"] == ["x"]
@@ -354,7 +354,7 @@ def test_backup_exportado_e_importado_traz_tudo_de_volta(backup_com_tres_experim
 def test_importar_duas_vezes_nao_duplica(backup_com_tres_experimentos):
     historico.importar_banco(backup_com_tres_experimentos)
     segundo = historico.importar_banco(backup_com_tres_experimentos)
-    assert segundo == {"novos": 0, "repetidos": 3, "antigos": 0, "ignorados": 0}
+    assert segundo == {"novos": 0, "repetidos": 3, "ignorados": 0}
     assert len(historico.listar_experimentos()) == 3
 
 
@@ -396,13 +396,10 @@ def abrir_a_pagina() -> AppTest:
     return AppTest.from_function(pagina, default_timeout=60).run()
 
 
-def test_historico_da_primeira_versao_abre_avisa_e_nao_apaga_nada():
+def test_historico_da_primeira_versao_abre_vazio_e_nao_apaga_nada():
     gravar_linha(config.CAMINHO_HISTORICO, linha_da_primeira_versao(), False)
     tela = abrir_a_pagina()
     assert not tela.exception
-    assert any(
-        "1 experimento é de antes da versão 0.7.6" in c.value for c in tela.caption
-    )
     assert historico.listar_experimentos() == []
     with closing(sqlite3.connect(config.CAMINHO_HISTORICO)) as conexao:
         assert conexao.execute("SELECT COUNT(*) FROM experimentos").fetchone() == (1,)
@@ -414,23 +411,16 @@ def test_experimento_sem_um_dado_desde_a_076_nao_aparece(campo):
     historico.salvar_experimento(EXPERIMENTO | {campo: vazio})
     novo = historico.salvar_experimento(EXPERIMENTO)
     assert [e["id"] for e in historico.listar_experimentos()] == [novo]
-    assert historico.contar_de_versoes_antigas() == 1
-
-
-def test_pagina_nao_fala_de_versoes_antigas_se_nao_ha_nenhum():
-    historico.salvar_experimento(EXPERIMENTO)
-    assert not any("0.7.6" in c.value for c in abrir_a_pagina().caption)
 
 
 @pytest.mark.parametrize("colunas_novas", [True, False])
-def test_backup_de_antes_da_076_fica_de_fora_e_e_contado(tmp_path, colunas_novas):
+def test_backup_de_antes_da_076_nao_entra(tmp_path, colunas_novas):
     caminho = tmp_path / "antigo.db"
     gravar_linha(caminho, linha_da_primeira_versao(), colunas_novas)
     resultado = historico.importar_banco(caminho.read_bytes())
-    assert resultado == {"novos": 0, "repetidos": 0, "antigos": 1, "ignorados": 0}
-    assert historico.contar_de_versoes_antigas() == 0  # não entrou no arquivo
-    frase = pagina_historico.formatar_resultado_da_importacao(resultado)
-    assert "1 ficou de fora por ser de antes da versão 0.7.6" in frase
+    assert resultado == {"novos": 0, "repetidos": 0, "ignorados": 0}
+    with closing(sqlite3.connect(config.CAMINHO_HISTORICO)) as conexao:
+        assert conexao.execute("SELECT COUNT(*) FROM experimentos").fetchone() == (0,)
 
 
 def test_linha_com_json_quebrado_e_ignorada_e_as_outras_entram(tmp_path):
@@ -438,7 +428,7 @@ def test_linha_com_json_quebrado_e_ignorada_e_as_outras_entram(tmp_path):
     gravar_linha(caminho, linha_do_banco(parametros="{"))
     gravar_linha(caminho, linha_do_banco(data_hora="2026-01-02 10:00:00"))
     resultado = historico.importar_banco(caminho.read_bytes())
-    assert resultado == {"novos": 1, "repetidos": 0, "antigos": 0, "ignorados": 1}
+    assert resultado == {"novos": 1, "repetidos": 0, "ignorados": 1}
 
 
 @pytest.mark.parametrize(
@@ -459,7 +449,7 @@ def test_backup_com_formato_errado_e_ignorado_e_o_historico_continua_abrindo(
     gravar_linha(caminho, linha_do_banco(**{campo: valor}))
     gravar_linha(caminho, linha_do_banco(data_hora="2026-01-02 10:00:00"))
     resultado = historico.importar_banco(caminho.read_bytes())
-    assert resultado == {"novos": 1, "repetidos": 0, "antigos": 0, "ignorados": 1}
+    assert resultado == {"novos": 1, "repetidos": 0, "ignorados": 1}
     assert len(historico.listar_experimentos()) == 1
     assert pagina_historico.listar_etiquetas(historico.listar_experimentos()) == []
 
@@ -721,7 +711,7 @@ def test_importar_recusa_valores_impossiveis(tmp_path, monkeypatch, quebrado):
     backup = historico.exportar_banco()
     monkeypatch.setattr(config, "CAMINHO_HISTORICO", tmp_path / "outro.db")
     resultado = historico.importar_banco(backup)
-    assert resultado == {"novos": 1, "repetidos": 0, "antigos": 0, "ignorados": 1}
+    assert resultado == {"novos": 1, "repetidos": 0, "ignorados": 1}
 
 
 @pytest.mark.parametrize("quebrado", VALORES_IMPOSSIVEIS)
@@ -843,7 +833,7 @@ MUITO_ANINHADO = '{"arvore": ' + "[" * 100_000 + "]" * 100_000 + "}"
 )
 def test_backup_com_conteudo_que_quebraria_a_pagina_e_ignorado(estrago):
     resultado = historico.importar_banco(montar_backup(estrago, {}))
-    assert resultado == {"novos": 1, "repetidos": 0, "antigos": 0, "ignorados": 1}
+    assert resultado == {"novos": 1, "repetidos": 0, "ignorados": 1}
 
 
 def test_backup_com_texto_ilegivel_gera_mensagem_clara():

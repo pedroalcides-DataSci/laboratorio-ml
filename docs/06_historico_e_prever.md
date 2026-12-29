@@ -49,7 +49,7 @@ Abra **Backup do histórico**.
   - Os números dos experimentos são refeitos para não bater com os atuais.
   - Dois experimentos são "o mesmo" quando têm a mesma data e hora, dados, modelo, parâmetros, semente e nota do teste.
   - Linhas com dados quebrados são ignoradas, e o app diz quantas.
-  - Experimentos feitos antes da versão **0.7.6** ficam de fora, e o app diz quantos.
+  - Experimentos feitos antes da versão **0.7.6** não entram.
 
 **O backup não inclui os modelos salvos.** Juntar um backup muda os números dos experimentos, e cada modelo é ligado ao número do seu. Para levar os modelos junto, siga a parte abaixo.
 

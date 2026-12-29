@@ -314,23 +314,15 @@ def _abrir_experimento(linha: sqlite3.Row) -> dict:
     return experimento
 
 
-def _ler_linhas() -> list[sqlite3.Row]:
-    with closing(_abrir_banco()) as conexao:
-        return conexao.execute("SELECT * FROM experimentos ORDER BY id DESC").fetchall()
-
-
 def listar_experimentos() -> list[dict]:
     """Devolve os experimentos, do mais novo para o mais antigo (sem os de antes da 0.7.6)."""
+    with closing(_abrir_banco()) as conexao:
+        linhas = conexao.execute(
+            "SELECT * FROM experimentos ORDER BY id DESC"
+        ).fetchall()
     return [
-        _abrir_experimento(linha)
-        for linha in _ler_linhas()
-        if not _eh_de_versao_antiga(linha)
+        _abrir_experimento(linha) for linha in linhas if not _eh_de_versao_antiga(linha)
     ]
-
-
-def contar_de_versoes_antigas() -> int:
-    """Quantos experimentos estão no arquivo, mas são antigos demais para mostrar."""
-    return sum(map(_eh_de_versao_antiga, _ler_linhas()))
 
 
 def buscar_experimento(numero: int) -> dict | None:
@@ -534,13 +526,13 @@ def importar_banco(conteudo: bytes) -> dict[str, int]:
     """Junta os experimentos de um backup ao histórico, pulando os que já existem.
 
     Nunca apaga nem troca nada do histórico atual. Os números dos experimentos (e das
-    buscas) são refeitos, para não bater com os que já existem. Devolve quantos foram
-    "novos", quantos eram "repetidos", quantos são "antigos" (de antes da 0.7.6) e
-    quantos foram "ignorados" (dados quebrados).
+    buscas) são refeitos, para não bater com os que já existem. Os de antes da 0.7.6
+    não entram. Devolve quantos foram "novos", quantos eram "repetidos" e quantos foram
+    "ignorados" (dados quebrados).
     """
     origem = _abrir_backup(conteudo)
     conhecidas = [*COLUNAS_BASE, *COLUNAS_NOVAS]
-    resultado = {"novos": 0, "repetidos": 0, "antigos": 0, "ignorados": 0}
+    resultado = {"novos": 0, "repetidos": 0, "ignorados": 0}
     with closing(origem):
         try:
             linhas_do_backup = [
@@ -563,7 +555,6 @@ def importar_banco(conteudo: bytes) -> dict[str, int]:
             linha = {c: bruta[c] for c in conhecidas if c in bruta}
             faltando = dict.fromkeys(CAMPOS_DESDE_A_076, "")
             if _eh_de_versao_antiga(faltando | linha):
-                resultado["antigos"] += 1
                 continue
             if not _json_valido(linha):
                 resultado["ignorados"] += 1

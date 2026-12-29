@@ -1080,19 +1080,19 @@ def test_formatar_resultado_da_importacao_conta_o_que_aconteceu():
     from laboratorio_ml.tela import pagina_historico
 
     texto = pagina_historico.formatar_resultado_da_importacao(
-        {"novos": 3, "repetidos": 2, "antigos": 0, "ignorados": 1}
+        {"novos": 3, "repetidos": 2, "ignorados": 1}
     )
     assert "3 experimentos novos juntados ao histórico" in texto
     assert "2 já existiam e foram pulados" in texto
     assert "1 ignorado por estar com dados quebrados" in texto
     sem_extras = pagina_historico.formatar_resultado_da_importacao(
-        {"novos": 1, "repetidos": 1, "antigos": 0, "ignorados": 0}
+        {"novos": 1, "repetidos": 1, "ignorados": 0}
     )
     assert sem_extras == (
         "1 experimento novo juntado ao histórico, 1 já existia e foi pulado."
     )
     assert "existia" not in pagina_historico.formatar_resultado_da_importacao(
-        {"novos": 1, "repetidos": 0, "antigos": 0, "ignorados": 0}
+        {"novos": 1, "repetidos": 0, "ignorados": 0}
     )
 
 
