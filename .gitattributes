@@ -1,0 +1,2 @@
+# O Windows só lê bem um .bat com a quebra de linha dele (CRLF), até no ZIP do GitHub.
+*.bat text eol=crlf
