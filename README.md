@@ -48,6 +48,7 @@ O bloco abaixo baixa o projeto do GitHub (um arquivo ZIP pequeno), extrai na sua
 cd ([Environment]::GetFolderPath("MyDocuments"))
 Invoke-WebRequest -Uri "https://github.com/pedroalcides-DataSci/laboratorio-ml/archive/refs/heads/master.zip" -OutFile "laboratorio-ml.zip"
 Expand-Archive -Path "laboratorio-ml.zip" -DestinationPath "."
+Remove-Item "laboratorio-ml.zip"
 cd "laboratorio-ml-master"
 ```
 
@@ -55,7 +56,7 @@ cd "laboratorio-ml-master"
 
 1. vai para a pasta **Documentos**;
 2. baixa o ZIP do projeto;
-3. extrai o ZIP, o que cria a pasta `laboratorio-ml-master`;
+3. extrai o ZIP, o que cria a pasta `laboratorio-ml-master`, e apaga o ZIP, que não serve mais;
 4. entra nessa pasta. **A partir daqui, todos os comandos são dados dentro dela.**
 
 Confira que você está no lugar certo:
@@ -64,9 +65,23 @@ Confira que você está no lugar certo:
 dir
 ```
 
-**Deu certo se** a lista mostrar `pyproject.toml`, `README.md`, `src` e `docs`. Se não mostrar, rode o `cd "laboratorio-ml-master"` de novo, ou veja a seção "Se algo der errado".
+**Deu certo se** a lista mostrar `pyproject.toml`, `README.md`, `src` e `docs`. Se não mostrar, entre na pasta pelo caminho dela, como explicado abaixo.
 
-> **Prefere o navegador?** Nesta página do GitHub, clique em **Code** e em **Download ZIP**, extraia o arquivo e abra o PowerShell dentro da pasta extraída (a que tem o arquivo `pyproject.toml`): no Explorador de Arquivos, clique com o botão direito em um espaço vazio da pasta, com a tecla **Shift** apertada, e escolha "Abrir janela do PowerShell aqui" (no Windows 11, "Abrir no Terminal").
+> **Prefere o navegador?** Nesta página do GitHub, clique em **Code** e em **Download ZIP**, clique com o botão direito no arquivo baixado e escolha "Extrair tudo". Depois entre na pasta pelo caminho dela, como explicado abaixo.
+
+#### Como entrar na pasta pelo caminho
+
+Serve sempre que o PowerShell não estiver na pasta do projeto, esteja ela onde estiver:
+
+1. no **Explorador de Arquivos**, ache a pasta do projeto: é a que tem o arquivo `pyproject.toml` **direto dentro dela**. Se ao abrir a pasta você só vir outra pasta com o mesmo nome, a certa é a de dentro;
+2. segure a tecla **Shift**, clique com o **botão direito** na pasta certa e escolha **Copiar como caminho**;
+3. no PowerShell, digite `cd`, um espaço, cole (Ctrl+V) e aperte **Enter**.
+
+O caminho já vem entre aspas. A linha fica parecida com esta (no seu computador, o nome de usuário é outro):
+
+```powershell
+cd "C:\Users\SeuNome\Documents\laboratorio-ml-master"
+```
 
 ### Passo 4. Abrir o laboratório pela primeira vez
 
@@ -103,14 +118,13 @@ Volte à janela do PowerShell e aperte **Ctrl+C**. Aparece "Laboratório encerra
 
 ### Nos próximos dias: abrir de novo
 
-Você **não** repete a instalação. Abra o PowerShell (passo 1) e cole:
+Você **não** repete a instalação. Abra o PowerShell (passo 1), entre na pasta do projeto pelo caminho dela (veja "Como entrar na pasta pelo caminho", no passo 3) e cole:
 
 ```powershell
-cd (Join-Path ([Environment]::GetFolderPath("MyDocuments")) "laboratorio-ml-master")
 uv run laboratorio-ml
 ```
 
-**O que acontece:** entra na pasta do projeto e abre o laboratório. Agora leva só alguns segundos, porque tudo já foi baixado.
+**O que acontece:** o laboratório abre. Agora leva só alguns segundos, porque tudo já foi baixado.
 
 ### Onde ficam os seus dados
 
@@ -122,8 +136,9 @@ Tudo o que você faz fica **só no seu computador**, dentro da pasta do projeto,
 |---|---|
 | `uv` não é reconhecido | Feche o PowerShell e abra de novo. Se continuar, repita o passo 2. |
 | `winget` não é reconhecido | Use o instalador oficial do uv (a caixa no fim do passo 2). |
-| `Expand-Archive` diz que a pasta já existe | O projeto já foi extraído. Entre nela com `cd "laboratorio-ml-master"`, ou apague a pasta e repita o passo 3. |
-| `uv run` diz que não encontra o projeto | Você não está na pasta certa. Rode `dir`: precisa listar `pyproject.toml`. Entre na pasta com o `cd` do passo 3. |
+| Vários erros em vermelho dizendo que o arquivo "já existe" | O projeto já tinha sido extraído, e nada foi trocado. Siga em frente: entre na pasta pelo caminho dela (passo 3). |
+| Aparecem duas pastas parecidas, ou uma dentro da outra | A certa é a que tem o `pyproject.toml` direto dentro. A que tem um zíper no ícone é o arquivo ZIP, e pode ser apagada. |
+| `uv run` diz que não encontra o projeto | Você não está na pasta certa. Rode `dir`: precisa listar `pyproject.toml`. Entre na pasta pelo caminho dela (passo 3). |
 | Erro de rede ou de download | Confira a internet e rode `uv run laboratorio-ml` de novo: ele aproveita o que já foi baixado. Em rede de empresa ou escola, o acesso a `github.com` e `pypi.org` pode estar bloqueado. |
 | O navegador não abriu | Abra `http://localhost:8501` (ou o endereço que o terminal mostrar). |
 | Quer desinstalar | Apague a pasta `laboratorio-ml-master` (se quiser guardar o histórico e os modelos, veja antes "Onde ficam os seus dados"). Para tirar também o uv: `winget uninstall --id=astral-sh.uv`. |
