@@ -8,17 +8,16 @@ Um lugar para estudar, treinar e comparar modelos de aprendizado de máquina (Ra
 
 Feito para **Windows 10 ou 11**. No Mac não funciona com a versão atual, porque o pacote do XGBoost usado aqui não existe para Mac.
 
-**O que você precisa:** internet e cerca de 1 a 2 GB de espaço livre. **Não** precisa ter Python instalado nem conta no GitHub: o programa **uv** (passo 2) baixa o Python e todas as bibliotecas sozinho.
+**O que você precisa:** internet e cerca de 1 a 2 GB de espaço livre. **Não** precisa ter Python instalado nem conta no GitHub: o programa **uv** (passo 1) baixa o Python e todas as bibliotecas sozinho.
 
-**Como usar os blocos de código abaixo:** cada bloco cinza é para **copiar e colar** no PowerShell. Cole com **Ctrl+V** (ou com o botão direito do mouse) e aperte **Enter**. Rode **um bloco de cada vez** e leia o "o que acontece" antes de passar ao próximo.
+**Em resumo:** você instala o uv uma vez, baixa o projeto pelo GitHub e abre o laboratório com dois cliques.
 
-### Passo 1. Abrir o PowerShell
+### Passo 1. Instalar o uv
 
-Aperte a tecla **Windows**, digite `PowerShell` e aperte **Enter**. Abre uma janela de texto: é nela que você vai colar os comandos. Não precisa abrir "como administrador".
+É a única parte que usa o PowerShell, a janela de comandos do Windows.
 
-### Passo 2. Instalar o uv
-
-O **uv** é o programa que baixa o Python e as bibliotecas do projeto. Cole:
+1. Aperte a tecla **Windows**, digite `PowerShell` e aperte **Enter**. Não precisa abrir "como administrador".
+2. Copie o comando abaixo, cole na janela com **Ctrl+V** (ou com o botão direito do mouse) e aperte **Enter**:
 
 ```powershell
 winget install --id=astral-sh.uv -e
@@ -26,13 +25,13 @@ winget install --id=astral-sh.uv -e
 
 **O que acontece:** o Windows baixa e instala o uv. Se aparecer uma pergunta sobre termos de uso, digite `S` (ou `Y`) e aperte Enter.
 
-**Depois, feche a janela do PowerShell e abra outra** (passo 1 de novo). Sem isso, o Windows ainda não conhece o comando `uv`. Na janela nova, confira:
+3. **Feche a janela do PowerShell e abra outra.** Sem isso, o Windows ainda não conhece o comando `uv`. Na janela nova, confira:
 
 ```powershell
 uv --version
 ```
 
-**Deu certo se** aparecer algo como `uv 0.13.14 (...)`. Se aparecer "o termo 'uv' não é reconhecido", feche e abra o PowerShell mais uma vez.
+**Deu certo se** aparecer algo como `uv 0.13.14 (...)`. Pode fechar o PowerShell. Se aparecer "o termo 'uv' não é reconhecido", feche e abra o PowerShell mais uma vez.
 
 > **Se o `winget` não for reconhecido** (acontece em alguns Windows 10 antigos), use o instalador oficial do uv, que não precisa do winget. Cole, aperte Enter, e depois feche e abra o PowerShell:
 >
@@ -40,66 +39,30 @@ uv --version
 > powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 > ```
 
-### Passo 3. Baixar o projeto
+### Passo 2. Baixar o projeto pelo GitHub
 
-O bloco abaixo baixa o projeto do GitHub (um arquivo ZIP pequeno), extrai na sua pasta **Documentos** e entra na pasta do projeto:
+1. No alto desta página do GitHub, clique no botão verde **Code** e em **Download ZIP**.
+2. Abra a pasta **Downloads**, clique com o **botão direito** no arquivo `laboratorio-ml-master` e escolha **Extrair tudo**.
+3. Escolha onde guardar (por exemplo, em **Documentos**) e clique em **Extrair**.
+4. Abra a pasta extraída até ver o arquivo `pyproject.toml`. **Esta é a pasta do projeto.** Se dentro da pasta só houver outra com o mesmo nome, entre nela: o Windows costuma criar uma dentro da outra.
 
-```powershell
-cd ([Environment]::GetFolderPath("MyDocuments"))
-Invoke-WebRequest -Uri "https://github.com/pedroalcides-DataSci/laboratorio-ml/archive/refs/heads/master.zip" -OutFile "laboratorio-ml.zip"
-Expand-Archive -Path "laboratorio-ml.zip" -DestinationPath "."
-Remove-Item "laboratorio-ml.zip"
-cd "laboratorio-ml-master"
-```
+Depois de extrair, pode apagar o arquivo ZIP (o que tem um zíper no ícone).
 
-**O que acontece, linha por linha:**
+### Passo 3. Abrir o laboratório com dois cliques
 
-1. vai para a pasta **Documentos**;
-2. baixa o ZIP do projeto;
-3. extrai o ZIP, o que cria a pasta `laboratorio-ml-master`, e apaga o ZIP, que não serve mais;
-4. entra nessa pasta. **A partir daqui, todos os comandos são dados dentro dela.**
+Na pasta do projeto, dê **dois cliques** em `abrir_laboratorio.bat`. O Windows costuma esconder o final do nome, então ele pode aparecer só como `abrir_laboratorio`.
 
-Confira que você está no lugar certo:
-
-```powershell
-dir
-```
-
-**Deu certo se** a lista mostrar `pyproject.toml`, `README.md`, `src` e `docs`. Se não mostrar, entre na pasta pelo caminho dela, como explicado abaixo.
-
-> **Prefere o navegador?** Nesta página do GitHub, clique em **Code** e em **Download ZIP**, clique com o botão direito no arquivo baixado e escolha "Extrair tudo". Depois entre na pasta pelo caminho dela, como explicado abaixo.
-
-#### Como entrar na pasta pelo caminho
-
-Serve sempre que o PowerShell não estiver na pasta do projeto, esteja ela onde estiver:
-
-1. no **Explorador de Arquivos**, ache a pasta do projeto: é a que tem o arquivo `pyproject.toml` **direto dentro dela**. Se ao abrir a pasta você só vir outra pasta com o mesmo nome, a certa é a de dentro;
-2. segure a tecla **Shift**, clique com o **botão direito** na pasta certa e escolha **Copiar como caminho**;
-3. no PowerShell, digite `cd`, um espaço, cole (Ctrl+V) e aperte **Enter**.
-
-O caminho já vem entre aspas. A linha fica parecida com esta (no seu computador, o nome de usuário é outro):
-
-```powershell
-cd "C:\Users\SeuNome\Documents\laboratorio-ml-master"
-```
-
-### Passo 4. Abrir o laboratório pela primeira vez
-
-Ainda dentro da pasta do projeto, cole:
-
-```powershell
-uv run laboratorio-ml
-```
+O Windows pode avisar que o arquivo veio da internet, porque você acabou de baixá-lo. Se baixou por esta página (passo 2), confirme que quer abrir.
 
 **O que acontece na primeira vez** (demora **alguns minutos**, e precisa de internet):
 
-1. o uv baixa o **Python 3.14**, se você ainda não tiver;
-2. cria uma pasta `.venv` dentro do projeto e baixa as bibliotecas (pandas, scikit-learn, XGBoost, Streamlit e Altair). Aparecem várias linhas de texto, e é normal;
+1. abre uma janela de texto, e o uv baixa o **Python 3.14**, se você ainda não tiver;
+2. ele cria uma pasta `.venv` dentro do projeto e baixa as bibliotecas (pandas, scikit-learn, XGBoost, Streamlit e Altair). Aparecem várias linhas de texto, e é normal;
 3. abre o seu **navegador** na página `http://localhost:8501`: é o laboratório.
 
-Deixe a janela do PowerShell **aberta** enquanto usa o laboratório: ela é o "motor" do programa. Se o navegador não abrir sozinho, copie `http://localhost:8501` para a barra de endereços dele. Se essa porta já estiver em uso, o terminal mostra o endereço certo (por exemplo, `8502`).
+Deixe a janela de texto **aberta** enquanto usa o laboratório: ela é o "motor" do programa. Se o navegador não abrir sozinho, copie `http://localhost:8501` para a barra de endereços dele. Se essa porta já estiver em uso, a janela mostra o endereço certo (por exemplo, `8502`).
 
-### Passo 5. Fazer o primeiro teste
+### Passo 4. Fazer o primeiro teste
 
 No navegador:
 
@@ -112,19 +75,59 @@ Pronto: o laboratório está funcionando. Para saber o que cada parte faz, abra 
 
 O visual tem **tema claro e escuro**. Para trocar, clique no menu **⋮** (canto de cima, à direita) e escolha **Light** (claro), **Dark** (escuro) ou **System** (segue o do seu Windows).
 
-### Passo 6. Fechar o laboratório
+### Passo 5. Fechar o laboratório
 
-Volte à janela do PowerShell e aperte **Ctrl+C**. Aparece "Laboratório encerrado." Depois pode fechar a janela.
+Feche a janela de texto. A página do navegador para de funcionar, e pode ser fechada também. O que você treinou continua salvo.
 
 ### Nos próximos dias: abrir de novo
 
-Você **não** repete a instalação. Abra o PowerShell (passo 1), entre na pasta do projeto pelo caminho dela (veja "Como entrar na pasta pelo caminho", no passo 3) e cole:
+Você **não** repete a instalação: dê dois cliques em `abrir_laboratorio.bat` de novo. Agora leva só alguns segundos, porque tudo já foi baixado.
+
+**Para abrir pela área de trabalho:** clique com o botão direito em `abrir_laboratorio.bat`, escolha **Enviar para** e **Área de trabalho (criar atalho)**. No Windows 11, clique antes em **Mostrar mais opções**. Não arraste o arquivo para fora da pasta: ele só funciona ao lado do resto do projeto.
+
+### Outras formas de abrir
+
+Para quem prefere o terminal. As duas fazem o mesmo que os dois cliques, e também precisam do uv (passo 1).
+
+#### Pelo terminal, com o caminho da pasta
+
+Depois de baixar e extrair o projeto (passo 2):
+
+1. no **Explorador de Arquivos**, ache a pasta do projeto, a que tem o arquivo `pyproject.toml` **direto dentro dela**;
+2. segure a tecla **Shift**, clique com o **botão direito** na pasta e escolha **Copiar como caminho**;
+3. no PowerShell, digite `cd`, um espaço, cole (Ctrl+V) e aperte **Enter**. O caminho já vem entre aspas, e a linha fica parecida com esta (no seu computador, o nome de usuário é outro):
+
+```powershell
+cd "C:\Users\SeuNome\Documents\laboratorio-ml-master"
+```
+
+4. abra o laboratório:
 
 ```powershell
 uv run laboratorio-ml
 ```
 
-**O que acontece:** o laboratório abre. Agora leva só alguns segundos, porque tudo já foi baixado.
+Para encerrar, volte à janela e aperte **Ctrl+C**. Aparece "Laboratório encerrado."
+
+#### Tudo pelo PowerShell, sem usar o navegador para baixar
+
+O bloco abaixo vai para a pasta **Documentos**, baixa o projeto, extrai, apaga o ZIP, que não serve mais, e entra na pasta do projeto:
+
+```powershell
+cd ([Environment]::GetFolderPath("MyDocuments"))
+Invoke-WebRequest -Uri "https://github.com/pedroalcides-DataSci/laboratorio-ml/archive/refs/heads/master.zip" -OutFile "laboratorio-ml.zip"
+Expand-Archive -Path "laboratorio-ml.zip" -DestinationPath "."
+Remove-Item "laboratorio-ml.zip"
+cd "laboratorio-ml-master"
+```
+
+Confira com o comando `dir`: a lista precisa mostrar `pyproject.toml`. Depois, abra o laboratório:
+
+```powershell
+uv run laboratorio-ml
+```
+
+Nos próximos dias, não repita o bloco: use os dois cliques ou o caminho da pasta.
 
 ### Onde ficam os seus dados
 
@@ -134,13 +137,15 @@ Tudo o que você faz fica **só no seu computador**, dentro da pasta do projeto,
 
 | O que aparece | O que fazer |
 |---|---|
-| `uv` não é reconhecido | Feche o PowerShell e abra de novo. Se continuar, repita o passo 2. |
-| `winget` não é reconhecido | Use o instalador oficial do uv (a caixa no fim do passo 2). |
-| Vários erros em vermelho dizendo que o arquivo "já existe" | O projeto já tinha sido extraído, e nada foi trocado. Siga em frente: entre na pasta pelo caminho dela (passo 3). |
+| A janela diz que não achou o uv | Faça o passo 1. Se acabou de instalar, reinicie o computador e tente de novo. |
+| A janela diz que não achou o resto do projeto | Você abriu o arquivo de dentro do ZIP, ou fora da pasta. Extraia o ZIP (passo 2) e abra o arquivo que está na pasta extraída. |
+| `uv` não é reconhecido | Feche o PowerShell e abra de novo. Se continuar, repita o passo 1. |
+| `winget` não é reconhecido | Use o instalador oficial do uv (a caixa no fim do passo 1). |
 | Aparecem duas pastas parecidas, ou uma dentro da outra | A certa é a que tem o `pyproject.toml` direto dentro. A que tem um zíper no ícone é o arquivo ZIP, e pode ser apagada. |
-| `uv run` diz que não encontra o projeto | Você não está na pasta certa. Rode `dir`: precisa listar `pyproject.toml`. Entre na pasta pelo caminho dela (passo 3). |
-| Erro de rede ou de download | Confira a internet e rode `uv run laboratorio-ml` de novo: ele aproveita o que já foi baixado. Em rede de empresa ou escola, o acesso a `github.com` e `pypi.org` pode estar bloqueado. |
-| O navegador não abriu | Abra `http://localhost:8501` (ou o endereço que o terminal mostrar). |
+| Vários erros em vermelho dizendo que o arquivo "já existe" | O projeto já tinha sido extraído, e nada foi trocado. Siga em frente: abra com dois cliques (passo 3). |
+| `uv run` diz que não encontra o projeto | Você não está na pasta certa. Rode `dir`: precisa listar `pyproject.toml`. Entre nela com o caminho da pasta (em "Outras formas de abrir"). |
+| Erro de rede ou de download | Confira a internet e abra o laboratório de novo: ele aproveita o que já foi baixado. Em rede de empresa ou escola, o acesso a `github.com` e `pypi.org` pode estar bloqueado. |
+| O navegador não abriu | Abra `http://localhost:8501` (ou o endereço que a janela mostrar). |
 | Quer desinstalar | Apague a pasta `laboratorio-ml-master` (se quiser guardar o histórico e os modelos, veja antes "Onde ficam os seus dados"). Para tirar também o uv: `winget uninstall --id=astral-sh.uv`. |
 
 ## O que dá para fazer
@@ -157,7 +162,7 @@ Tudo o que você faz fica **só no seu computador**, dentro da pasta do projeto,
   - **Busca de parâmetros:** escolha "Busca de parâmetros", marque quais parâmetros variar e a faixa de cada um. O app testa todas as combinações (no máximo 30) e mostra um ranking e um gráfico. A escolha usa validação cruzada só nos dados de treino; a nota do teste fica guardada só para conferir (escolher olhando o teste faria o teste "viciar"). Cada tentativa vira um experimento no histórico, com o número da busca.
   - **Curva de aprendizado:** depois de um treino, o botão "Calcular curva de aprendizado" mostra a nota com 20%, 40%... 100% dos dados. Serve para saber se o modelo decorou os exemplos ou se mais dados ajudariam. É lenta, por isso só calcula quando você pedir.
   - **Sem vazamento:** o alvo nunca entra nas colunas do treino. Colunas que parecem uma cópia dele (quase a mesma coisa em outra forma, como `nota` e `nota_x10`) ficam de fora por padrão, e aparece um aviso se você as escolher.
-  - **Nome da coluna a prever nos exemplos:** cada exemplo tem uma última coluna com nome próprio (`demanda`, `situacao`, `pagamento`, `preco_mil`, `vendas`), e não mais uma coluna chamada `alvo`, que parecia uma variável comum. Experimentos antigos que citam `alvo` continuam abrindo e podem ser repetidos.
+  - **Nome da coluna a prever nos exemplos:** cada exemplo tem uma última coluna com nome próprio (`demanda`, `situacao`, `pagamento`, `preco_mil`, `vendas`), e não mais uma coluna chamada `alvo`, que parecia uma variável comum.
 - **Salvar e usar o modelo:** no resultado de um treino, "Salvar este modelo" guarda o modelo em `dados/processados/modelos/`. Na página **Prever** você escolhe um modelo salvo, envia um CSV novo com as mesmas colunas e baixa o CSV com a coluna `previsao`. O app só abre modelos que ele mesmo salvou, nunca um arquivo de modelo enviado por alguém, porque esses arquivos podem executar código.
 - **Histórico:** veja todos os treinos já feitos, com notas e parâmetros. Eles ficam em `dados/processados/historico.db`, só no seu computador.
   - **Filtro "Busca":** mostra só os treinos únicos ou só as tentativas de uma busca.

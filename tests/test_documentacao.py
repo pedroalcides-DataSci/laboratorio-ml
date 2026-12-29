@@ -189,6 +189,22 @@ def test_documentacao_avisa_que_o_historico_guarda_valores_do_csv():
         assert "bairro é Jardins?" in (raiz / arquivo).read_text(encoding="utf-8")
 
 
+def test_guia_de_instalacao_ensina_os_dois_cliques_antes_do_terminal():
+    raiz = Path(__file__).parent.parent
+    texto = (raiz / "README.md").read_text(encoding="utf-8")
+    (arquivo,) = raiz.glob("*.bat")
+    ordem = [
+        "winget install --id=astral-sh.uv -e",
+        "**Download ZIP**",
+        f"**dois cliques** em `{arquivo.name}`",
+        "**Copiar como caminho**",
+        "uv run laboratorio-ml",
+        "Invoke-WebRequest",
+    ]
+    posicoes = [texto.index(trecho) for trecho in ordem]
+    assert posicoes == sorted(posicoes)
+
+
 def ficha_do_modelo(modelo: str) -> str:
     fichas = [
         texto
