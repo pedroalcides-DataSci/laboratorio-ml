@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<!-- Gerada de ARCHITECTURE.md por scripts/build_guide.py. Não edite na mão. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guia de manutenção do Laboratório de ML</title>
+<style>
+:root {
+  --fundo: #F6F1E7;
+  --fundo2: #ECE5D8;
+  --texto: #17120D;
+  --principal: #9C4F0B;
+  --borda: #D3C6B0;
+  --link: #8A4408;
+  --codigo-fundo: #ECE5D8;
+  --codigo-texto: #6E4416;
+  --cabecalho: #E9E0CF;
+  --atencao-fundo: #EFD99B;
+  --atencao-texto: #5C4300;
+  --cuidado-fundo: #F3D0C1;
+  --cuidado-texto: #8F3110;
+  --dica-fundo: #D2E3CF;
+  --dica-texto: #14532D;
+  --nota-fundo: #D3E2DF;
+  --nota-texto: #24525A;
+}
+:root[data-tema="escuro"] {
+  --fundo: #1E1B17;
+  --fundo2: #2A2621;
+  --texto: #ECE5D8;
+  --principal: #A65F08;
+  --borda: #433C33;
+  --link: #EDB15C;
+  --codigo-fundo: #2A2621;
+  --codigo-texto: #E8C48C;
+  --cabecalho: #2E2A24;
+  --atencao-fundo: #3F3418;
+  --atencao-texto: #F0CC6A;
+  --cuidado-fundo: #43271F;
+  --cuidado-texto: #FFAD8F;
+  --dica-fundo: #1F3527;
+  --dica-texto: #8DD3A6;
+  --nota-fundo: #22343A;
+  --nota-texto: #9CCDD0;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--fundo); color: var(--texto); line-height: 1.6;
+  font-family: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+}
+h1, h2, h3 { font-family: "Source Serif 4", Georgia, serif; line-height: 1.25; }
+h2 { margin: 2.5rem 0 1rem; border-bottom: 1px solid var(--borda); padding-bottom: .3rem; }
+h2, h3, .parte, section { scroll-margin-top: 76px; }
+a { color: var(--link); }
+header {
+  position: fixed; inset: 0 0 auto 0; height: 60px; z-index: 2; display: flex;
+  align-items: center; gap: 1rem; padding: 0 1rem; background: var(--fundo2);
+  border-bottom: 1px solid var(--borda);
+}
+header strong { white-space: nowrap; }
+input[type="search"] {
+  flex: 1; max-width: 32rem; padding: .45rem .7rem; font: inherit; color: var(--texto);
+  background: var(--fundo); border: 1px solid var(--borda); border-radius: .4rem;
+}
+#contagem { font-size: .9rem; white-space: nowrap; }
+button {
+  font: inherit; font-size: .9rem; padding: .3rem .8rem; cursor: pointer;
+  color: var(--texto); background: var(--fundo); border: 1px solid var(--borda);
+  border-radius: .4rem;
+}
+button:hover { border-color: var(--principal); }
+:focus-visible { outline: 2px solid var(--principal); outline-offset: 2px; }
+#tema { margin-left: auto; white-space: nowrap; }
+nav {
+  position: fixed; top: 60px; bottom: 0; left: 0; width: 270px; overflow-y: auto;
+  padding: 1rem .75rem; background: var(--fundo2); border-right: 1px solid var(--borda);
+}
+nav a {
+  display: block; padding: .25rem .6rem; color: var(--texto); text-decoration: none;
+  border-left: 3px solid transparent;
+}
+nav a.nivel3 { padding-left: 1.6rem; font-size: .92rem; }
+nav a:hover { text-decoration: underline; }
+nav a.atual { border-left-color: var(--principal); background: var(--fundo); font-weight: 600; }
+main { margin-left: 270px; padding: 76px 2rem 40vh; max-width: 70rem; }
+code {
+  font-family: "Source Code Pro", Consolas, monospace; font-size: .9em;
+  color: var(--codigo-texto); background: var(--codigo-fundo); padding: .05rem .3rem;
+  border-radius: .25rem; overflow-wrap: anywhere;
+}
+table {
+  width: 100%; border-collapse: separate; border-spacing: 0; margin: 1rem 0;
+  border: 1px solid var(--borda); border-radius: .4rem;
+}
+th, td { padding: .6rem .8rem; text-align: left; vertical-align: top; }
+th { position: sticky; top: 60px; background: var(--cabecalho); }
+td { border-top: 1px solid var(--borda); }
+.codigo { position: relative; margin: 1rem 0; }
+.codigo pre {
+  margin: 0; padding: .9rem 6rem .9rem 1rem; overflow-x: auto;
+  background: var(--codigo-fundo); border: 1px solid var(--borda);
+  border-left: 4px solid var(--principal); border-radius: .4rem;
+}
+pre code { padding: 0; background: none; overflow-wrap: normal; }
+.copiar { position: absolute; top: .5rem; right: .5rem; }
+.aviso {
+  margin: 1rem 0; padding: .7rem 1rem; border-radius: .4rem; border-left: 5px solid;
+}
+.aviso p, .aviso ul { margin: .25rem 0; }
+.rotulo { font-weight: 700; }
+.atencao { background: var(--atencao-fundo); color: var(--atencao-texto); }
+.cuidado { background: var(--cuidado-fundo); color: var(--cuidado-texto); }
+.dica { background: var(--dica-fundo); color: var(--dica-texto); }
+.nota { background: var(--nota-fundo); color: var(--nota-texto); }
+ul.tarefas { list-style: none; padding: 0; counter-reset: passo; }
+.tarefas li { counter-increment: passo; margin: .35rem 0; }
+.tarefas label { display: flex; gap: .6rem; align-items: baseline; cursor: pointer; }
+.tarefas label::before { content: counter(passo) "."; min-width: 1.6rem; text-align: right; }
+.tarefas input { accent-color: var(--principal); }
+.tarefas input:checked + span { text-decoration: line-through; opacity: .65; }
+.diagrama { margin: 1rem 0; }
+.desenho { overflow-x: auto; text-align: center; }
+.desenho svg { max-width: 100%; height: auto; }
+details { font-size: .9rem; }
+details pre { overflow-x: auto; }
+footer { margin-top: 3rem; font-size: .9rem; border-top: 1px solid var(--borda); }
+@media (max-width: 900px) {
+  header strong, #contagem { display: none; }
+  nav { position: static; width: auto; margin-top: 60px; max-height: 40vh; }
+  main { margin-left: 0; padding: 1rem 1rem 40vh; }
+  table { display: block; overflow-x: auto; }
+  th { position: static; }
+}
+</style>
+<script>
+let temaSalvo = null;
+try { temaSalvo = localStorage.getItem("guia-tema"); } catch (erro) {}
+const escuroNoWindows = matchMedia("(prefers-color-scheme: dark)").matches;
+document.documentElement.dataset.tema = temaSalvo || (escuroNoWindows ? "escuro" : "claro");
+</script>
+</head>
+<body data-mermaid="https://cdn.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js" data-integridade="sha384-TxQHtmX41zT7+Usuq2Lc2q3Scx8O5jnvSSzQp9Gc4i6ikEsihcZ8gi3eLehP3b5F">
+<header>
+<strong>Laboratório de ML</strong>
+<input type="search" id="busca" placeholder="Buscar: modelo, erro, dados..." aria-label="Buscar no guia" autocomplete="off">
+<span id="contagem" role="status"></span>
+<button type="button" id="tema">Tema</button>
+</header>
+<nav aria-label="Sumário">
+<a class="nivel2" href="#visao-geral-do-fluxo">Visão geral do fluxo</a>
+<a class="nivel3" href="#o-que-acontece-dentro-de-um-treino">O que acontece dentro de um treino</a>
+<a class="nivel2" href="#mapa-de-pastas-e-arquivos">Mapa de pastas e arquivos</a>
+<a class="nivel3" href="#motor">Motor</a>
+<a class="nivel3" href="#tela">Tela</a>
+<a class="nivel3" href="#resto-do-projeto">Resto do projeto</a>
+<a class="nivel2" href="#onde-mexer">Onde mexer?</a>
+<a class="nivel2" href="#onde-tomar-cuidado">Onde tomar cuidado</a>
+<a class="nivel2" href="#receitas">Receitas</a>
+<a class="nivel3" href="#como-adicionar-um-modelo">Como adicionar um modelo</a>
+<a class="nivel3" href="#como-adicionar-um-parametro-a-um-modelo">Como adicionar um parâmetro a um modelo</a>
+<a class="nivel3" href="#como-guardar-uma-informacao-nova-no-historico">Como guardar uma informação nova no histórico</a>
+<a class="nivel3" href="#como-adicionar-um-grafico">Como adicionar um gráfico</a>
+<a class="nivel2" href="#onde-olhar-quando-der-erro">Onde olhar quando der erro</a>
+<a class="nivel3" href="#glossario-rapido">Glossário rápido</a>
+</nav>
+<main>
+<div id="introducao">
+<h1>Guia de manutenção do Laboratório de ML</h1>
+<p>Onde mexer, onde olhar e onde tomar cuidado. Os caminhos que começam com <code>motor/</code> ou <code>tela/</code> (e também <code>config.py</code> e <code>main.py</code>) ficam dentro de <code>src/laboratorio_ml/</code>. Os outros partem da pasta do projeto.</p>
+<div class="aviso dica"><p class="rotulo">Dica</p>
+<p>Este arquivo é a fonte: a página <code>GUIDE.html</code> é gerada dele. Depois de mudar aqui, rode <code>uv run python scripts/build_guide.py</code>.</p>
+</div>
+</div>
+<section id="visao-geral-do-fluxo">
+<h2>Visão geral do fluxo</h2>
+<p>Dos dados até o que sai do app: o histórico, as previsões e os arquivos para baixar.</p>
+<figure class="diagrama">
+<div class="desenho" hidden></div>
+<div class="alternativa"><p>Sem o desenho (falta de internet), o mesmo fluxo em lista:</p>
+<ul>
+<li>Exemplo pronto: carregar_exemplo() → Tela de treino: tela/pagina_treinar.py</li>
+<li>Arquivo CSV: escolher_csv() e ler_csv() → Tela de treino: tela/pagina_treinar.py</li>
+<li>Tela de treino: tela/pagina_treinar.py → Um treino: treinar_modelo() <em>(um modelo)</em></li>
+<li>Tela de treino: tela/pagina_treinar.py → Busca de parâmetros: executar_busca() <em>(várias combinações)</em></li>
+<li>Um treino: treinar_modelo() → montar_registro() e salvar_experimento()</li>
+<li>Busca de parâmetros: executar_busca() → montar_registro() e salvar_experimento()</li>
+<li>montar_registro() e salvar_experimento() → Histórico: historico.db</li>
+<li>Histórico: historico.db → Página Histórico: comparar, repetir, baixar</li>
+<li>Página Histórico: comparar, repetir, baixar → Script Python: gerar_script()</li>
+<li>Um treino: treinar_modelo() → Modelo salvo: pasta modelos <em>(botão Salvar este modelo)</em></li>
+<li>Modelo salvo: pasta modelos → Página Prever: prever()</li>
+<li>Página Prever: prever() → CSV com as previsões</li>
+</ul></div>
+<details><summary>Ver o código do diagrama</summary><pre><code class="fonte">flowchart TD
+    exemplo[&quot;Exemplo pronto: carregar_exemplo()&quot;]
+    arquivo[&quot;Arquivo CSV: escolher_csv() e ler_csv()&quot;]
+    tela[&quot;Tela de treino: tela/pagina_treinar.py&quot;]
+    treino[&quot;Um treino: treinar_modelo()&quot;]
+    busca[&quot;Busca de parâmetros: executar_busca()&quot;]
+    registro[&quot;montar_registro() e salvar_experimento()&quot;]
+    banco[(&quot;Histórico: historico.db&quot;)]
+    historico[&quot;Página Histórico: comparar, repetir, baixar&quot;]
+    codigo[&quot;Script Python: gerar_script()&quot;]
+    pacote[(&quot;Modelo salvo: pasta modelos&quot;)]
+    prever[&quot;Página Prever: prever()&quot;]
+    csv[&quot;CSV com as previsões&quot;]
+    exemplo --&gt; tela
+    arquivo --&gt; tela
+    tela --&gt;|um modelo| treino
+    tela --&gt;|várias combinações| busca
+    treino --&gt; registro
+    busca --&gt; registro
+    registro --&gt; banco
+    banco --&gt; historico
+    historico --&gt; codigo
+    treino --&gt;|botão Salvar este modelo| pacote
+    pacote --&gt; prever
+    prever --&gt; csv</code></pre></details>
+</figure>
+<div class="parte" id="o-que-acontece-dentro-de-um-treino">
+<h3>O que acontece dentro de um treino</h3>
+<p>A ordem abaixo é obrigatória. Trocar dois passos deixa a nota boa demais sem avisar.</p>
+<ol>
+<li><code>preparar_dados()</code> tira as linhas sem alvo e, na separação pelo tempo, ordena da mais antiga para a mais nova.</li>
+<li><code>dividir_treino_teste()</code> separa o treino e o teste.</li>
+<li><code>criar_fluxo()</code> junta a preparação (<code>criar_preparacao()</code>) e o modelo (<code>criar_modelo()</code>).</li>
+<li>O fluxo aprende <strong>só com o treino</strong>. O teste serve apenas para dar a nota.</li>
+<li>O chute, as réguas, a importância das colunas e os avisos são calculados em seguida.</li>
+</ol>
+<p>A validação cruzada (<code>validar_cruzado()</code>) e a curva de aprendizado (<code>calcular_curva_aprendizado()</code>) ficam em <code>motor/validacao.py</code> e só rodam quando a pessoa pede.</p>
+</div>
+</section>
+<section id="mapa-de-pastas-e-arquivos">
+<h2>Mapa de pastas e arquivos</h2>
+<p>O projeto tem duas metades: o <strong>motor</strong> faz as contas e não usa o Streamlit; a <strong>tela</strong> só mostra e chama o motor.</p>
+<div class="parte" id="motor">
+<h3>Motor</h3>
+<table><thead><tr><th>Arquivo</th><th>Papel</th></tr></thead>
+<tbody>
+<tr><td><code>motor/dados.py</code></td><td>Lê o CSV, descobre o formato dele e acha colunas suspeitas. Define <code>ErroLaboratorio</code>.</td></tr>
+<tr><td><code>motor/exemplos.py</code></td><td>As bases inventadas da página Exemplos.</td></tr>
+<tr><td><code>motor/exploracao.py</code></td><td>Resumo das colunas, correlação e balanço das classes.</td></tr>
+<tr><td><code>motor/preparacao.py</code></td><td>Números vazios, escala e textos, antes do modelo.</td></tr>
+<tr><td><code>motor/modelos.py</code></td><td>Os modelos, os parâmetros de cada um e a criação deles.</td></tr>
+<tr><td><code>motor/treino.py</code></td><td>Separa treino e teste, treina, calcula notas e avisos.</td></tr>
+<tr><td><code>motor/validacao.py</code></td><td>Validação cruzada e curva de aprendizado.</td></tr>
+<tr><td><code>motor/busca.py</code></td><td>Busca de parâmetros.</td></tr>
+<tr><td><code>motor/reguas.py</code></td><td>Chute, chute recente e árvore pequena, para comparar.</td></tr>
+<tr><td><code>motor/historico.py</code></td><td>O banco de experimentos (SQLite) e o backup.</td></tr>
+<tr><td><code>motor/guardados.py</code></td><td>Converte matriz de confusão e importância para guardar no banco.</td></tr>
+<tr><td><code>motor/modelos_salvos.py</code></td><td>Salva, abre e usa modelos treinados.</td></tr>
+<tr><td><code>motor/codigo_python.py</code></td><td>Escreve um experimento como script que roda fora do app.</td></tr>
+<tr><td><code>motor/versoes.py</code></td><td>Versões do app e das bibliotecas.</td></tr>
+</tbody></table>
+</div>
+<div class="parte" id="tela">
+<h3>Tela</h3>
+<table><thead><tr><th>Arquivo</th><th>Papel</th></tr></thead>
+<tbody>
+<tr><td><code>tela/app.py</code></td><td>Monta o menu e a aparência geral.</td></tr>
+<tr><td><code>tela/navegacao.py</code></td><td>A lista de páginas do menu.</td></tr>
+<tr><td><code>tela/pagina_treinar.py</code></td><td>Páginas Exemplos e Meu CSV.</td></tr>
+<tr><td><code>tela/pagina_historico.py</code></td><td>Página Histórico.</td></tr>
+<tr><td><code>tela/pagina_prever.py</code></td><td>Página Prever.</td></tr>
+<tr><td><code>tela/pagina_documentacao.py</code></td><td>Página Documentação (lê os textos de <code>docs/</code>).</td></tr>
+<tr><td><code>tela/busca_na_tela.py</code></td><td>A busca de parâmetros na tela.</td></tr>
+<tr><td><code>tela/reguas_na_tela.py</code></td><td>A tabela das réguas.</td></tr>
+<tr><td><code>tela/repeticao.py</code></td><td>Preenche a tela para repetir um experimento.</td></tr>
+<tr><td><code>tela/controles.py</code></td><td>Controles usados em mais de uma página.</td></tr>
+<tr><td><code>tela/escolha_dados.py</code></td><td>Envio e leitura de um CSV.</td></tr>
+<tr><td><code>tela/graficos.py</code></td><td>Todos os gráficos (Altair).</td></tr>
+<tr><td><code>tela/formato.py</code></td><td>Como os números aparecem (vírgula decimal).</td></tr>
+<tr><td><code>tela/exportacao.py</code></td><td>Prepara tabelas para baixar em CSV.</td></tr>
+<tr><td><code>tela/logo.py</code></td><td>O desenho da logo e do ícone da aba.</td></tr>
+</tbody></table>
+</div>
+<div class="parte" id="resto-do-projeto">
+<h3>Resto do projeto</h3>
+<table><thead><tr><th>Caminho</th><th>Papel</th></tr></thead>
+<tbody>
+<tr><td><code>config.py</code></td><td>Caminhos e valores padrão do projeto inteiro.</td></tr>
+<tr><td><code>main.py</code></td><td>Ponto de partida: abre o Streamlit.</td></tr>
+<tr><td><code>abrir_laboratorio.bat</code></td><td>Abre o app com dois cliques.</td></tr>
+<tr><td><code>tests/</code></td><td>Testes do motor e da tela. <code>tests/apoio.py</code> tem ajudas comuns.</td></tr>
+<tr><td><code>docs/</code></td><td>Textos da página Documentação e fichas dos modelos (<code>docs/modelos/</code>).</td></tr>
+<tr><td><code>.streamlit/config.toml</code></td><td>Tema claro e escuro e proteções do servidor.</td></tr>
+<tr><td><code>.github/workflows/testes.yml</code></td><td>Fiscais e testes rodados pelo GitHub a cada envio.</td></tr>
+<tr><td><code>.pre-commit-config.yaml</code></td><td>Roda o ruff antes de cada commit.</td></tr>
+<tr><td><code>pyproject.toml</code></td><td>Versão, bibliotecas e ajustes do ruff e do pytest.</td></tr>
+<tr><td><code>uv.lock</code></td><td>Versões exatas instaladas. Só o uv escreve nele.</td></tr>
+<tr><td><code>.python-version</code></td><td>Versão do Python.</td></tr>
+<tr><td><code>IDENTIDADE_VISUAL.md</code></td><td>Cores, letras e jeito de escrever na tela.</td></tr>
+<tr><td><code>README.md</code></td><td>Como instalar e usar.</td></tr>
+<tr><td><code>ARCHITECTURE.md</code></td><td>Este guia.</td></tr>
+<tr><td><code>scripts/build_guide.py</code></td><td>Gera o <code>GUIDE.html</code>.</td></tr>
+<tr><td><code>dados/processados/</code></td><td>Seu histórico e seus modelos. Nasce no primeiro uso e não vai para o Git.</td></tr>
+</tbody></table>
+</div>
+</section>
+<section id="onde-mexer">
+<h2>Onde mexer?</h2>
+<p>Ache a tarefa na primeira coluna. Para as quatro mais comuns há um passo a passo em <strong>Receitas</strong>.</p>
+<table><thead><tr><th>O que você quer fazer</th><th>Onde mexer</th><th>Não esqueça</th></tr></thead>
+<tbody>
+<tr><td>Adicionar um <strong>modelo</strong> novo</td><td><code>motor/modelos.py</code>: o nome, <code>PARAMETROS</code> e <code>criar_modelo()</code></td><td><code>motor/codigo_python.py</code> e a ficha em <code>docs/modelos/</code>. Veja a receita.</td></tr>
+<tr><td>Adicionar um <strong>parâmetro</strong> a um modelo</td><td><code>motor/modelos.py</code>: <code>PARAMETROS</code> e <code>criar_modelo()</code></td><td><code>_argumentos_do_modelo()</code> e a ficha. A tela e a busca se ajustam sozinhas.</td></tr>
+<tr><td>Mudar o <strong>pré-processamento</strong> (vazios, escala, textos)</td><td><code>motor/preparacao.py</code>: <code>OPCOES</code>, <code>PADRAO_NOVO</code> e <code>criar_preparacao()</code></td><td><code>_preparacao()</code> em <code>motor/codigo_python.py</code> e <code>docs/04_preparacao.md</code>.</td></tr>
+<tr><td>Adicionar ou mudar uma <strong>nota</strong> (métrica)</td><td><code>motor/treino.py</code>: <code>METRICAS</code>; a principal é <code>NOTA_PRINCIPAL</code></td><td><code>NOTAS_DE_CLASSIFICACAO</code> e <code>NOTAS_DE_REGRESSAO</code> em <code>motor/codigo_python.py</code>, e <code>docs/05_notas_e_graficos.md</code>.</td></tr>
+<tr><td>Mudar <strong>valores padrão</strong> (semente, tamanho do teste)</td><td><code>config.py</code></td><td>Os controles e a repetição usam os mesmos limites.</td></tr>
+<tr><td>Mudar <strong>limites</strong> (combinações, dobras, mínimo de linhas)</td><td><code>LIMITE_COMBINACOES</code> e <code>DOBRAS_BUSCA</code> em <code>motor/busca.py</code>; <code>DOBRAS_PADRAO</code> em <code>motor/validacao.py</code>; <code>MINIMO_LINHAS</code> em <code>motor/treino.py</code></td><td>Os textos de <code>docs/</code> citam esses números, e um teste confere.</td></tr>
+<tr><td>Corrigir a <strong>leitura de CSV</strong></td><td><code>motor/dados.py</code>: <code>ler_csv()</code>, <code>detectar_separador_csv()</code> e <code>detectar_decimal_csv()</code></td><td>O script gerado lê o arquivo do mesmo jeito: <code>LER_DADOS</code> em <code>motor/codigo_python.py</code>.</td></tr>
+<tr><td>Mudar a separação <strong>pelo tempo</strong> ou a leitura de datas</td><td><code>motor/treino.py</code>: <code>ler_ordem_do_tempo()</code>, <code>ordenar_pelo_tempo()</code> e <code>dividir_treino_teste()</code></td><td><code>ORDENAR_PELO_TEMPO</code> em <code>motor/codigo_python.py</code> e <code>tests/test_tempo.py</code>.</td></tr>
+<tr><td>Adicionar um <strong>exemplo</strong></td><td><code>motor/exemplos.py</code>: a função, <code>EXEMPLOS</code> e <code>DESCRICOES</code></td><td>Roteiro em <code>docs/01_exemplos_e_roteiros.md</code>. O alvo é a última coluna, com nome próprio.</td></tr>
+<tr><td>Adicionar um <strong>gráfico</strong></td><td><code>tela/graficos.py</code> e a página que o mostra</td><td><code>docs/05_notas_e_graficos.md</code>. Veja a receita.</td></tr>
+<tr><td>Guardar uma <strong>informação nova</strong> no histórico</td><td><code>motor/historico.py</code>: <code>COLUNAS_NOVAS</code> e <code>CAMPOS_MEDIDOS</code></td><td>Várias listas acompanham. Veja a receita.</td></tr>
+<tr><td>Criar uma <strong>página</strong> nova</td><td><code>tela/navegacao.py</code>: <code>criar_paginas()</code>, e um arquivo novo em <code>tela/</code></td><td>Um teste espera a Documentação por último no menu.</td></tr>
+<tr><td>Mudar o <strong>CSV do histórico</strong></td><td><code>tela/pagina_historico.py</code>: <code>montar_csv()</code></td><td><code>montar_csv_para_excel()</code> em <code>tela/exportacao.py</code>.</td></tr>
+<tr><td>Mudar o <strong>CSV das previsões</strong></td><td><code>motor/modelos_salvos.py</code>: <code>prever()</code></td><td><code>tela/pagina_prever.py</code> mostra e oferece o arquivo.</td></tr>
+<tr><td>Mudar o <strong>script Python</strong> gerado</td><td><code>motor/codigo_python.py</code>: <code>gerar_script()</code></td><td><code>tests/test_codigo_python.py</code> roda o script e compara as notas.</td></tr>
+<tr><td>Mudar <strong>textos de ajuda</strong></td><td>os arquivos de <code>docs/</code> (um por aba)</td><td><code>tela/pagina_documentacao.py</code> só precisa mudar se criar um tipo novo de conteúdo.</td></tr>
+<tr><td>Mudar <strong>cores</strong></td><td><code>.streamlit/config.toml</code> e <code>_escolher_cores()</code> em <code>tela/graficos.py</code></td><td>Também <code>tela/logo.py</code>, <code>IDENTIDADE_VISUAL.md</code> e gerar o <code>GUIDE.html</code> de novo.</td></tr>
+<tr><td>Mudar <strong>como o app abre</strong></td><td><code>main.py</code>, <code>abrir_laboratorio.bat</code> e <code>.streamlit/config.toml</code></td><td><code>tests/test_abrir_laboratorio.py</code> e <code>tests/test_servidor.py</code>.</td></tr>
+</tbody></table>
+<div class="aviso atencao"><p class="rotulo">Atenção</p>
+<p>Se você esquecer um lugar, em geral um teste falha. Estes <strong>nenhum teste cobra</strong>, então confira na mão:</p>
+<ul>
+<li>as listas de modelos em <code>README.md</code>, <code>docs/02_treinar.md</code> e <code>docs/04_preparacao.md</code>;</li>
+<li>o aviso para modelos que usam distância, em <code>_avisar_texto_em_ordem()</code>;</li>
+<li>a lista <code>COLUNAS_NUMERICAS</code>, que confere os números de um backup;</li>
+<li>a informação nova aparecer em <code>tela/pagina_historico.py</code>.</li>
+</ul>
+</div>
+</section>
+<section id="onde-tomar-cuidado">
+<h2>Onde tomar cuidado</h2>
+<p>Antes de mexer nestes pontos, leia a caixa correspondente.</p>
+<div class="aviso cuidado"><p class="rotulo">Cuidado</p>
+<p><strong>Seus dados ficam em <code>dados/processados/</code>.</strong> O banco <code>historico.db</code> e a pasta <code>modelos</code> andam juntos: copiar um sem o outro faz o modelo não bater com o experimento. Apagar a pasta não tem volta.</p>
+</div>
+<div class="aviso cuidado"><p class="rotulo">Cuidado</p>
+<p><strong>Abrir um modelo salvo executa código.</strong> Por isso <code>carregar_modelo()</code> só abre arquivos que o próprio app gravou, conferidos pelo <code>.sha256</code>. Nunca aceite um arquivo de modelo enviado por alguém.</p>
+</div>
+<div class="aviso cuidado"><p class="rotulo">Cuidado</p>
+<p><strong>Banco de dados: coluna só se acrescenta.</strong> Coluna nova entra em <code>COLUNAS_NOVAS</code>, com um valor padrão. Renomear ou apagar uma coluna quebra o histórico de quem já usa o app. Não ponha um campo novo em <code>CAMPOS_DESDE_A_076</code>: todos os experimentos antigos sumiriam da lista.</p>
+</div>
+<div class="aviso cuidado"><p class="rotulo">Cuidado</p>
+<p><strong>Um backup importado é dado de fora.</strong> <code>_abrir_backup()</code> e <code>_json_valido()</code> recusam arquivos que quebrariam as páginas ou fariam o histórico inchar sem limite. Não afrouxe essas conferências para aceitar um arquivo estranho.</p>
+</div>
+<div class="aviso atencao"><p class="rotulo">Atenção</p>
+<p><strong>Nomes que ficam guardados.</strong> O nome de cada modelo, as escolhas de preparação (como <code>mediana</code> e <code>padronizar</code>), o modo da separação (<code>sorteio</code> e <code>tempo</code>) e o nome de cada parâmetro vão para o banco. Renomear um deles quebra a repetição dos experimentos antigos.</p>
+</div>
+<div class="aviso atencao"><p class="rotulo">Atenção</p>
+<p><strong>A lógica do treino existe em dois lugares.</strong> <code>motor/codigo_python.py</code> repete a leitura, a preparação, a separação e os modelos, para o script rodar fora do app. Se mudar um lado, mude o outro.</p>
+</div>
+<div class="aviso atencao"><p class="rotulo">Atenção</p>
+<p><strong>O pacote do modelo salvo é um contrato.</strong> O que <code>criar_pacote()</code> grava é o que <code>prever()</code> e <code>conferir_dono()</code> leem. Mudar um nome ali quebra os modelos já salvos.</p>
+</div>
+<div class="aviso atencao"><p class="rotulo">Atenção</p>
+<p><strong>Os controles da tela têm chaves fixas.</strong> <code>tela/repeticao.py</code> preenche os controles pelas chaves (como <code>modelo</code>, <code>semente</code> e <code>tamanho_teste</code>), e os testes também as usam.</p>
+</div>
+<div class="aviso dica"><p class="rotulo">Dica</p>
+<p><strong>Arquivos que parecem soltos, mas são conferidos:</strong> os textos de <code>docs/</code> (opções, números e nomes), o <code>IDENTIDADE_VISUAL.md</code> (cores), o <code>GUIDE.html</code> (tem de estar em dia com este arquivo) e o <code>abrir_laboratorio.bat</code> (precisa da quebra de linha do Windows).</p>
+</div>
+<div class="aviso dica"><p class="rotulo">Dica</p>
+<p><strong>Regra da casa:</strong> <code>motor/</code> não importa o Streamlit. Erro que a pessoa deve ler vira <code>ErroLaboratorio</code>, com uma mensagem que diz o que fazer.</p>
+</div>
+</section>
+<section id="receitas">
+<h2>Receitas</h2>
+<p>Marque os itens enquanto faz. As marcações ficam só neste navegador.</p>
+<div class="parte" id="como-adicionar-um-modelo" data-inteiro>
+<h3>Como adicionar um modelo</h3>
+<div><ul class="tarefas">
+<li><label><input type="checkbox" data-chave="9592d26c5aca"><span>Em <code>motor/modelos.py</code>, crie a constante com o nome do modelo (ele fica guardado no histórico: escolha bem).</span></label></li>
+<li><label><input type="checkbox" data-chave="7d802897c394"><span>No mesmo arquivo, acrescente os parâmetros em <code>PARAMETROS</code>, com <code>faixa_da_busca</code> nos que forem número.</span></label></li>
+<li><label><input type="checkbox" data-chave="7d967efedec8"><span>No mesmo arquivo, crie o modelo dentro de <code>criar_modelo()</code>.</span></label></li>
+<li><label><input type="checkbox" data-chave="f07c1131f1f1"><span>Em <code>motor/codigo_python.py</code>, ensine <code>_importacoes()</code> e <code>_argumentos_do_modelo()</code>.</span></label></li>
+<li><label><input type="checkbox" data-chave="9cd586cd8d62"><span>Crie a ficha em <code>docs/modelos/</code>, com a tabela dos parâmetros e a seção &quot;Para estudar&quot;, com um link.</span></label></li>
+<li><label><input type="checkbox" data-chave="cd3168c03b92"><span>Atualize a tabela de <code>docs/03_modelos_e_parametros.md</code>.</span></label></li>
+<li><label><input type="checkbox" data-chave="c8a2c3347c70"><span>Atualize as listas de modelos em <code>docs/02_treinar.md</code>, <code>docs/04_preparacao.md</code> e <code>README.md</code> (nenhum teste cobra).</span></label></li>
+<li><label><input type="checkbox" data-chave="d54307d330d5"><span>Se o modelo usa distância, como o KNN, inclua-o em <code>_avisar_texto_em_ordem()</code>.</span></label></li>
+<li><label><input type="checkbox" data-chave="cbd88abc7e1d"><span>Rode os comandos abaixo e treine o modelo novo no app.</span></label></li>
+</ul><button type="button" class="limpar">Limpar marcações</button></div>
+<div class="codigo"><button type="button" class="copiar">Copiar</button><pre><code>uv run ruff check .
+uv run ruff format .
+uv run pytest tests/test_treino.py tests/test_codigo_python.py tests/test_documentacao.py
+uv run pytest
+uv run laboratorio-ml</code></pre></div>
+</div>
+<div class="parte" id="como-adicionar-um-parametro-a-um-modelo" data-inteiro>
+<h3>Como adicionar um parâmetro a um modelo</h3>
+<div><ul class="tarefas">
+<li><label><input type="checkbox" data-chave="f8c6ff935633"><span>Em <code>motor/modelos.py</code>, acrescente a regra em <code>PARAMETROS</code> (com <code>faixa_da_busca</code> se for número).</span></label></li>
+<li><label><input type="checkbox" data-chave="261d544015ad"><span>Passe o valor ao modelo em <code>criar_modelo()</code>.</span></label></li>
+<li><label><input type="checkbox" data-chave="68b8d78f9c8a"><span>Em <code>motor/codigo_python.py</code>, inclua o argumento em <code>_argumentos_do_modelo()</code>.</span></label></li>
+<li><label><input type="checkbox" data-chave="c0b11c15760d"><span>Lembre que experimentos antigos não têm esse parâmetro: quem lê o histórico precisa de um valor padrão.</span></label></li>
+<li><label><input type="checkbox" data-chave="923e76c1aecc"><span>Se for na Árvore de decisão, veja <code>PARAMETROS_DA_ARVORE_PEQUENA</code> em <code>motor/reguas.py</code>: todo treino usa essa árvore como régua.</span></label></li>
+<li><label><input type="checkbox" data-chave="467405ccf539"><span>Descreva o parâmetro na ficha do modelo em <code>docs/modelos/</code>.</span></label></li>
+<li><label><input type="checkbox" data-chave="ae8f0e62bdb9"><span>Rode os comandos abaixo.</span></label></li>
+</ul><button type="button" class="limpar">Limpar marcações</button></div>
+<div class="codigo"><button type="button" class="copiar">Copiar</button><pre><code>uv run ruff check .
+uv run ruff format .
+uv run pytest tests/test_codigo_python.py tests/test_documentacao.py
+uv run pytest</code></pre></div>
+</div>
+<div class="parte" id="como-guardar-uma-informacao-nova-no-historico" data-inteiro>
+<h3>Como guardar uma informação nova no histórico</h3>
+<div><ul class="tarefas">
+<li><label><input type="checkbox" data-chave="06fa2dae8d37"><span>Em <code>motor/historico.py</code>, acrescente a coluna em <code>COLUNAS_NOVAS</code>, com um valor padrão.</span></label></li>
+<li><label><input type="checkbox" data-chave="00d04395b734"><span>No mesmo arquivo, acrescente o nome em <code>CAMPOS_MEDIDOS</code>, a lista que <code>montar_registro()</code> usa.</span></label></li>
+<li><label><input type="checkbox" data-chave="8cd9674c0b2b"><span>Se for lista ou dicionário, inclua em <code>COLUNAS_JSON</code>; se for lista, também em <code>FORMATO_JSON</code>.</span></label></li>
+<li><label><input type="checkbox" data-chave="aa9028b466f9"><span>Se for número, inclua em <code>COLUNAS_NUMERICAS</code> (nenhum teste cobra).</span></label></li>
+<li><label><input type="checkbox" data-chave="0490a1d65a66"><span>Calcule o valor em <code>motor/treino.py</code> e em <code>motor/busca.py</code>.</span></label></li>
+<li><label><input type="checkbox" data-chave="1fbcac22b6a8"><span>Se o valor for diferente no treino e na busca, veja <code>tela/pagina_treinar.py</code> e <code>tela/busca_na_tela.py</code>.</span></label></li>
+<li><label><input type="checkbox" data-chave="92d0eeba4e16"><span>Mostre o valor em <code>tela/pagina_historico.py</code> (nenhum teste cobra).</span></label></li>
+<li><label><input type="checkbox" data-chave="33129c708690"><span>Diga em <code>tests/test_registro_do_historico.py</code> o que o treino e a busca gravam nela.</span></label></li>
+<li><label><input type="checkbox" data-chave="45bc066334ed"><span>Atualize <code>docs/06_historico_e_prever.md</code> e rode os comandos abaixo.</span></label></li>
+</ul><button type="button" class="limpar">Limpar marcações</button></div>
+<div class="codigo"><button type="button" class="copiar">Copiar</button><pre><code>uv run ruff check .
+uv run ruff format .
+uv run pytest tests/test_registro_do_historico.py tests/test_historico.py
+uv run pytest</code></pre></div>
+</div>
+<div class="parte" id="como-adicionar-um-grafico" data-inteiro>
+<h3>Como adicionar um gráfico</h3>
+<div><ul class="tarefas">
+<li><label><input type="checkbox" data-chave="38b5209b762d"><span>Em <code>tela/graficos.py</code>, crie a função do gráfico com o enfeite <code>_no_formato_brasileiro</code>.</span></label></li>
+<li><label><input type="checkbox" data-chave="3eec9a9568ab"><span>Pegue as cores pelo papel, com <code>_escolher_cores()</code>, e nunca escreva um código de cor solto.</span></label></li>
+<li><label><input type="checkbox" data-chave="9bc80d3d2a79"><span>Use <code>opacity=1</code> nas marcas e <code>_eixo_com_todos_os_nomes()</code> nos eixos de nomes.</span></label></li>
+<li><label><input type="checkbox" data-chave="04ebfb6f189a"><span>Mostre o gráfico na página certa de <code>tela/</code>.</span></label></li>
+<li><label><input type="checkbox" data-chave="74e6b0f76334"><span>Se precisar de um dado novo, calcule em <code>motor/treino.py</code>.</span></label></li>
+<li><label><input type="checkbox" data-chave="c426c738054f"><span>Explique o gráfico em <code>docs/05_notas_e_graficos.md</code>.</span></label></li>
+<li><label><input type="checkbox" data-chave="dbfb8ec14a77"><span>Rode os comandos abaixo e olhe o gráfico nos temas claro e escuro.</span></label></li>
+</ul><button type="button" class="limpar">Limpar marcações</button></div>
+<div class="codigo"><button type="button" class="copiar">Copiar</button><pre><code>uv run ruff check .
+uv run ruff format .
+uv run pytest tests/test_graficos.py
+uv run pytest
+uv run laboratorio-ml</code></pre></div>
+</div>
+</section>
+<section id="onde-olhar-quando-der-erro">
+<h2>Onde olhar quando der erro</h2>
+<table><thead><tr><th>Sintoma</th><th>Olhe primeiro</th></tr></thead>
+<tbody>
+<tr><td>O CSV aparece com tudo numa coluna só</td><td><code>detectar_separador_csv()</code> em <code>motor/dados.py</code>, e o separador escolhido na tela.</td></tr>
+<tr><td>Coluna de números lida como texto</td><td><code>detectar_decimal_csv()</code> e <code>ler_csv()</code> em <code>motor/dados.py</code>.</td></tr>
+<tr><td>Data não reconhecida ou com dia e mês trocados</td><td><code>ler_ordem_do_tempo()</code> em <code>motor/treino.py</code>.</td></tr>
+<tr><td>&quot;A classe só aparece 1 vez&quot; ou &quot;o teste ficou pequeno&quot;</td><td><code>validar_classes()</code> e <code>conferir_teste()</code> em <code>motor/treino.py</code>.</td></tr>
+<tr><td>O KNN pede mais vizinhos do que há linhas</td><td><code>validar_parametros()</code> em <code>motor/modelos.py</code>.</td></tr>
+<tr><td>Aviso de que o modelo não convergiu</td><td><code>traduzir_avisos()</code> em <code>motor/treino.py</code> e a escala na preparação.</td></tr>
+<tr><td>Nota boa demais</td><td>Vazamento: <code>analisar_colunas()</code> em <code>motor/dados.py</code>.</td></tr>
+<tr><td>Experimento sumiu do Histórico</td><td><code>listar_experimentos()</code> em <code>motor/historico.py</code> (os de antes da 0.7.6 não aparecem).</td></tr>
+<tr><td>Backup recusado</td><td><code>_abrir_backup()</code> e <code>_json_valido()</code> em <code>motor/historico.py</code>.</td></tr>
+<tr><td>Modelo salvo não abre</td><td><code>carregar_modelo()</code> e <code>conferir_dono()</code> em <code>motor/modelos_salvos.py</code>.</td></tr>
+<tr><td>&quot;Repetir&quot; não preenche algum controle</td><td><code>tela/repeticao.py</code>.</td></tr>
+<tr><td>O script baixado dá nota diferente do app</td><td><code>motor/codigo_python.py</code> e <code>tests/test_codigo_python.py</code>.</td></tr>
+<tr><td>Gráfico pula nomes ou corta legenda</td><td><code>tela/graficos.py</code>.</td></tr>
+<tr><td>Número com ponto em vez de vírgula</td><td><code>tela/formato.py</code>.</td></tr>
+<tr><td>Falha em <code>tests/test_documentacao.py</code></td><td>Um texto de <code>docs/</code> ficou diferente do código.</td></tr>
+<tr><td>Falha em <code>tests/test_identidade_visual.py</code></td><td>Uma cor mudou e o <code>IDENTIDADE_VISUAL.md</code> não.</td></tr>
+<tr><td>Falha em <code>tests/test_guia.py</code></td><td>Atualize este arquivo e rode <code>uv run python scripts/build_guide.py</code>.</td></tr>
+<tr><td>&quot;Acesso negado&quot; no <code>uv run</code></td><td>O app está aberto: feche-o, ou rode <code>uv run --no-sync</code> seguido do comando.</td></tr>
+<tr><td>O navegador não abre o app</td><td><code>main.py</code> e o endereço mostrado na janela preta.</td></tr>
+</tbody></table>
+<div class="parte" id="glossario-rapido">
+<h3>Glossário rápido</h3>
+<table><thead><tr><th>Termo</th><th>O que quer dizer</th></tr></thead>
+<tbody>
+<tr><td>Alvo</td><td>A coluna que o modelo tenta prever.</td></tr>
+<tr><td>Treino e teste</td><td>O modelo aprende com o treino e é avaliado no teste, que ele não viu.</td></tr>
+<tr><td>Vazamento</td><td>Uma coluna entrega a resposta, e a nota fica boa demais.</td></tr>
+<tr><td>Sobreajuste</td><td>O modelo decora o treino e erra em dados novos.</td></tr>
+<tr><td>Validação cruzada</td><td>Treinar várias vezes com divisões diferentes, para uma nota mais confiável.</td></tr>
+<tr><td>Chute</td><td>Modelo que responde sempre a classe mais comum ou a média. Serve de régua.</td></tr>
+<tr><td>Régua</td><td>Resposta simples usada para saber se o modelo vale a complicação.</td></tr>
+<tr><td>Semente</td><td>Número que faz o sorteio se repetir igual.</td></tr>
+<tr><td>Fluxo</td><td>A preparação e o modelo juntos, numa peça só.</td></tr>
+<tr><td>Motor e tela</td><td>O motor faz as contas; a tela mostra.</td></tr>
+<tr><td>Teste automático</td><td>Código que confere se outro código continua funcionando.</td></tr>
+<tr><td>ruff</td><td>O fiscal que procura erros comuns e padroniza o código.</td></tr>
+</tbody></table>
+</div>
+</section>
+<footer><p>Página gerada de <code>ARCHITECTURE.md</code>. Mude lá e gere de novo.</p></footer>
+</main>
+<script>
+const raiz = document.documentElement;
+const todos = (seletor, onde = document) => Array.from(onde.querySelectorAll(seletor));
+
+// O navegador pode proibir o armazenamento: a página funciona igual, sem lembrar.
+function lembrar(chave, valor) {
+  try { localStorage.setItem(chave, valor); } catch (erro) {}
+}
+function recordar(chave) {
+  try { return localStorage.getItem(chave); } catch (erro) { return null; }
+}
+
+function normalizar(texto) {
+  // Sem acento e sem hífen: "preprocessamento" acha "pré-processamento".
+  return texto.normalize("NFD").replace(/[\u0300-\u036f-]/g, "").toLowerCase();
+}
+
+function mostrarTudo(elemento) {
+  elemento.hidden = false;
+  todos("[hidden]", elemento)
+    .filter((filho) => filho.matches("tr, section > *, .parte > *"))
+    .forEach((filho) => (filho.hidden = false));
+}
+
+// Em tabela, o filtro é por linha; no resto, o bloco inteiro aparece ou some.
+function filtrarElemento(elemento, combina) {
+  if (elemento.tagName !== "TABLE") {
+    elemento.hidden = !combina(elemento);
+    return !elemento.hidden;
+  }
+  const linhas = todos("tbody tr", elemento);
+  linhas.forEach((linha) => (linha.hidden = !combina(linha)));
+  elemento.hidden = linhas.every((linha) => linha.hidden);
+  return !elemento.hidden;
+}
+
+function filtrarParte(parte, combina) {
+  const titulo = parte.querySelector("h3");
+  if (combina(titulo) || (parte.hasAttribute("data-inteiro") && combina(parte))) {
+    mostrarTudo(parte);
+    return true;
+  }
+  const filhos = Array.from(parte.children).filter((filho) => filho !== titulo);
+  const algum = parte.hasAttribute("data-inteiro")
+    ? false
+    : filhos.map((filho) => filtrarElemento(filho, combina)).includes(true);
+  parte.hidden = !algum;
+  titulo.hidden = false;
+  return algum;
+}
+
+function filtrarSecao(secao, combina) {
+  const titulo = secao.querySelector("h2");
+  if (combina(titulo)) {
+    mostrarTudo(secao);
+    return true;
+  }
+  const filhos = Array.from(secao.children).filter((filho) => filho !== titulo);
+  const visiveis = filhos.map((filho) =>
+    filho.classList.contains("parte")
+      ? filtrarParte(filho, combina)
+      : filtrarElemento(filho, combina)
+  );
+  secao.hidden = !visiveis.includes(true);
+  return !secao.hidden;
+}
+
+function filtrar(busca) {
+  const termos = normalizar(busca).split(/\s+/).filter(Boolean);
+  const combina = (elemento) => {
+    const texto = normalizar(elemento.textContent);
+    return termos.every((termo) => texto.includes(termo));
+  };
+  const secoes = todos("main section");
+  const quantas = secoes.map((secao) => filtrarSecao(secao, combina)).filter(Boolean).length;
+  document.getElementById("introducao").hidden = termos.length > 0;
+  todos("nav a").forEach((link) => {
+    const alvo = document.getElementById(link.hash.slice(1));
+    link.hidden = Boolean(alvo.closest("[hidden]"));
+  });
+  const contagem = !termos.length ? "" : quantas ? `${quantas} seção(ões)` : "Nada encontrado";
+  document.getElementById("contagem").textContent = contagem;
+  marcarSecaoAtual();
+}
+
+function marcarSecaoAtual() {
+  const links = todos("nav a").filter((link) => !link.hidden);
+  const noFim = innerHeight + scrollY >= document.body.scrollHeight - 4;
+  let atual = links[0];
+  links.forEach((link) => {
+    const topo = document.getElementById(link.hash.slice(1)).getBoundingClientRect().top;
+    if (topo <= 90 || (noFim && topo < innerHeight)) atual = link;
+  });
+  todos("nav a").forEach((link) => link.classList.toggle("atual", link === atual));
+}
+
+function copiarDoJeitoAntigo(texto) {
+  const caixa = document.createElement("textarea");
+  caixa.value = texto;
+  document.body.appendChild(caixa);
+  caixa.select();
+  const deu = document.execCommand("copy");
+  caixa.remove();
+  return deu;
+}
+
+async function copiar(botao) {
+  const texto = botao.parentElement.querySelector("code").textContent;
+  let deu = true;
+  try {
+    await navigator.clipboard.writeText(texto);
+  } catch (erro) {
+    deu = copiarDoJeitoAntigo(texto);
+  }
+  botao.textContent = deu ? "Copiado!" : "Selecione e copie";
+  setTimeout(() => (botao.textContent = "Copiar"), 1500);
+}
+
+function ligarTarefas() {
+  todos(".tarefas input").forEach((caixa) => {
+    const chave = `guia-tarefa-${caixa.dataset.chave}`;
+    caixa.checked = recordar(chave) === "1";
+    caixa.addEventListener("change", () => lembrar(chave, caixa.checked ? "1" : "0"));
+  });
+  todos(".limpar").forEach((botao) =>
+    botao.addEventListener("click", () =>
+      todos("input", botao.parentElement).forEach((caixa) => {
+        caixa.checked = false;
+        lembrar(`guia-tarefa-${caixa.dataset.chave}`, "0");
+      })
+    )
+  );
+}
+
+function coresDoDiagrama() {
+  const cor = (nome) => getComputedStyle(raiz).getPropertyValue(`--${nome}`).trim();
+  return {
+    darkMode: raiz.dataset.tema === "escuro",
+    background: cor("fundo"),
+    primaryColor: cor("fundo2"),
+    primaryTextColor: cor("texto"),
+    primaryBorderColor: cor("principal"),
+    lineColor: cor("texto"),
+    textColor: cor("texto"),
+    edgeLabelBackground: cor("fundo"),
+    fontFamily: "Segoe UI, system-ui, sans-serif",
+  };
+}
+
+let desenhos = 0;
+async function desenharDiagramas() {
+  if (!window.mermaid) return;
+  mermaid.initialize({ startOnLoad: false, theme: "base", themeVariables: coresDoDiagrama() });
+  for (const figura of todos(".diagrama")) {
+    try {
+      const fonte = figura.querySelector(".fonte").textContent;
+      const { svg } = await mermaid.render(`desenho-${++desenhos}`, fonte);
+      const area = figura.querySelector(".desenho");
+      area.innerHTML = svg;
+      area.hidden = false;
+      figura.querySelector(".alternativa").hidden = true;
+    } catch (erro) {
+      console.warn("Não consegui desenhar o diagrama", erro);
+    }
+  }
+}
+
+// Carregado depois da página: sem internet, fica a lista e nada trava.
+function carregarMermaid() {
+  if (!document.querySelector(".diagrama")) return;
+  const programa = document.createElement("script");
+  programa.integrity = document.body.dataset.integridade;
+  programa.crossOrigin = "anonymous";
+  programa.onload = desenharDiagramas;
+  programa.src = document.body.dataset.mermaid;
+  document.head.appendChild(programa);
+}
+
+function atualizarBotaoDeTema() {
+  const escuro = raiz.dataset.tema === "escuro";
+  document.getElementById("tema").textContent = escuro ? "Tema claro" : "Tema escuro";
+}
+
+document.getElementById("tema").addEventListener("click", () => {
+  raiz.dataset.tema = raiz.dataset.tema === "escuro" ? "claro" : "escuro";
+  lembrar("guia-tema", raiz.dataset.tema);
+  atualizarBotaoDeTema();
+  desenharDiagramas();
+});
+const campo = document.getElementById("busca");
+campo.addEventListener("input", () => filtrar(campo.value));
+campo.addEventListener("keydown", (tecla) => {
+  if (tecla.key === "Escape") {
+    campo.value = "";
+    filtrar("");
+  }
+});
+todos(".copiar").forEach((botao) => botao.addEventListener("click", () => copiar(botao)));
+addEventListener("scroll", marcarSecaoAtual, { passive: true });
+ligarTarefas();
+atualizarBotaoDeTema();
+filtrar(campo.value);
+carregarMermaid();
+</script>
+</body>
+</html>

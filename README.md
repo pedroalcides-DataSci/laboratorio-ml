@@ -181,29 +181,9 @@ O CSV enviado é usado só na memória. O histórico guarda apenas o nome do arq
 
 ## Como o código se divide
 
-| Pasta | O que tem |
-|---|---|
-| `src/laboratorio_ml/motor/` | Back-end: dados, modelos, treino e histórico. Não usa o Streamlit. |
-| `src/laboratorio_ml/tela/` | Front-end: as páginas e os gráficos, feitos com Streamlit. |
-| `tests/` | Testes do motor e da tela. |
+O motor (`src/laboratorio_ml/motor/`) faz as contas, a tela (`src/laboratorio_ml/tela/`) mostra e os testes ficam em `tests/`.
 
-### Onde mexer
-
-Os caminhos abaixo ficam dentro de `src/laboratorio_ml/`, menos `docs/`, `tests/` e o `README.md`.
-
-| O que você quer fazer | Arquivos que mudam |
-|---|---|
-| **Um modelo novo** | `motor/modelos.py` (o nome, `PARAMETROS` e `criar_modelo`), `motor/codigo_python.py` (`_importacoes` e `_argumentos_do_modelo`), uma ficha nova em `docs/modelos/`, a tabela de `docs/03_modelos_e_parametros.md` e as listas de modelos em `docs/02_treinar.md`, `docs/04_preparacao.md` e neste `README.md` (no começo e em "O que dá para fazer"). Se o modelo usa distância, como o KNN, também `tela/pagina_treinar.py` (`_avisar_texto_em_ordem`). |
-| **Um parâmetro novo em um modelo** | `motor/modelos.py` (`PARAMETROS`, com a `faixa_da_busca` se for um número, e `criar_modelo`), `motor/codigo_python.py` (`_argumentos_do_modelo`) e a ficha do modelo em `docs/modelos/`. Se for na Árvore de decisão, também `motor/reguas.py` (`PARAMETROS_DA_ARVORE_PEQUENA`): todo treino usa essa árvore como régua. A tela, a busca e o histórico se ajustam sozinhos. |
-| **Uma informação nova no histórico** | Sempre: `motor/historico.py` (`COLUNAS_NOVAS` e `CAMPOS_MEDIDOS`, a lista que `montar_registro` usa; se for lista ou dicionário, `COLUNAS_JSON`; se for lista, também `FORMATO_JSON`; se for número, `COLUNAS_NUMERICAS`), `motor/treino.py` e `motor/busca.py` (onde ela é calculada), `tela/pagina_historico.py` (onde ela aparece) e `tests/test_registro_do_historico.py`. Às vezes: `tela/pagina_treinar.py` e `tela/busca_na_tela.py` (se ela for diferente no treino e na busca), `tela/formato.py` e `docs/06_historico_e_prever.md`. |
-| **Um gráfico novo** | `tela/graficos.py`, a página que mostra o gráfico e `docs/05_notas_e_graficos.md`. Se ele precisar de um dado novo, também `motor/treino.py`. |
-
-Se você esquecer um lugar, em geral um teste falha. Estes **nenhum teste cobra**, então confira você mesmo:
-
-- as listas de modelos deste `README.md`, de `docs/02_treinar.md` e de `docs/04_preparacao.md`;
-- o aviso para modelos que usam distância (`_avisar_texto_em_ordem`);
-- `COLUNAS_NUMERICAS`, que confere os números de um backup;
-- a informação nova aparecer em `tela/pagina_historico.py`.
+Para saber **onde mexer e onde tomar cuidado**, leia o [ARCHITECTURE.md](ARCHITECTURE.md). A mesma coisa em página, com menu e busca, está no `GUIDE.html`: baixe o projeto e abra esse arquivo com dois cliques.
 
 ## Fiscais de qualidade
 
